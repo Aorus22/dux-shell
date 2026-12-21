@@ -601,7 +601,7 @@ Item {
                     tags: ["restore", "shell", "wait"]
                     settingKey: "labwcSessionRestoreWaitForShell"
                     text: I18n.tr("Wait for the shell to finish loading")
-                    description: I18n.tr("Apps load in the background and their windows appear all at once when the shell (bar, dock, notifications) is ready.")
+                    description: I18n.tr("Start restored apps only after the shell is ready. Turn this off to start them during login.")
                     enabled: SettingsData.labwcSessionRestoreEnabled ?? true
                     checked: SettingsData.labwcSessionRestoreWaitForShell ?? true
                     onToggled: newValue => SettingsData.set("labwcSessionRestoreWaitForShell", newValue)
@@ -612,11 +612,11 @@ Item {
                     tags: ["restore", "delay", "wait"]
                     settingKey: "labwcSessionRestoreDelay"
                     text: I18n.tr("Extra delay")
-                    description: I18n.tr("Additional wait after the shell is ready before the windows appear.")
+                    description: I18n.tr("Wait before launching restored apps. The delay starts when the shell is ready or, if waiting is off, at login.")
                     minimum: 0
                     maximum: 30
                     step: 1
-                    value: Math.round(SettingsData.labwcSessionRestoreDelay ?? 3)
+                    value: Math.round(SettingsData.labwcSessionRestoreDelay ?? 0)
                     unit: "s"
                     enabled: SettingsData.labwcSessionRestoreEnabled ?? true
                     onSliderValueChanged: value => SettingsData.set("labwcSessionRestoreDelay", value)

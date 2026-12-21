@@ -118,16 +118,8 @@ Item {
         return true;
     }
 
-    readonly property var widgetVisibility: ({
-            "cpuUsage": DgopService.dgopAvailable,
-            "memUsage": DgopService.dgopAvailable,
-            "cpuTemp": DgopService.dgopAvailable,
-            "gpuTemp": DgopService.dgopAvailable,
-            "network_speed_monitor": DgopService.dgopAvailable
-        })
-
     function getWidgetVisible(widgetId) {
-        return widgetVisibility[widgetId] ?? true;
+        return !WidgetModel.needsSystemMonitor(widgetId) || DgopService.dgopAvailable;
     }
 
     readonly property var componentMap: {

@@ -845,7 +845,7 @@ var LOCAL_SPEC = {
         def: true
     },
     labwcSessionRestoreDelay: {
-        def: 3
+        def: 0
     },
     systemTrayIconTintMode: {
         def: "none"

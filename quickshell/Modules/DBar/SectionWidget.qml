@@ -1,7 +1,12 @@
+import "WidgetModel.js" as WidgetModel
 import qs.Modules.SurfaceWidgets
+import qs.Services
 
 SurfaceWidgetHost {
     required property var sectionContext
+
+    // Keep primary controls synchronous. Telemetry and plugin widgets can join later.
+    asynchronous: !!PluginService.pluginWidgetComponents[widgetId.split(":")[0]] || WidgetModel.needsSystemMonitor(widgetId) || widgetId === "diskUsage" || widgetId === "music"
 
     surfaceContext: sectionContext.surfaceContext
     widgetId: widgetData.widgetId

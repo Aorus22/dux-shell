@@ -30,7 +30,7 @@ Singleton {
 
     Process {
         id: initSystemCheckProcess
-        command: ["sh", "-c", "cat /proc/1/comm 2>/dev/null | tr -d '\\n'"]
+        command: ["cat", "/proc/1/comm"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {

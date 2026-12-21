@@ -1,3 +1,4 @@
+import "../DBar/WidgetModel.js" as WidgetModel
 import QtQuick
 import QtQml.Models
 import qs.Services
@@ -63,7 +64,7 @@ Loader {
     readonly property bool loadedOnDemand: BarWidgetService.onDemandWidgetIds.includes(widgetId)
     readonly property string componentKey: widgetId === "music" && SettingsData.widgetOption("music", widgetData, "mediaStyle") === "activity" ? "music:activity" : widgetId
 
-    active: (widgetEnabled || loadedOnDemand) && orientationMatches && getWidgetVisible(widgetId, DgopService.dgopAvailable) && (widgetId !== "music" || MprisController.activePlayer !== null)
+    active: (widgetEnabled || loadedOnDemand) && orientationMatches && getWidgetVisible(widgetId) && (widgetId !== "music" || MprisController.activePlayer !== null)
     sourceComponent: getWidgetComponent(componentKey, components)
 
     signal contentItemReady(var item)
@@ -170,16 +171,9 @@ Loader {
         return components?.[widgetId] || components?.[widgetId.split(":")[0]] || null;
     }
 
-    function getWidgetVisible(widgetId, dgopAvailable) {
-        const widgetVisibility = {
-            "cpuUsage": dgopAvailable,
-            "memUsage": dgopAvailable,
-            "cpuTemp": dgopAvailable,
-            "gpuTemp": dgopAvailable,
-            "network_speed_monitor": dgopAvailable,
-            "layout": CompositorService.isMango && MangoService.available
-        };
-
-        return widgetVisibility[widgetId] ?? true;
+    function getWidgetVisible(id) {
+        if (id === "layout")
+            return CompositorService.isMango && MangoService.available;
+        return !WidgetModel.needsSystemMonitor(id) || DgopService.dgopAvailable;
     }
 }

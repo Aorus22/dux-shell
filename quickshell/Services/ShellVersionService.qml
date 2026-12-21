@@ -20,7 +20,9 @@ Singleton {
         id: versionDetection
         running: true
         command: ["sh", "-c", `cd "${Quickshell.shellDir}" || exit 0
-semver=$(cat VERSION 2>/dev/null); codename=$(cat CODENAME 2>/dev/null)
+semver=; codename=
+IFS= read -r semver 2>/dev/null < VERSION || :
+IFS= read -r codename 2>/dev/null < CODENAME || :
 if [ -d .git ]; then shell="(git) $(git rev-parse --short HEAD)"; else shell=$semver; fi
 printf '%s\\n%s\\n%s\\n' "$shell" "$semver" "$codename"`]
 

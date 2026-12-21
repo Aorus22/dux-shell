@@ -35,7 +35,8 @@ Singleton {
     property var desktopContextMenu: null
     property var settingsModal: null
     property var settingsModalLoader: null
-    property var clipboardHistoryModal: null
+    property var clipboardLoader: null
+    readonly property var clipboardHistoryModal: clipboardLoader?.item ?? null
     property var dankLauncherV2Modal: null
     property var dankLauncherV2ModalLoader: null
     property var dankIslandRouter: null
@@ -561,7 +562,7 @@ Singleton {
         _settingsWantsToggle = false;
         Qt.callLater(() => {
             if (settingsModalLoader)
-                settingsModalLoader.activeAsync = true;
+                settingsModalLoader.active = true;
         });
     }
 
@@ -575,7 +576,7 @@ Singleton {
         } else if (settingsModalLoader) {
             _settingsWantsOpen = true;
             _settingsWantsToggle = false;
-            settingsModalLoader.activeAsync = true;
+            settingsModalLoader.active = true;
         }
     }
 
@@ -619,7 +620,7 @@ Singleton {
             _settingsPendingTab = tabName;
             _settingsWantsOpen = true;
             _settingsWantsToggle = false;
-            settingsModalLoader.activeAsync = true;
+            settingsModalLoader.active = true;
         }
     }
 
@@ -637,7 +638,7 @@ Singleton {
             _settingsPendingTabIndex = tabIndex;
             _settingsWantsOpen = true;
             _settingsWantsToggle = false;
-            settingsModalLoader.activeAsync = true;
+            settingsModalLoader.active = true;
         }
     }
 
@@ -651,7 +652,7 @@ Singleton {
         } else if (settingsModalLoader) {
             _settingsWantsToggle = true;
             _settingsWantsOpen = false;
-            settingsModalLoader.activeAsync = true;
+            settingsModalLoader.active = true;
         }
     }
 
@@ -665,7 +666,7 @@ Singleton {
             _settingsPendingTab = tabName;
             _settingsWantsToggle = true;
             _settingsWantsOpen = false;
-            settingsModalLoader.activeAsync = true;
+            settingsModalLoader.active = true;
         }
     }
 
@@ -744,6 +745,8 @@ Singleton {
     function openClipboardHistory() {
         if (routeToIsland("clipboard", null, false))
             return;
+        if (clipboardLoader)
+            clipboardLoader.active = true;
         clipboardHistoryModal?.show();
     }
 
@@ -759,6 +762,8 @@ Singleton {
         }
         if (routeToIsland("clipboard", null, true))
             return;
+        if (clipboardLoader)
+            clipboardLoader.active = true;
         clipboardHistoryModal?.toggle();
     }
 

@@ -6,7 +6,6 @@
 //@ pragma UseQApplication
 //@ pragma AppId dev.duxlabs.shell
 //@ pragma RenderControl
-//@ pragma DiskCache
 
 import QtQuick
 import Quickshell
@@ -22,7 +21,14 @@ ShellRoot {
 
     readonly property bool disableHotReload: Quickshell.env("DMS_DISABLE_HOT_RELOAD") === "1" || Quickshell.env("DMS_DISABLE_HOT_RELOAD") === "true"
 
-    readonly property bool shellReady: !!Quickshell.env("NOTIFY_SOCKET") && dmsShellLoader.status === Loader.Ready && DMSService.isConnected && DMSService.apiVersion >= 38
+    readonly property bool shellReady: !!Quickshell.env("NOTIFY_SOCKET")
+        && dockLoader.status === Loader.Ready && dmsShellLoader.status === Loader.Ready
+        && DMSService.isConnected && DMSService.apiVersion >= 38
+
+    readonly property double startupTime: Date.now()
+    function startupMark(phase) {
+        console.info("[startup]", phase, Date.now() - startupTime, "ms");
+    }
 
     onShellReadyChanged: {
         if (shellReady)
@@ -75,13 +81,22 @@ ShellRoot {
         id: shellCoreLoader
         asynchronous: true
         source: "ShellCore.qml"
-        onLoaded: dmsShellLoader.setSource("DMSShell.qml", {
-            core: item
-        })
+        onLoaded: {
+            entrypoint.startupMark("bar core");
+            dockLoader.setSource("ShellDock.qml", {core: item});
+            dmsShellLoader.setSource("DMSShell.qml", {core: item});
+        }
+    }
+
+    Loader {
+        id: dockLoader
+        onLoaded: entrypoint.startupMark("dock")
+        asynchronous: true
     }
 
     Loader {
         id: dmsShellLoader
+        onLoaded: entrypoint.startupMark("shell UI")
         asynchronous: true
     }
 }

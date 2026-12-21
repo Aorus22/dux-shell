@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
-import qs.Modules.DDash.Overview
 import "utils/options.js" as Options
 
 Singleton {
@@ -99,7 +98,7 @@ Singleton {
             "icon": "dashboard",
             "description": I18n.tr("Clock, calendar, system info and profile"),
             "tab": {
-                "component": overviewTab
+                "view": "overviewTab"
             }
         },
         {
@@ -108,12 +107,12 @@ Singleton {
             "icon": "music_note",
             "description": I18n.tr("Now playing and media controls"),
             "tab": {
-                "component": mediaTab,
+                "view": "mediaTab",
                 "async": true,
                 "sizeToContent": true
             },
             "card": {
-                "component": mediaCard,
+                "view": "mediaCard",
                 "w": 2,
                 "h": 1,
                 "minW": 1,
@@ -156,7 +155,7 @@ Singleton {
             "icon": "wallpaper",
             "description": I18n.tr("Browse and set wallpapers"),
             "tab": {
-                "component": wallpaperTab,
+                "view": "wallpaperTab",
                 "async": true,
                 "sizeToContent": true
             },
@@ -182,12 +181,12 @@ Singleton {
             "description": SettingsData.weatherEnabled ? I18n.tr("Forecast and conditions") : I18n.tr("Hidden until weather is enabled"),
             "available": SettingsData.weatherEnabled,
             "tab": {
-                "component": weatherTab,
+                "view": "weatherTab",
                 "async": true,
                 "sizeToContent": true
             },
             "card": {
-                "component": weatherCard,
+                "view": "weatherCard",
                 "w": 1,
                 "h": 2,
                 "minW": 1,
@@ -202,12 +201,12 @@ Singleton {
             "description": SettingsData.wellbeingEnabled ? I18n.tr("Screen time and app limits", "settings sidebar hint and dashboard tab description for digital wellbeing") : I18n.tr("Hidden until screen time tracking is enabled", "dashboard tab description while digital wellbeing is off"),
             "available": SettingsData.wellbeingEnabled,
             "tab": {
-                "component": wellbeingTab,
+                "view": "wellbeingTab",
                 "async": true,
                 "sizeToContent": true
             },
             "card": {
-                "component": wellbeingCard,
+                "view": "wellbeingCard",
                 "w": 2,
                 "h": 1,
                 "minW": 1,
@@ -220,10 +219,10 @@ Singleton {
             "text": I18n.tr("Notifications"),
             "icon": "notifications",
             "tab": {
-                "component": notificationsTab
+                "view": "notificationsTab"
             },
             "card": {
-                "component": notificationsCard,
+                "view": "notificationsCard",
                 "w": 3,
                 "h": 5,
                 "minW": 3,
@@ -242,7 +241,7 @@ Singleton {
             "text": I18n.tr("Clock"),
             "icon": "schedule",
             "card": {
-                "component": clockCard,
+                "view": "clockCard",
                 "w": 2,
                 "h": 2,
                 "minW": 1,
@@ -264,7 +263,7 @@ Singleton {
             "text": I18n.tr("Calendar"),
             "icon": "calendar_month",
             "card": {
-                "component": calendarCard,
+                "view": "calendarCard",
                 "w": 3,
                 "h": 3,
                 "minW": 3,
@@ -278,7 +277,7 @@ Singleton {
             "text": I18n.tr("User"),
             "icon": "person",
             "card": {
-                "component": userCard,
+                "view": "userCard",
                 "w": 3,
                 "h": 1,
                 "minW": 1,
@@ -292,7 +291,7 @@ Singleton {
             "text": I18n.tr("System Monitor"),
             "icon": "monitoring",
             "card": {
-                "component": sysmonCard,
+                "view": "sysmonCard",
                 "w": 2,
                 "h": 1,
                 "minW": 1,
@@ -305,7 +304,7 @@ Singleton {
             "text": I18n.tr("CPU"),
             "icon": "memory",
             "card": {
-                "component": cpuCard,
+                "view": "cpuCard",
                 "w": 1,
                 "h": 1,
                 "minW": 1,
@@ -319,7 +318,7 @@ Singleton {
             "text": I18n.tr("Memory"),
             "icon": "developer_board",
             "card": {
-                "component": memoryCard,
+                "view": "memoryCard",
                 "w": 1,
                 "h": 1,
                 "minW": 1,
@@ -333,7 +332,7 @@ Singleton {
             "text": I18n.tr("Network"),
             "icon": "swap_vert",
             "card": {
-                "component": networkCard,
+                "view": "networkCard",
                 "w": 2,
                 "h": 1,
                 "minW": 1,
@@ -347,7 +346,7 @@ Singleton {
             "text": I18n.tr("Disk"),
             "icon": "hard_drive",
             "card": {
-                "component": diskCard,
+                "view": "diskCard",
                 "w": 1,
                 "h": 1,
                 "minW": 1,
@@ -363,7 +362,7 @@ Singleton {
             "description": BatteryService.batteryAvailable ? "" : I18n.tr("No battery", "battery status"),
             "available": BatteryService.batteryAvailable,
             "card": {
-                "component": batteryCard,
+                "view": "batteryCard",
                 "w": 1,
                 "h": 1,
                 "minW": 1,
@@ -679,7 +678,7 @@ Singleton {
         if (!e?.tab)
             return null;
         if (!e.isPlugin)
-            return e.tab.component;
+            return builtinView(e.tab.view);
         return PluginService.pluginDashComponents[e.pluginId] ?? null;
     }
 
@@ -715,7 +714,7 @@ Singleton {
         if (!e?.card)
             return null;
         if (!e.isPlugin)
-            return e.card.component;
+            return builtinView(e.card.view);
         return PluginService.pluginDashCardComponents[e.pluginId] ?? null;
     }
 
@@ -751,98 +750,20 @@ Singleton {
         };
     }
 
-    Component {
-        id: overviewTab
-        OverviewTab {}
-    }
+    property QtObject views: null
 
-    Component {
-        id: mediaTab
-        MediaPlayerTab {}
-    }
-
-    Component {
-        id: wallpaperTab
-        WallpaperTab {}
-    }
-
-    Component {
-        id: weatherTab
-        WeatherTab {}
-    }
-
-    Component {
-        id: notificationsTab
-        NotificationsTab {}
-    }
-
-    Component {
-        id: notificationsCard
-        NotificationsOverviewCard {}
-    }
-
-    Component {
-        id: wellbeingTab
-        WellbeingTab {}
-    }
-
-    Component {
-        id: wellbeingCard
-        WellbeingOverviewCard {}
-    }
-
-    Component {
-        id: clockCard
-        ClockCard {}
-    }
-
-    Component {
-        id: weatherCard
-        WeatherOverviewCard {}
-    }
-
-    Component {
-        id: userCard
-        UserInfoCard {}
-    }
-
-    Component {
-        id: calendarCard
-        CalendarOverviewCard {}
-    }
-
-    Component {
-        id: mediaCard
-        MediaOverviewCard {}
-    }
-
-    Component {
-        id: sysmonCard
-        SystemMonitorCard {}
-    }
-
-    Component {
-        id: cpuCard
-        CpuCard {}
-    }
-
-    Component {
-        id: memoryCard
-        MemoryCard {}
-    }
-
-    Component {
-        id: networkCard
-        NetworkCard {}
-    }
-
-    Component {
-        id: diskCard
-        DiskCard {}
-    }
-
-    Component {
-        id: batteryCard
-        BatteryCard {}
+    // Search only needs metadata. Load the view definitions when the dashboard opens.
+    function builtinView(name) {
+        if (!views) {
+            const component = Qt.createComponent(Qt.resolvedUrl("DashViews.qml"), Component.PreferSynchronous, root);
+            if (component.status !== Component.Ready) {
+                console.warn(component.errorString());
+                component.destroy();
+                return null;
+            }
+            views = component.createObject(root);
+            component.destroy();
+        }
+        return views?.[name] ?? null;
     }
 }

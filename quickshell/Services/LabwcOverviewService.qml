@@ -371,7 +371,7 @@ Singleton {
             toggleLauncherFast();
             return;
         case "clipboardToggle":
-            if (PopoutService.clipboardHistoryModal)
+            if (PopoutService.clipboardLoader)
                 PopoutService.toggleClipboardHistory();
             return;
         case "settingsToggle":

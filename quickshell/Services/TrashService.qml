@@ -68,7 +68,6 @@ Singleton {
 
     Component.onCompleted: {
         Paths.trashHandler = (path, callback) => trashPath(path, callback);
-        refreshCount();
     }
 
     function detectFileManagers() {

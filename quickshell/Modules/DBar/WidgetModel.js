@@ -61,3 +61,7 @@ function builtinComponents(components) {
         result[id] = components[componentNames[id]];
     return result;
 }
+
+function needsSystemMonitor(id) {
+    return id === "cpuUsage" || id === "memUsage" || id === "cpuTemp" || id === "gpuTemp" || id === "network_speed_monitor";
+}

@@ -8,7 +8,6 @@ import qs.Modals.Changelog
 import qs.Modals.Clipboard
 import qs.Modals.Common
 import qs.Modals.Greeter
-import qs.Modals.Settings
 import qs.Modals.DLauncherV2
 import qs.Modules
 import qs.Modules.AppDrawer
@@ -173,35 +172,6 @@ Item {
         }
     }
 
-    Connections {
-        target: root.core
-
-        function on_BarLayoutStateJsonChanged() {
-            dockRecreateDebounce.restart();
-        }
-
-        function onSurfaceRecoveryPass() {
-            root.dockEnabled = false;
-            Qt.callLater(() => {
-                root.dockEnabled = true;
-            });
-        }
-    }
-
-    property bool dockEnabled: false
-
-    Timer {
-        id: dockRecreateDebounce
-        interval: 500
-        repeat: false
-        onTriggered: {
-            root.dockEnabled = false;
-            Qt.callLater(() => {
-                root.dockEnabled = true;
-            });
-        }
-    }
-
     Timer {
         id: loginSoundTimer
         // Half a second delay before playing login sound, otherwise the sound may be cut off
@@ -247,53 +217,41 @@ Item {
     }
 
     Component.onCompleted: {
-        dockEnabled = true;
         loginSoundTimer.start();
         osdStartupTimer.start();
-        if (SettingsData.controlCenterWidgets.some(widget => widget.id === "diskUsage" && widget.enabled !== false))
-            DgopService.initializeDiskMounts();
-        if (SettingsData.controlCenterWidgets.some(widget => widget.id === "user" && widget.enabled !== false && widget.uptime !== false))
-            DgopService.dgopAvailable;
-
-        // These are dummy references just to trigger the singletons onCompleted to trigger
+        // Keep authentication, display state and compositor shortcuts available immediately.
         PolkitService.polkitAvailable;
         DisplayConfigState.hasOutputBackend;
         PortalService.systemColorScheme;
         DesktopService.isSystemd;
         TrashService.count;
-        WallpaperCyclingService.cyclingActive;
-        ThemeAutoService.active;
-        WellbeingService.tracking;
-        // [patch lokal] window switcher (labwc)
         LabwcSwitcherService.active;
-        // [patch lokal] snow glass (labwc)
-        SnowGlassService.active;
-        // [patch lokal] rain glass (labwc)
-        RainGlassService.active;
-        // [patch lokal] paper mode (labwc)
-        PaperModeService.active;
-        // [patch lokal] liquid glass (labwc)
-        LiquidGlassService.active;
-        // [patch lokal] window animations (labwc)
         LabwcAnimService.active;
+        backgroundStartup.start();
     }
 
-    Loader {
-        id: dockLoader
-        active: root.dockEnabled
-        asynchronous: false
-
-        sourceComponent: Dock {
-            contextMenu: dockContextMenuLoader.item ? dockContextMenuLoader.item : null
-            trashContextMenu: dockTrashContextMenuLoader.item ? dockTrashContextMenuLoader.item : null
-        }
-
-        onLoaded: {
-            if (item) {
-                dockContextMenuLoader.active = true;
-                if (SettingsData.dockConfigs.some(config => config.showTrash)) {
-                    dockTrashContextMenuLoader.active = true;
-                }
+    // Yield between independent groups so the desktop can render and handle input.
+    Timer {
+        id: backgroundStartup
+        interval: 250
+        repeat: true
+        property int stage: 0
+        onTriggered: {
+            switch (stage++) {
+            case 0:
+                WallpaperCyclingService.cyclingActive;
+                ThemeAutoService.active;
+                break;
+            case 1:
+                PaperModeService.active;
+                LiquidGlassService.active;
+                RainGlassService.active;
+                break;
+            default:
+                stop();
+                WellbeingService.tracking;
+                if (SettingsData.controlCenterWidgets.some(widget => widget.enabled !== false && (widget.id === "diskUsage" || (widget.id === "user" && widget.uptime !== false))))
+                    DgopService.initializeDiskMounts();
             }
         }
     }
@@ -320,46 +278,6 @@ Item {
                 id: dankDashPopout
 
                 onPopoutClosed: PopoutService._scheduleUnload("dankDash")
-            }
-        }
-    }
-
-    LazyLoader {
-        id: dockContextMenuLoader
-
-        active: false
-
-        DockContextMenu {
-            id: dockContextMenu
-        }
-    }
-
-    LazyLoader {
-        id: dockTrashContextMenuLoader
-
-        active: false
-
-        DockTrashContextMenu {
-            id: dockTrashContextMenu
-        }
-    }
-
-    Binding {
-        target: BarWidgetService
-        property: "dockContextMenu"
-        value: dockContextMenuLoader.item
-    }
-    Binding {
-        target: BarWidgetService
-        property: "dockTrashContextMenu"
-        value: dockTrashContextMenuLoader.item
-    }
-
-    Connections {
-        target: SettingsData
-        function onDockConfigsChanged() {
-            if (SettingsData.dockConfigs.some(config => config.showTrash)) {
-                dockTrashContextMenuLoader.active = true;
             }
         }
     }
@@ -827,33 +745,20 @@ Item {
         }
     }
 
-    LazyLoader {
+    Loader {
         id: settingsModalLoader
-
         active: false
-
-        Component.onCompleted: {
-            PopoutService.settingsModalLoader = settingsModalLoader;
+        asynchronous: true
+        source: "SettingsWindow.qml"
+        Component.onCompleted: PopoutService.settingsModalLoader = settingsModalLoader
+        onLoaded: {
+            PopoutService.settingsModal = item;
+            PopoutService._onSettingsModalLoaded();
         }
-
-        onActiveChanged: {
-            if (active && item) {
-                PopoutService.settingsModal = item;
-                PopoutService._onSettingsModalLoaded();
-            }
-        }
-
-        SettingsModal {
-            id: settingsModal
-            property bool wasShown: false
-
-            onVisibleChanged: {
-                if (visible) {
-                    wasShown = true;
-                } else if (wasShown) {
-                    Qt.callLater(() => PopoutService.unloadSettingsNow());
-                }
-            }
+        readonly property bool modalVisible: item?.visible ?? false
+        onModalVisibleChanged: {
+            if (!modalVisible && active)
+                Qt.callLater(() => PopoutService.unloadSettingsNow());
         }
     }
 
@@ -939,12 +844,11 @@ Item {
         id: muxModal
     }
 
-    ClipboardHistoryModal {
-        id: clipboardHistoryModalPopup
-
-        Component.onCompleted: {
-            PopoutService.clipboardHistoryModal = clipboardHistoryModalPopup;
-        }
+    Loader {
+        id: clipboardLoader
+        active: false
+        source: "Modals/Clipboard/ClipboardHistoryModal.qml"
+        Component.onCompleted: PopoutService.clipboardLoader = clipboardLoader
     }
 
     NotificationModal {
