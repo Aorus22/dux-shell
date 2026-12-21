@@ -12,7 +12,7 @@ import LabwcCapture 1.0
 //
 // Uses ToplevelManager.toplevels directly (0 ms) in MRU order and caches
 // per-window preview thumbnails in the background via
-// ~/.local/bin/labwc-overview-capture so previews appear instantly on Alt+Tab.
+// ~/.local/bin/aorus/aorus-labwc-overview-capture so previews appear instantly on Alt+Tab.
 Singleton {
     id: root
 
@@ -21,7 +21,7 @@ Singleton {
     readonly property bool active: available
     readonly property string home: Quickshell.env("HOME") || ""
     readonly property string cacheBase: Quickshell.env("XDG_CACHE_HOME") || (home + "/.cache")
-    readonly property string captureHelper: home + "/.local/bin/labwc-overview-capture"
+    readonly property string captureHelper: home + "/.local/bin/aorus/aorus-labwc-overview-capture"
 
     property bool open: false
     property var items: []
