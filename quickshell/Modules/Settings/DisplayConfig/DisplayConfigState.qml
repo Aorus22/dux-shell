@@ -257,11 +257,11 @@ Singleton {
             return;
         const id = preferredId || _pendingKanshiProfileId || SessionData.getActiveDisplayProfile("labwc") || "";
         _pendingKanshiProfileId = "";
-        const script = Paths.strip(Paths.home) + "/.local/bin/aorus-dms-kanshi-sync";
+        const script = Paths.strip(Paths.home) + "/.local/bin/aorus-dms-kanshi-sync.py";
         const args = id ? [script, id] : [script];
-        Proc.runCommand("aorus-dms-kanshi-sync", args, (out, code) => {
+        Proc.runCommand("aorus-dms-kanshi-sync.py", args, (out, code) => {
             if (code !== 0)
-                log.warn("aorus-dms-kanshi-sync failed:", code, out);
+                log.warn("aorus-dms-kanshi-sync.py failed:", code, out);
         });
     }
 

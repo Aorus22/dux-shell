@@ -17,7 +17,7 @@ Singleton {
 
     readonly property var log: Log.scoped("LabwcAnimService")
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string helper: home + "/.local/bin/aorus-labwc-anim-set"
+    readonly property string helper: home + "/.local/bin/aorus-labwc-anim-set.py"
 
     readonly property bool available: CompositorService.isLabwc
     // Referenced by DMSShell.qml so the singleton stays alive.
@@ -174,13 +174,13 @@ Singleton {
             onStreamFinished: {
                 const message = text.trim();
                 if (message !== "")
-                    root.log.warn("aorus-labwc-anim-set:", message);
+                    root.log.warn("aorus-labwc-anim-set.py:", message);
             }
         }
 
         onExited: exitCode => {
             if (exitCode !== 0)
-                root.log.warn("aorus-labwc-anim-set failed with code:", exitCode);
+                root.log.warn("aorus-labwc-anim-set.py failed with code:", exitCode);
             if (root.pendingCommand !== null) {
                 const next = root.pendingCommand;
                 root.pendingCommand = null;
@@ -200,13 +200,13 @@ Singleton {
             onStreamFinished: {
                 const message = text.trim();
                 if (message !== "")
-                    root.log.warn("aorus-labwc-anim-set (dock):", message);
+                    root.log.warn("aorus-labwc-anim-set.py (dock):", message);
             }
         }
 
         onExited: exitCode => {
             if (exitCode !== 0)
-                root.log.warn("aorus-labwc-anim-set (dock) failed with code:", exitCode);
+                root.log.warn("aorus-labwc-anim-set.py (dock) failed with code:", exitCode);
             if (root.pendingDockCommand !== null) {
                 const next = root.pendingDockCommand;
                 root.pendingDockCommand = null;

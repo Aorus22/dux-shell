@@ -40,7 +40,7 @@ DFloatingWindow {
     readonly property int modalHeight: Math.max(120, Math.ceil(rootColumn.implicitHeight))
 
     function _updaterBin() {
-        return Quickshell.env("HOME") + "/.local/bin/aorus-app-updater";
+        return Quickshell.env("HOME") + "/.local/bin/aorus-app-updater.py";
     }
 
     function _resetProgress() {

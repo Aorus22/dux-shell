@@ -9,13 +9,13 @@ import qs.Services
 
 // [local patch] Rain Glass (labwc + DMS).
 // Watches SettingsData.rainGlass* / rainOutdoor* keys and dispatches live
-// updates to ~/.local/bin/aorus-labwc-rain-set (rc.xml <rain> + SetRain IPC).
+// updates to ~/.local/bin/aorus-labwc-rain-set.py (rc.xml <rain> + SetRain IPC).
 Singleton {
     id: root
 
     readonly property var log: Log.scoped("RainGlassService")
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string helper: home + "/.local/bin/aorus-labwc-rain-set"
+    readonly property string helper: home + "/.local/bin/aorus-labwc-rain-set.py"
 
     readonly property bool available: CompositorService.isLabwc
     // Referenced by DMSShell.qml so the singleton stays alive.
@@ -123,13 +123,13 @@ Singleton {
             onStreamFinished: {
                 const message = text.trim();
                 if (message !== "")
-                    root.log.warn("aorus-labwc-rain-set:", message);
+                    root.log.warn("aorus-labwc-rain-set.py:", message);
             }
         }
 
         onExited: exitCode => {
             if (exitCode !== 0)
-                root.log.warn("aorus-labwc-rain-set failed with code:", exitCode);
+                root.log.warn("aorus-labwc-rain-set.py failed with code:", exitCode);
             if (root.pendingCommand !== null) {
                 const next = root.pendingCommand;
                 root.pendingCommand = null;

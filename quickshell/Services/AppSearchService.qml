@@ -1089,7 +1089,7 @@ Singleton {
                 targetId
             ];
         } else if (source === "appimage") {
-            const helper = (Quickshell.env("HOME") || "") + "/.local/bin/aorus-appimage-uninstall";
+            const helper = (Quickshell.env("HOME") || "") + "/.local/bin/aorus-appimage-uninstall.py";
             cmd = [helper, targetId, appId || ""];
         } else {
             const msg = I18n.tr("Unsupported package source: %1").arg(source);

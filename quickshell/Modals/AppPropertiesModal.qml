@@ -104,7 +104,7 @@ DFloatingWindow {
     }
 
     function _helperBin() {
-        return Quickshell.env("HOME") + "/.local/bin/aorus-app-properties";
+        return Quickshell.env("HOME") + "/.local/bin/aorus-app-properties.py";
     }
 
     function _parentDir(filePath) {

@@ -4,7 +4,7 @@ import qs.Common
 import qs.Widgets
 
 // Menu window ala DMS (rounded, blur, animasi) yang menjalankan aksi labwc
-// lewat bridge `aorus-labwc-action` (unix socket di $XDG_RUNTIME_DIR).
+// lewat bridge `aorus-labwc-action.sh` (unix socket di $XDG_RUNTIME_DIR).
 DContextMenu {
     id: root
 
@@ -14,7 +14,7 @@ DContextMenu {
     property bool isAlwaysOnTop: false
     property string lockSnap: "none"
     property int _stateGeneration: 0
-    readonly property string actionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-action"
+    readonly property string actionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-action.sh"
 
     function refreshActiveWindowState() {
         const gen = ++_stateGeneration;
