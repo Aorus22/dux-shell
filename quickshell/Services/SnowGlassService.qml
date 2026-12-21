@@ -9,14 +9,14 @@ import qs.Services
 
 // [patch lokal] Snow & Frost Glass (labwc + DMS).
 // Watches SettingsData.snow* keys and dispatches live updates to
-// ~/.local/bin/labwc-snow-set (rc.xml + SetSnow IPC), while also exposing
+// ~/.local/bin/aorus/aorus-labwc-snow-set (rc.xml + SetSnow IPC), while also exposing
 // reactive properties for Modules/Snow/SnowOverlay.qml.
 Singleton {
     id: root
 
     readonly property var log: Log.scoped("SnowGlassService")
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string helper: home + "/.local/bin/labwc-snow-set"
+    readonly property string helper: home + "/.local/bin/aorus/aorus-labwc-snow-set"
 
     readonly property bool available: CompositorService.isLabwc
     // Referenced by DMSShell.qml so the singleton stays alive.

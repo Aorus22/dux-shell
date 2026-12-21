@@ -64,7 +64,7 @@ DContextMenu {
             action: () => PopoutService.openSettingsWithTab("personalization")
         });
         // [patch lokal] strip thumbnail wallpaper dibuang dari menu konteks desktop
-        // -> jalankan ulang ~/.local/bin/dms-trim-desktop-menu.py setelah paket dms diperbarui
+        // -> jalankan ulang ~/.local/bin/aorus/aorus-dms-trim-desktop-menu.sh setelah paket dms diperbarui
         return items.concat([settingsEntry, allSettingsEntry, desktopWidgetsEntry, displaysEntry]);
     }
 

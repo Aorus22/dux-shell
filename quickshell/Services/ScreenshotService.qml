@@ -25,9 +25,9 @@ Singleton {
     readonly property string dmsBin: Quickshell.env("DMS_EXECUTABLE") || "dms"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     readonly property string tmpDir: runtimeDir + "/dms-screenshot"
-    readonly property string stateHelper: home + "/.local/bin/labwc-overview-state"
-    readonly property string cropHelper: home + "/.local/bin/dms-png-crop"
-    readonly property string recorder: home + "/.local/bin/dms-screen-record"
+    readonly property string stateHelper: home + "/.local/bin/aorus/aorus-labwc-overview-state"
+    readonly property string cropHelper: home + "/.local/bin/aorus/aorus-dms-png-crop"
+    readonly property string recorder: home + "/.local/bin/aorus/aorus-dms-screen-record.sh"
     readonly property string shutterSound: "/usr/share/sounds/freedesktop/stereo/camera-shutter.oga"
     // DMS_SCREENSHOT_DIR hanya untuk pengujian di sesi nested.
     readonly property string picturesDir: Quickshell.env("DMS_SCREENSHOT_DIR")

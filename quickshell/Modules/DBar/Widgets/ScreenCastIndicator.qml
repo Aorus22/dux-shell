@@ -23,7 +23,7 @@ BasePill {
     property double elapsedMs: 0
     property bool stopping: false
 
-    readonly property string ctlBin: (Quickshell.env("HOME") || "") + "/.local/bin/dms-cast-ctl"
+    readonly property string ctlBin: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-dms-cast-ctl"
 
     function formatElapsed(ms) {
         const total = Math.max(0, Math.floor(ms / 1000));

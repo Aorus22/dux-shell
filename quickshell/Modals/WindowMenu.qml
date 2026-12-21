@@ -14,7 +14,7 @@ DContextMenu {
     property bool isAlwaysOnTop: false
     property string lockSnap: "none"
     property int _stateGeneration: 0
-    readonly property string actionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-action.sh"
+    readonly property string actionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-action.sh"
 
     function refreshActiveWindowState() {
         const gen = ++_stateGeneration;

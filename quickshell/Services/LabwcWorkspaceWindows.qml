@@ -26,7 +26,7 @@ Singleton {
     id: root
 
     readonly property var log: Log.scoped("LabwcWorkspaceWindows")
-    readonly property string stateHelper: (Quickshell.env("HOME") || "") + "/.local/bin/labwc-overview-state"
+    readonly property string stateHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-overview-state"
     readonly property bool available: (Quickshell.env("LABWC_PID") || "") !== ""
 
     // Window (appId + judul) di workspace aktif, gabungan semua output.

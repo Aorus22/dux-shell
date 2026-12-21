@@ -15,12 +15,12 @@ Singleton {
 
     readonly property var log: Log.scoped("LabwcOverviewService")
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string stateHelper: home + "/.local/bin/aorus-labwc-overview-state"
-    readonly property string actionHelper: home + "/.local/bin/aorus-labwc-action.sh"
-    readonly property string activateHelper: home + "/.local/bin/aorus-labwc-overview-activate"
-    readonly property string moveHelper: home + "/.local/bin/aorus-labwc-overview-move"
+    readonly property string stateHelper: home + "/.local/bin/aorus/aorus-labwc-overview-state"
+    readonly property string actionHelper: home + "/.local/bin/aorus/aorus-labwc-action.sh"
+    readonly property string activateHelper: home + "/.local/bin/aorus/aorus-labwc-overview-activate"
+    readonly property string moveHelper: home + "/.local/bin/aorus/aorus-labwc-overview-move"
     readonly property string captureHelper: home + "/.local/bin/labwc-overview-capture"
-    readonly property string gestureHelper: home + "/.local/bin/aorus-labwc-overview-gestured"
+    readonly property string gestureHelper: home + "/.local/bin/aorus/aorus-labwc-overview-gestured"
     readonly property string desktopSession: Quickshell.env("DESKTOP_SESSION") || ""
     readonly property bool available: CompositorService.isLabwc
     property bool overviewOpen: false

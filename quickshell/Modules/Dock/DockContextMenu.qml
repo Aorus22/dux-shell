@@ -43,7 +43,7 @@ DockContextMenuBase {
             root.close();
             return;
         }
-        const helper = (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-force-close.py";
+        const helper = (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-force-close";
         const args = [helper];
         if (root.appData.appId)
             args.push("--app-id", root.appData.appId);
@@ -68,7 +68,7 @@ DockContextMenuBase {
     property string lockSnap: "none"
     property int _labwcStateGeneration: 0
     property string _pendingLabwcAction: ""
-    readonly property string labwcActionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-action.sh"
+    readonly property string labwcActionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-action.sh"
 
     readonly property Timer pendingLabwcActionTimer: Timer {
         interval: 80

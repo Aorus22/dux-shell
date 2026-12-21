@@ -445,7 +445,7 @@ Item {
     property var _appImagePathMap: ({})
     property bool _packageSourcesLoaded: false
     property var availableSources: []
-    readonly property string _appSourcesHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-app-sources.py"
+    readonly property string _appSourcesHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-app-sources"
 
     Process {
         id: packageSourceProc
@@ -473,7 +473,7 @@ Item {
                             root.performSearch();
                     }
                 } catch (e) {
-                    console.warn("Controller: failed to parse aorus-app-sources.py output:", e);
+                    console.warn("Controller: failed to parse aorus-app-sources output:", e);
                 }
             }
         }

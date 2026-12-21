@@ -15,7 +15,7 @@ Item {
     LayoutMirroring.enabled: I18n.isRtl
     LayoutMirroring.childrenInherit: true
 
-    readonly property string helper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-waydroid-set.py"
+    readonly property string helper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-waydroid-set"
 
     property bool loading: true
     property bool busy: false

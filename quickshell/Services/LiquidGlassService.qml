@@ -10,14 +10,14 @@ import qs.Services
 // [local patch] Liquid Glass (labwc): Settings slider bridge -> labwc-blur-set.
 //
 // Reads glass* values from SettingsData and applies compositor blur via
-// ~/.local/bin/aorus-labwc-blur-set.py (writes <blur> in ~/.config/labwc/rc.xml
+// ~/.local/bin/aorus/aorus-labwc-blur-set (writes <blur> in ~/.config/labwc/rc.xml
 // and sends live IPC to labwc). No-op outside labwc.
 Singleton {
     id: root
 
     readonly property var log: Log.scoped("LiquidGlassService")
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string helper: home + "/.local/bin/aorus-labwc-blur-set.py"
+    readonly property string helper: home + "/.local/bin/aorus/aorus-labwc-blur-set"
 
     readonly property bool available: CompositorService.isLabwc
     // Referenced by DMSShell.qml so the singleton stays alive.
@@ -237,13 +237,13 @@ Singleton {
             onStreamFinished: {
                 const message = text.trim();
                 if (message !== "")
-                    root.log.warn("aorus-labwc-blur-set.py:", message);
+                    root.log.warn("aorus-labwc-blur-set:", message);
             }
         }
 
         onExited: exitCode => {
             if (exitCode !== 0)
-                root.log.warn("aorus-labwc-blur-set.py failed with code:", exitCode);
+                root.log.warn("aorus-labwc-blur-set failed with code:", exitCode);
             if (root.pendingCommand !== null) {
                 const next = root.pendingCommand;
                 root.pendingCommand = null;

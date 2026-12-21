@@ -9,13 +9,13 @@ import qs.Services
 
 // [local patch] Paper Mode (labwc + DMS): switchable torn-paper aesthetic.
 // Mirrors LiquidGlassService.qml: watches SettingsData.paper* keys and dispatches
-// live updates to ~/.local/bin/aorus-labwc-paper-set.py (rc.xml + labwc IPC + Ghostty/GTK/Zen).
+// live updates to ~/.local/bin/aorus/aorus-labwc-paper-set (rc.xml + labwc IPC + Ghostty/GTK/Zen).
 Singleton {
     id: root
 
     readonly property var log: Log.scoped("PaperModeService")
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string helper: home + "/.local/bin/aorus-labwc-paper-set.py"
+    readonly property string helper: home + "/.local/bin/aorus/aorus-labwc-paper-set"
 
     readonly property bool available: CompositorService.isLabwc
     // Referenced by DMSShell.qml so the singleton stays alive.
@@ -106,7 +106,7 @@ Singleton {
         id: paperProcess
         onExited: (exitCode, exitStatus) => {
             if (exitCode !== 0) {
-                root.log.warn("aorus-labwc-paper-set.py exited with code", exitCode);
+                root.log.warn("aorus-labwc-paper-set exited with code", exitCode);
             }
             if (root.pendingCommand) {
                 const next = root.pendingCommand;
