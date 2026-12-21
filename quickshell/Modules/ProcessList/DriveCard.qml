@@ -36,7 +36,7 @@ Rectangle {
     readonly property var smartRows: allRows.filter(r => r.id !== "wear" && r.id !== "powerOnTime" && r.id !== "dataWritten")
     readonly property var wear: drive?.nvme?.percentUsed ?? null
     readonly property color healthTint: level === "failing" ? Theme.error : level === "warning" ? Theme.warning : Theme.success
-    readonly property real pad: Theme.spacingL
+    readonly property real pad: Theme.macTahoeActive ? 14 : Theme.spacingL
     property bool expanded: false
     readonly property var filesystems: Drives.partitionStrip(drive, mounts)
     readonly property var statRows: {
@@ -67,8 +67,18 @@ Rectangle {
     }
 
     implicitHeight: body.implicitHeight + pad * 2
-    radius: Theme.cornerRadiusL
-    color: Theme.surfaceContainerLow
+    radius: Theme.macTahoeActive ? 0 : Theme.cornerRadiusL
+    color: Theme.macTahoeActive ? "transparent" : Theme.surfaceContainerLow
+    border.width: 0
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 1
+        visible: Theme.macTahoeActive
+        color: Theme.macGlassBorderColor
+    }
 
     function rowLabel(id) {
         switch (id) {
@@ -164,8 +174,9 @@ Rectangle {
 
         SettingsGroup {
             Layout.fillWidth: true
+            flat: false
             customPaddingV: 0
-            customPaddingH: Theme.spacingL
+            customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
 
             Repeater {
                 model: group.rows.length
@@ -228,16 +239,18 @@ Rectangle {
                 spacing: Theme.spacingL
 
                 Rectangle {
-                    Layout.preferredWidth: Theme.iconButtonSize
+                    Layout.preferredWidth: Theme.macTahoeActive ? 34 : Theme.iconButtonSize
                     Layout.preferredHeight: Layout.preferredWidth
-                    radius: Theme.cornerRadiusM
-                    color: Theme.secondaryContainer
+                    radius: Theme.macTahoeActive ? 8 : Theme.cornerRadiusM
+                    color: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.secondaryContainer
+                    border.width: Theme.macTahoeActive ? 1 : 0
+                    border.color: Theme.macGlassBorderColor
 
                     DeviceIcon {
                         anchors.centerIn: parent
                         name: Drives.driveIcon(root.drive)
-                        size: Theme.iconSize
-                        color: Theme.onSecondaryContainer
+                        size: Theme.macTahoeActive ? 18 : Theme.iconSize
+                        color: Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.onSecondaryContainer
                     }
                 }
 
@@ -323,7 +336,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.horizontalStretchFactor: 3
                 Layout.alignment: Qt.AlignTop
-                cardColor: Theme.surfaceContainer
+                cardColor: Theme.macTahoeActive ? Theme.macGlassTrackFill : Theme.surfaceContainer
                 chartHeight: Math.max(Theme.listItemHeight * 1.5, stats.height - Theme.spacingL * 2 - Theme.spacingS * 2 - Theme.fontSizeSmall * 3)
                 label: I18n.tr("Disk read", "disk read rate")
                 valueText: root.rates?.readRate != null ? Format.formatRate(root.rates.readRate, 1) : "—"
@@ -340,10 +353,11 @@ Rectangle {
                 id: stats
                 Layout.fillWidth: true
                 Layout.horizontalStretchFactor: 2
-                Layout.maximumWidth: Theme.fontSizeMedium * 25
+                Layout.maximumWidth: Theme.macTahoeActive ? 310 : (Theme.fontSizeMedium * 25)
                 Layout.alignment: Qt.AlignTop
+                flat: false
                 customPaddingV: 0
-                customPaddingH: Theme.spacingL
+                customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
 
                 Repeater {
                     model: root.statRows.length
@@ -351,7 +365,7 @@ Rectangle {
                     StatRow {
                         required property int index
                         readonly property var row: root.statRows[index] ?? ({})
-                        height: Theme.buttonHeightXS
+                        height: Theme.macTahoeActive ? 28 : Theme.buttonHeightXS
                         label: row.label ?? ""
                         value: row.value ?? ""
                         tooltip: row.tooltip ?? ""
@@ -363,8 +377,9 @@ Rectangle {
         SettingsGroup {
             visible: root.expanded && root.filesystems.length > 0
             Layout.fillWidth: true
+            flat: false
             customPaddingV: 0
-            customPaddingH: Theme.spacingL
+            customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
 
             Repeater {
                 model: root.filesystems.length
@@ -414,7 +429,7 @@ Rectangle {
                             width: parent.width * Math.min(1, fsRow.modelData.usedRatio ?? 0)
                             height: parent.height
                             radius: height / 2
-                            color: Theme.primary
+                            color: Theme.macTahoeActive ? ((fsRow.modelData.usedRatio ?? 0) > 0.95 ? "#FF453A" : (fsRow.modelData.usedRatio ?? 0) > 0.85 ? "#FF9F0A" : "#0A84FF") : Theme.primary
                         }
                     }
 

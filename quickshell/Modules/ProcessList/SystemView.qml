@@ -15,6 +15,12 @@ import "../../Services/SysmonDevices.js" as Devices
 Item {
     id: root
 
+    Rectangle {
+        anchors.fill: parent
+        visible: Theme.macTahoeActive
+        color: Theme.macGlassContentPaneColor
+    }
+
     // The page's actions sit in a FAB bar, like Settings pages; SettingsFabBar finds this property.
     property var fabBar: null
 
@@ -249,11 +255,13 @@ Item {
         id: scroll
         anchors.fill: parent
         contentWidth: width
-        contentHeight: column.implicitHeight + (root.fabBar?.reservedHeight ?? 0)
+        contentHeight: column.implicitHeight + (Theme.macTahoeActive ? 96 : 0) + (root.fabBar?.reservedHeight ?? 0)
 
         ColumnLayout {
             id: column
-            width: scroll.width
+            x: Theme.macTahoeActive ? 20 : 0
+            y: Theme.macTahoeActive ? 20 : 0
+            width: scroll.width - (Theme.macTahoeActive ? 40 : 0)
             spacing: Theme.spacingXL
 
             ColumnLayout {
@@ -288,15 +296,15 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: aboutColumn.implicitHeight + Theme.spacingL * 2
-                radius: Theme.cornerRadiusL
-                color: Theme.withAlpha(Theme.primaryContainer, 0.45)
+                implicitHeight: aboutColumn.implicitHeight + (Theme.macTahoeActive ? 0 : Theme.spacingL * 2)
+                radius: Theme.macTahoeActive ? 0 : Theme.cornerRadiusL
+                color: Theme.macTahoeActive ? "transparent" : Theme.withAlpha(Theme.primaryContainer, 0.45)
 
                 ColumnLayout {
                     id: aboutColumn
-                    x: Theme.spacingL
-                    y: Theme.spacingL
-                    width: parent.width - Theme.spacingL * 2
+                    x: Theme.macTahoeActive ? 0 : Theme.spacingL
+                    y: Theme.macTahoeActive ? 0 : Theme.spacingL
+                    width: parent.width - (Theme.macTahoeActive ? 0 : Theme.spacingL * 2)
                     spacing: Theme.spacingM
 
                     SectionTitle {
@@ -312,15 +320,22 @@ Item {
 
                         Rows {
                             rows: root.aboutRows.slice(0, 5)
-                            slotColor: Theme.surfaceContainer
+                            slotColor: Theme.macTahoeActive ? SettingsMetrics.rowColor : Theme.surfaceContainer
                         }
 
                         Rows {
                             rows: root.aboutRows.slice(5)
-                            slotColor: Theme.surfaceContainer
+                            slotColor: Theme.macTahoeActive ? SettingsMetrics.rowColor : Theme.surfaceContainer
                         }
                     }
                 }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                visible: Theme.macTahoeActive
+                color: Theme.macGlassBorderColor
             }
 
             GridLayout {
@@ -427,8 +442,9 @@ Item {
         Layout.preferredWidth: 1
         Layout.alignment: Qt.AlignTop
         visible: shown.length > 0
+        flat: false
         customPaddingV: 0
-        customPaddingH: Theme.spacingL
+        customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
 
         Repeater {
             model: rowsGroup.shown.length
@@ -472,8 +488,9 @@ Item {
 
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignTop
+        flat: false
         customPaddingV: 0
-        customPaddingH: Theme.spacingL
+        customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
 
         Repeater {
             model: group.rows.length

@@ -11,6 +11,12 @@ import "Drives.js" as Drives
 Item {
     id: root
 
+    Rectangle {
+        anchors.fill: parent
+        visible: Theme.macTahoeActive
+        color: Theme.macGlassContentPaneColor
+    }
+
     readonly property var drives: DriveService.drives ?? []
     readonly property bool hasDrives: drives.length > 0
     readonly property var mounts: DgopService.diskMounts ?? []
@@ -45,8 +51,9 @@ Item {
 
         ColumnLayout {
             id: column
-            width: scroll.width
-            spacing: Theme.spacingL
+            x: Theme.macTahoeActive ? 20 : 0
+            width: scroll.width - (Theme.macTahoeActive ? 40 : 0)
+            spacing: Theme.macTahoeActive ? 16 : Theme.spacingL
 
             Repeater {
                 model: root.drives.length
@@ -75,8 +82,9 @@ Item {
 
                 SettingsGroup {
                     Layout.fillWidth: true
+                    flat: false
                     customPaddingV: 0
-                    customPaddingH: Theme.spacingL
+                    customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
 
                     Repeater {
                         model: root.looseMounts.length
@@ -135,7 +143,7 @@ Item {
                                     width: parent.width * Math.min(1, mountRow.usedRatio)
                                     height: parent.height
                                     radius: height / 2
-                                    color: mountRow.usedRatio > 0.95 ? Theme.error : mountRow.usedRatio > 0.85 ? Theme.warning : Theme.primary
+                                    color: Theme.macTahoeActive ? (mountRow.usedRatio > 0.95 ? "#FF453A" : mountRow.usedRatio > 0.85 ? "#FF9F0A" : "#0A84FF") : (mountRow.usedRatio > 0.95 ? Theme.error : mountRow.usedRatio > 0.85 ? Theme.warning : Theme.primary)
                                 }
                             }
 

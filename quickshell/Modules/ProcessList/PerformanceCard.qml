@@ -21,11 +21,11 @@ Rectangle {
     property color extraInfoColor: Theme.surfaceVariantText
 
     implicitHeight: cardContent.implicitHeight + Theme.spacingM * 2
-    radius: Theme.cornerRadiusL
+    radius: Theme.macTahoeActive ? Theme.macConcentricRadius(14, 4) : Theme.cornerRadiusL
     property bool floatingWindow: (typeof root !== "undefined" && typeof root.isFloatingWindowSurface === "boolean") ? root.isFloatingWindowSurface : Theme.isFloatingWindow(card)
-    color: Theme.foregroundColor(Theme.cardSurface, floatingWindow)
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    color: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.foregroundColor(Theme.cardSurface, floatingWindow)
+    border.width: Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth
+    border.color: Theme.macTahoeActive ? Theme.macGlassBorderColor : Theme.outlineMedium
 
     Connections {
         target: DgopService

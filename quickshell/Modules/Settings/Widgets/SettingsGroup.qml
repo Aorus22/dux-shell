@@ -12,6 +12,7 @@ Item {
     property real customPaddingH: SettingsMetrics.rowPaddingH
     property real customPaddingV: SettingsMetrics.rowPaddingV
     property bool highlighted: false
+    property bool flat: false
     property color slotColor: SettingsMetrics.rowColor
     property var slots: []
     property bool layingOut: false
@@ -120,19 +121,19 @@ Item {
             width: root.width
             height: slot.height
             visible: !slot.transparent
-            topLeftRadius: first ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-            topRightRadius: first ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-            bottomLeftRadius: last ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-            bottomRightRadius: last ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-            color: root.highlighted ? Theme.blend(root.slotColor, Theme.primary, SettingsMetrics.highlightBlend) : root.slotColor
-            border.width: SettingsMetrics.groupEdgeWidth
+            topLeftRadius: root.flat ? 0 : (first ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
+            topRightRadius: root.flat ? 0 : (first ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
+            bottomLeftRadius: root.flat ? 0 : (last ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
+            bottomRightRadius: root.flat ? 0 : (last ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
+            color: root.flat ? "transparent" : (root.highlighted ? Theme.blend(root.slotColor, Theme.primary, SettingsMetrics.highlightBlend) : root.slotColor)
+            border.width: root.flat ? 0 : SettingsMetrics.groupEdgeWidth
             border.color: Theme.outlineMedium
 
             Rectangle {
-                x: SettingsMetrics.rowPaddingH
-                width: parent.width - SettingsMetrics.rowPaddingH * 2
+                x: root.flat ? 0 : SettingsMetrics.rowPaddingH
+                width: root.flat ? parent.width : (parent.width - SettingsMetrics.rowPaddingH * 2)
                 height: Theme.dividerWidth
-                visible: SettingsMetrics.continuousGroups && !parent.first
+                visible: (root.flat || SettingsMetrics.continuousGroups) && !parent.first
                 color: SettingsMetrics.groupDividerColor
             }
 
@@ -152,9 +153,9 @@ Item {
         z: 1
         radius: Theme.groupedListOuterRadius
         color: "transparent"
-        border.width: SettingsMetrics.groupFrameWidth
+        border.width: root.flat ? 0 : SettingsMetrics.groupFrameWidth
         border.color: Theme.outlineMedium
-        visible: border.width > 0 && root.slots.some(s => !s.transparent)
+        visible: !root.flat && border.width > 0 && root.slots.some(s => !s.transparent)
     }
 
     Item {

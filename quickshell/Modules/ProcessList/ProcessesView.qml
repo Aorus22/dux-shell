@@ -469,10 +469,20 @@ Rectangle {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.bottomMargin: Theme.spacingM
+                Layout.bottomMargin: Theme.macTahoeActive ? 0 : Theme.spacingM
                 implicitHeight: header.implicitHeight
-                radius: Theme.cornerRadiusS
-                color: Theme.surfaceContainerHigh
+                radius: Theme.macTahoeActive ? 0 : Theme.cornerRadiusS
+                color: Theme.macTahoeActive ? Theme.macGlassTrackFill : Theme.surfaceContainerHigh
+                border.width: 0
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    visible: Theme.macTahoeActive
+                    color: Theme.macGlassBorderColor
+                }
 
                 RowLayout {
                     id: header
@@ -522,7 +532,7 @@ Rectangle {
                     if (activeFocus && root.selectedIndex < 0)
                         root.selectFirst();
                 }
-                spacing: Theme.groupedListGap
+                spacing: Theme.macTahoeActive ? 0 : Theme.groupedListGap
                 currentIndex: root.selectedIndex
                 // Every sample can move the selected row; only key presses may scroll to it.
                 highlightFollowsCurrentItem: false
@@ -539,6 +549,7 @@ Rectangle {
                 delegate: ProcessRow {
                     required property var modelData
                     required property int index
+                    rowIndex: index
                     firstInGroup: index === 0
                     lastInGroup: index === processListView.count - 1
                     width: processListView.width

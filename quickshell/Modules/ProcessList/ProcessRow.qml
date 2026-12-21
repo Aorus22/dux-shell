@@ -10,6 +10,7 @@ DListItem {
     id: root
 
     required property var process
+    property int rowIndex: 0
     property real rowHeight: ProcessListMetrics.rowHeight
     property bool isExpanded: false
     readonly property string command: process?.command ?? ""
@@ -36,7 +37,22 @@ DListItem {
     }
 
     listView: null
-    color: surfaceColor
+    color: Theme.macTahoeActive ? (rowIndex % 2 === 1 ? Theme.macGlassTrackFill : "transparent") : surfaceColor
+    border.width: Theme.macTahoeActive ? 0 : (externalHighlight ? 0 : Theme.layerOutlineWidth)
+    radius: Theme.macTahoeActive ? 0 : Theme.groupedListInnerRadius
+    topLeftRadius: Theme.macTahoeActive ? 0 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
+    topRightRadius: Theme.macTahoeActive ? 0 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
+    bottomLeftRadius: Theme.macTahoeActive ? 0 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
+    bottomRightRadius: Theme.macTahoeActive ? 0 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 1
+        visible: Theme.macTahoeActive && !root.isExpanded
+        color: Theme.withAlpha(Theme.macGlassBorderColor, 0.18)
+    }
 
     height: root.rowHeight + (isExpanded && details.item ? details.item.implicitHeight + Theme.spacingXS + Theme.spacingS : 0)
     // No clip: a clip rectangle that changes every frame makes the scene graph rebatch the whole strip each frame.
@@ -70,11 +86,11 @@ DListItem {
     Rectangle {
         width: parent.width
         height: root.rowHeight
-        topLeftRadius: root.topLeftRadius
-        topRightRadius: root.topRightRadius
-        bottomLeftRadius: root.height > root.rowHeight ? root.radius : root.bottomLeftRadius
+        topLeftRadius: Theme.macTahoeActive ? 4 : root.topLeftRadius
+        topRightRadius: Theme.macTahoeActive ? 4 : root.topRightRadius
+        bottomLeftRadius: Theme.macTahoeActive ? 4 : (root.height > root.rowHeight ? root.radius : root.bottomLeftRadius)
         bottomRightRadius: bottomLeftRadius
-        color: Theme.selectedContainer
+        color: Theme.macTahoeActive ? Theme.macGlassControlFillStrong : Theme.selectedContainer
         visible: root.isSelected || root.visualFocus
     }
 

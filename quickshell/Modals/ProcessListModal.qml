@@ -5,6 +5,7 @@ import qs.Common
 import qs.Modules.ProcessList
 import qs.Services
 import qs.DCommon.Widgets
+import qs.DCommon.Common as DCommon
 import qs.Widgets
 import "../Modules/ProcessList/ProcessColumns.js" as ProcessColumns
 
@@ -219,8 +220,157 @@ DFloatingWindow {
                 Layout.fillWidth: true
                 controls: windowControls
                 title: I18n.tr("System Monitor")
+                titleAlignment: Theme.macTahoeActive ? Text.AlignLeft : Text.AlignHCenter
                 onCloseRequested: processListModal.hide()
+                visible: !Theme.macTahoeActive
             }
+
+            // [patch lokal] macos tahoe ui mode — Activity Monitor style unified toolbar
+            Rectangle {
+                id: tahoeToolbar
+                readonly property bool compositorDecorated: !DCommon.Host.ownWindowDecorations
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                visible: Theme.macTahoeActive
+                color: "transparent"
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: Theme.macGlassBorderColor
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !tahoeToolbar.compositorDecorated
+                    onPressed: windowControls.tryStartMove()
+                    onDoubleClicked: windowControls.tryToggleMaximize()
+                }
+
+                StyledText {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("System Monitor")
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: Theme.macGlassTextColor
+                    visible: !tahoeToolbar.compositorDecorated
+                }
+
+                Rectangle {
+                    id: segmentedControl
+                    anchors.centerIn: parent
+                    height: 30
+                    radius: 15
+                    color: Theme.macGlassTrackFill
+                    border.width: 1
+                    border.color: Theme.macGlassBorderColor
+                    implicitWidth: segmentedRow.implicitWidth + 4
+
+                    Row {
+                        id: segmentedRow
+                        anchors.centerIn: parent
+                        spacing: 2
+
+                        Repeater {
+                            model: [
+                                { text: I18n.tr("Processes"), icon: "list_alt" },
+                                { text: I18n.tr("Performance"), icon: "monitoring" },
+                                { text: I18n.tr("Disks", "process list window tab name"), icon: "storage" },
+                                { text: I18n.tr("System", "noun, tab name, process filter and app category"), icon: "computer" }
+                            ]
+
+                            Rectangle {
+                                required property var modelData
+                                required property int index
+                                readonly property bool selected: processListModal.currentTab === index
+
+                                height: 26
+                                width: Math.max(88, segLabel.implicitWidth + 24)
+                                radius: 13
+                                color: selected ? Theme.macGlassControlFillStrong : (segHover.containsMouse ? Theme.macGlassControlFill : "transparent")
+                                border.width: selected ? 1 : 0
+                                border.color: selected ? Theme.macGlassBorderColor : "transparent"
+
+                                Behavior on color {
+                                    ColorAnimation { duration: 120 }
+                                }
+
+                                Row {
+                                    id: segLabel
+                                    anchors.centerIn: parent
+                                    spacing: 5
+
+                                    DIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: modelData.icon
+                                        size: 13
+                                        color: selected ? Theme.primary : Theme.surfaceVariantText
+                                    }
+
+                                    StyledText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.text
+                                        font.pixelSize: 12
+                                        font.weight: selected ? Font.DemiBold : Font.Medium
+                                        color: selected ? Theme.macGlassTextColor : Theme.surfaceVariantText
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: segHover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: processListModal.currentTab = index
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    visible: !tahoeToolbar.compositorDecorated
+
+                    DActionButton {
+                        buttonSize: 24
+                        iconSize: 14
+                        iconName: "minimize"
+                        iconColor: Theme.onSurfaceVariant
+                        visible: windowControls.canMinimize
+                        Accessible.name: I18n.tr("Minimize")
+                        onClicked: windowControls.tryMinimize()
+                    }
+
+                    DActionButton {
+                        buttonSize: 24
+                        iconSize: 14
+                        iconName: windowControls.targetWindow?.maximized ? "fullscreen_exit" : "fullscreen"
+                        iconColor: Theme.onSurfaceVariant
+                        visible: windowControls.canMaximize
+                        Accessible.name: windowControls.targetWindow?.maximized ? I18n.tr("Restore") : I18n.tr("Maximize")
+                        onClicked: windowControls.tryToggleMaximize()
+                    }
+
+                    DActionButton {
+                        buttonSize: 24
+                        iconSize: 14
+                        iconName: "close"
+                        iconColor: Theme.onSurfaceVariant
+                        backgroundColor: Theme.macGlassControlFill
+                        Accessible.name: I18n.tr("Close")
+                        onClicked: processListModal.hide()
+                    }
+                }
+            }
+            // /[patch lokal] macos tahoe ui mode
 
             RowLayout {
                 Layout.fillWidth: true
@@ -229,6 +379,7 @@ DFloatingWindow {
 
                 DNavigationBar {
                     id: viewNavigation
+                    visible: !Theme.macTahoeActive
                     Layout.preferredWidth: Theme.navigationRailWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: Qt.AlignTop
@@ -261,10 +412,11 @@ DFloatingWindow {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.leftMargin: Theme.spacingS
-                    Layout.rightMargin: Theme.windowInset
-                    Layout.bottomMargin: Theme.windowInset
-                    spacing: Theme.spacingM
+                    Layout.leftMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 14) : Theme.spacingS
+                    Layout.rightMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 14) : Theme.windowInset
+                    Layout.topMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 10) : 0
+                    Layout.bottomMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 14) : Theme.windowInset
+                    spacing: Theme.macTahoeActive ? 10 : Theme.spacingM
 
                     RowLayout {
                         Layout.fillWidth: true

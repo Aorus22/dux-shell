@@ -159,11 +159,15 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: Theme.spacingXL
+        spacing: Theme.macTahoeActive ? 0 : Theme.spacingXL
 
         DeviceRail {
-            Layout.preferredWidth: Theme.navigationRailWidth * 3
+            Layout.preferredWidth: Theme.macTahoeActive ? 228 : (Theme.navigationRailWidth * 3)
             Layout.fillHeight: true
+            Layout.leftMargin: Theme.macTahoeActive ? 10 : 0
+            Layout.rightMargin: Theme.macTahoeActive ? 8 : 0
+            Layout.topMargin: Theme.macTahoeActive ? 10 : 0
+            Layout.bottomMargin: Theme.macTahoeActive ? 10 : 0
             model: root.railModel
             currentKey: root.activeKey
             historyLength: DgopService.historySize
@@ -174,18 +178,25 @@ Item {
         }
 
         Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            visible: Theme.macTahoeActive
+            color: Theme.macGlassBorderColor
+        }
+
+        Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: SettingsMetrics.paneRadius
-            color: SettingsMetrics.paneColor
-            border.width: Theme.layerOutlineWidth
+            radius: Theme.macTahoeActive ? 0 : SettingsMetrics.paneRadius
+            color: Theme.macTahoeActive ? Theme.macGlassContentPaneColor : SettingsMetrics.paneColor
+            border.width: Theme.macTahoeActive ? 0 : Theme.layerOutlineWidth
             border.color: Theme.outlineMedium
             clip: true
 
             Loader {
                 id: pane
                 anchors.fill: parent
-                anchors.margins: SettingsMetrics.panePadding
+                anchors.margins: Theme.macTahoeActive ? 20 : SettingsMetrics.panePadding
                 sourceComponent: {
                     const prefix = root.activeKey.split(":")[0];
                     return prefix === "disk" ? diskPane : prefix === "net" ? netPane : prefix === "memory" ? memoryPane : prefix === "gpu" ? gpuPane : cpuPane;

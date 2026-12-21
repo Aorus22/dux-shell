@@ -11,8 +11,8 @@ Item {
 
     property var values: []
     property var secondaryValues: []
-    property color color: Theme.primary
-    property color secondaryColor: Theme.tertiary
+    property color color: Theme.macTahoeActive ? "#0A84FF" : Theme.primary
+    property color secondaryColor: Theme.macTahoeActive ? "#FF453A" : Theme.tertiary
     property real maximum: 0
     property int historyLength: 0
     property bool compact: false
@@ -26,9 +26,9 @@ Item {
             required property int index
 
             width: root.width
-            height: Theme.outlineWidth
+            height: Theme.macTahoeActive ? 1 : Theme.outlineWidth
             y: Math.round((root.height - height) * (index + 1) / 4)
-            color: Theme.outlineLight
+            color: Theme.macTahoeActive ? Theme.withAlpha(Theme.macGlassBorderColor, 0.30) : Theme.outlineLight
         }
     }
 

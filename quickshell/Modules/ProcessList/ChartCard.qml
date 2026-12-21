@@ -20,14 +20,16 @@ Rectangle {
     property real chartHeight: Theme.listItemHeight * 2
     property color cardColor: Theme.surfaceContainerLow
     property bool compact: false
-    readonly property real padding: compact ? 0 : Theme.spacingL
+    readonly property real padding: compact ? 0 : (Theme.macTahoeActive ? 14 : Theme.spacingL)
 
     readonly property bool hasSecondary: secondaryLabel !== ""
     readonly property int spanSeconds: Math.round((historyLength > 0 ? historyLength : DgopService.historySize) * DgopService.updateInterval / 1000)
 
     implicitHeight: content.implicitHeight + padding * 2
-    radius: Theme.cornerRadiusL
-    color: cardColor
+    radius: Theme.macTahoeActive ? 10 : Theme.cornerRadiusL
+    color: Theme.macTahoeActive ? Theme.macGlassTrackFill : cardColor
+    border.width: Theme.macTahoeActive && !compact ? 1 : 0
+    border.color: Theme.macGlassBorderColor
 
     Column {
         id: content
@@ -47,14 +49,14 @@ Rectangle {
                 LegendItem {
                     text: root.label
                     value: root.compact ? "" : root.valueText
-                    swatchColor: Theme.primary
+                    swatchColor: Theme.macTahoeActive ? "#0A84FF" : Theme.primary
                 }
 
                 LegendItem {
                     visible: root.hasSecondary
                     text: root.secondaryLabel
                     value: root.compact ? "" : root.secondaryValueText
-                    swatchColor: Theme.tertiary
+                    swatchColor: Theme.macTahoeActive ? "#FF453A" : Theme.tertiary
                     dashed: true
                 }
             }

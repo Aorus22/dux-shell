@@ -77,10 +77,17 @@ FocusScope {
             DListItem {
                 id: item
                 width: parent.width
-                implicitHeight: Theme.listItemHeight
+                implicitHeight: Theme.macTahoeActive ? 46 : Theme.listItemHeight
                 isSelected: entry.modelData.key === root.currentKey
                 firstInGroup: entry.newGroup || entry.index === 0
                 lastInGroup: entry.lastInGroup
+                color: Theme.macTahoeActive ? (isSelected ? Theme.macGlassControlFillStrong : "transparent") : surfaceColor
+                border.width: Theme.macTahoeActive ? 0 : (externalHighlight ? 0 : Theme.layerOutlineWidth)
+                radius: Theme.macTahoeActive ? 7 : Theme.groupedListInnerRadius
+                topLeftRadius: Theme.macTahoeActive ? 7 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
+                topRightRadius: Theme.macTahoeActive ? 7 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
+                bottomLeftRadius: Theme.macTahoeActive ? 7 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
+                bottomRightRadius: Theme.macTahoeActive ? 7 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
                 Accessible.name: entry.modelData.name + ", " + (entry.modelData.value ?? "")
                 onClicked: root.selected(entry.modelData.key)
 
@@ -149,8 +156,8 @@ FocusScope {
                         compact: true
                         values: entry.modelData.values ?? []
                         secondaryValues: entry.modelData.secondaryValues ?? []
-                        color: item.isSelected ? item.contentColor : Theme.primary
-                        secondaryColor: item.isSelected ? item.supportingContentColor : Theme.tertiary
+                        color: Theme.macTahoeActive ? "#0A84FF" : (item.isSelected ? item.contentColor : Theme.primary)
+                        secondaryColor: Theme.macTahoeActive ? "#FF453A" : (item.isSelected ? item.supportingContentColor : Theme.tertiary)
                         maximum: entry.modelData.maximum ?? 0
                         historyLength: root.historyLength
                     }
@@ -169,7 +176,7 @@ FocusScope {
         Column {
             id: column
             width: flick.width
-            spacing: Theme.groupedListGap
+            spacing: Theme.macTahoeActive ? 2 : Theme.groupedListGap
 
             Rows {
                 id: entries
