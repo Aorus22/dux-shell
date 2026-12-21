@@ -1,4 +1,4 @@
 [submodule "dank-qml-common"]
 	path = dux-qml-common
 	url = https://github.com/Aorus22/dux-qml-common.git
-	branch = aorus
+	branch = my-fork
