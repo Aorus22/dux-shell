@@ -10,6 +10,8 @@ DOSD {
 
     osdWidth: Theme.osdHeight
     osdHeight: Theme.osdHeight
+    blurNamespace: Theme.macTahoeActive ? "dms:osd-circle" : "dms:osd"
+    surfaceRadius: Theme.macTahoeActive ? Math.min(alignedWidth, alignedHeight) / 2 : Theme.fullRadius(alignedWidth, alignedHeight)
     autoHideInterval: 2000
     enableMouseInteraction: false
 
