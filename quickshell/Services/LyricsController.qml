@@ -267,7 +267,7 @@ QtObject {
             serial: serial,
             revision: contentRevision
         };
-        autoSyncer.command = [Quickshell.env("HOME") + "/.local/bin/aorus/aorus-dms-lyrics-autosync.py", JSON.stringify(payload)];
+        autoSyncer.command = [Quickshell.env("HOME") + "/.local/bin/aorus/aorus-dms-lyrics-autosync", JSON.stringify(payload)];
         autoSyncer.running = true;
     }
 
@@ -343,7 +343,7 @@ QtObject {
             "allLines": rawSyncLines,
             "mode": reqMode
         };
-        autoSyncer.command = [Quickshell.env("HOME") + "/.local/bin/aorus/aorus-dms-lyrics-autosync.py", JSON.stringify(payload)];
+        autoSyncer.command = [Quickshell.env("HOME") + "/.local/bin/aorus/aorus-dms-lyrics-autosync", JSON.stringify(payload)];
         autoSyncer.running = true;
     }
 
@@ -467,7 +467,7 @@ QtObject {
         } else if (/[\u3400-\u9fff]/.test(sample)) {
             lang = "zh";
         }
-        romanizer.command = [Quickshell.env("HOME") + "/.local/bin/aorus/aorus-dms-lyrics-romanize.py", JSON.stringify({
+        romanizer.command = [Quickshell.env("HOME") + "/.local/bin/aorus/aorus-dms-lyrics-romanize", JSON.stringify({
             "lang": lang,
             "texts": texts
         })];
