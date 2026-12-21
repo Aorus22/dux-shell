@@ -319,7 +319,8 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: (searchField.height - buttonSize) / 2
             anchors.verticalCenter: parent.verticalCenter
-            visible: !root.searchActive
+            // [patch lokal] Tahoe: the account lives in the card below the search field
+            visible: !root.searchActive && !Theme.macTahoeActive
             buttonSize: Theme.macTahoeActive ? 24 : Theme.avatarSize
             radius: Theme.buttonRadius(width, height, buttonSize, false, circular)
             focusPolicy: Qt.TabFocus
@@ -342,11 +343,84 @@ Item {
         }
     }
 
+    // [patch lokal] macOS Tahoe: account card under the search field
+    Item {
+        id: accountCard
+
+        readonly property bool shown: Theme.macTahoeActive && !root.searchActive
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: searchField.bottom
+        anchors.topMargin: shown ? 10 : 0
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        height: shown ? 64 : 0
+        visible: shown
+        clip: true
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 12
+            color: accountMouse.containsMouse ? Qt.rgba(Theme.surfaceText.r, Theme.surfaceText.g, Theme.surfaceText.b, 0.06) : "transparent"
+        }
+
+        DCircularImage {
+            id: accountAvatar
+            anchors.left: parent.left
+            anchors.leftMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            width: 48
+            height: 48
+            ringWidth: 0
+            imageSource: PortalService.profileImage
+            fallbackIcon: imageSource ? "material:person" : ""
+            fallbackText: (UserInfoService.fullName || UserInfoService.username || I18n.tr("User")).charAt(0).toLocaleUpperCase()
+        }
+
+        Column {
+            anchors.left: accountAvatar.right
+            anchors.leftMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
+
+            StyledText {
+                width: parent.width
+                text: UserInfoService.fullName || UserInfoService.username || I18n.tr("User")
+                font.pixelSize: Theme.fontSizeMedium
+                font.weight: Font.Bold
+                color: Theme.surfaceText
+                elide: Text.ElideRight
+            }
+
+            StyledText {
+                width: parent.width
+                text: I18n.tr("Users & accounts", "settings sidebar category")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                elide: Text.ElideRight
+            }
+        }
+
+        MouseArea {
+            id: accountMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                root.pageRequested("user_accounts");
+                root.focusAfterNavigation(false);
+            }
+        }
+    }
+
     DFlickable {
         id: sidebarFlickable
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: searchField.bottom
+        anchors.top: accountCard.shown ? accountCard.bottom : searchField.bottom
         anchors.bottom: parent.bottom
         anchors.topMargin: Theme.macTahoeActive ? 10 : SettingsMetrics.searchBarGap
         clip: true

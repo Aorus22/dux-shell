@@ -321,6 +321,13 @@ Singleton {
     // [patch lokal] window animations (labwc)
     property string labwcMinimizeStyle: Spec.SPEC.labwcMinimizeStyle.def
     property int labwcMinimizeDuration: Spec.SPEC.labwcMinimizeDuration.def
+    // [patch lokal] window session restore (labwc), read by labwc at startup
+    property bool labwcSessionRestoreEnabled: Spec.SPEC.labwcSessionRestoreEnabled.def
+    property bool labwcSessionRestoreWaitForShell: Spec.SPEC.labwcSessionRestoreWaitForShell.def
+    property int labwcSessionRestoreDelay: Spec.SPEC.labwcSessionRestoreDelay.def
+    onLabwcSessionRestoreEnabledChanged: saveSettings()
+    onLabwcSessionRestoreWaitForShellChanged: saveSettings()
+    onLabwcSessionRestoreDelayChanged: saveSettings()
     onLabwcMinimizeStyleChanged: saveSettings()
     onLabwcMinimizeDurationChanged: saveSettings()
     onReduceMotionChanged: saveSettings()

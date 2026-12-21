@@ -837,6 +837,16 @@ var LOCAL_SPEC = {
     labwcMinimizeDuration: {
         def: 220
     },
+    // [patch lokal] window session restore (labwc)
+    labwcSessionRestoreEnabled: {
+        def: true
+    },
+    labwcSessionRestoreWaitForShell: {
+        def: true
+    },
+    labwcSessionRestoreDelay: {
+        def: 3
+    },
     systemTrayIconTintMode: {
         def: "none"
     },

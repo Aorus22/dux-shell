@@ -150,7 +150,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: Theme.macTahoeActive ? 10 : Theme.spacingL
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.macTahoeActive ? (root.active ? Qt.rgba(1, 1, 1, 0.20) : root.macBadgeColor) : root.badgeColor
+        color: Theme.macTahoeActive ? root.macBadgeColor : root.badgeColor
         border.width: Theme.macTahoeActive ? 0 : 0
         border.color: "transparent"
 
@@ -167,7 +167,7 @@ Rectangle {
             anchors.centerIn: parent
             name: root.iconName
             size: Theme.macTahoeActive ? 14 : Theme.iconSizeMedium
-            color: Theme.macTahoeActive ? (root.active ? Theme.onPrimary : "#ffffff") : root.glyphColor
+            color: Theme.macTahoeActive ? "#ffffff" : root.glyphColor
             filled: Theme.macTahoeActive ? true : root.active
         }
     }
