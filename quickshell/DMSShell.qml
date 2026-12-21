@@ -27,6 +27,7 @@ import qs.Modules.DBar.Popouts
 import qs.Modules.WorkspaceOverlays
 import qs.Modules.Settings.DisplayConfig
 import qs.Services
+import "Common/PackageSources.js" as PackageSources
 
 Item {
     id: root
@@ -408,7 +409,7 @@ Item {
             uninstallAppConfirmLoader.active = true;
             const showDialog = () => {
                 if (uninstallAppConfirmLoader.loadedModal) {
-                    const needsPolkit = (source === "pacman-repo" || source === "aur" || source === "pacman-local");
+                    const needsPolkit = PackageSources.isPackageSource(source);
                     let msg = I18n.tr("%1 will be removed from your system.", "modal confirmation text for uninstalling an app").arg(appName);
                     if (source === "pacman-repo")
                         msg = I18n.tr("Package %1 (Pacman Repo) will be removed from your system.", "modal confirmation text for pacman repo app").arg(targetId);
@@ -416,6 +417,12 @@ Item {
                         msg = I18n.tr("Package %1 (AUR) will be removed from your system.", "modal confirmation text for AUR app").arg(targetId);
                     else if (source === "pacman-local")
                         msg = I18n.tr("Package %1 (Pacman Local) will be removed from your system.", "modal confirmation text for pacman local app").arg(targetId);
+                    else if (source === "rpm-repo")
+                        msg = I18n.tr("Package %1 (RPM Repo) will be removed from your system.", "modal confirmation text for rpm repo app").arg(targetId);
+                    else if (source === "copr")
+                        msg = I18n.tr("Package %1 (COPR) will be removed from your system.", "modal confirmation text for COPR app").arg(targetId);
+                    else if (source === "rpm-local")
+                        msg = I18n.tr("Package %1 (RPM Local) will be removed from your system.", "modal confirmation text for rpm local app").arg(targetId);
                     else if (source === "waydroid")
                         msg = I18n.tr("Android app %1 (Waydroid) will be removed.", "modal confirmation text for Waydroid app").arg(targetId);
                     else if (source === "appimage") {
@@ -424,7 +431,7 @@ Item {
                     }
 
                     const busyMsg = needsPolkit
-                        ? I18n.tr("Removing package %1…", "modal message while uninstalling pacman package").arg(targetId)
+                        ? I18n.tr("Removing package %1…", "modal message while uninstalling a distro package").arg(targetId)
                         : (source === "appimage"
                             ? I18n.tr("Removing AppImage and desktop entry…", "modal message while uninstalling AppImage")
                             : I18n.tr("Removing application from your system.", "modal message while uninstalling an app"));

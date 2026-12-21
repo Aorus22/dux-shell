@@ -85,7 +85,12 @@ DFloatingWindow {
         case "aur":
             return I18n.tr("AUR");
         case "pacman-local":
+        case "rpm-local":
             return I18n.tr("Local Package");
+        case "rpm-repo":
+            return I18n.tr("RPM Repo");
+        case "copr":
+            return I18n.tr("COPR");
         case "flatpak":
             return I18n.tr("Flatpak");
         case "appimage":

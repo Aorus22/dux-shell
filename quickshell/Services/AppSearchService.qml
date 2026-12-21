@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.Common
 import qs.Services
 import "../Common/SearchMatch.js" as SearchMatch
+import "../Common/PackageSources.js" as PackageSources
 
 Singleton {
     id: root
@@ -1065,8 +1066,8 @@ Singleton {
         }
 
         let cmd = [];
-        if (source === "pacman-repo" || source === "aur" || source === "pacman-local") {
-            cmd = ["pkexec", "pacman", "-Rs", "--noconfirm", targetId];
+        if (PackageSources.isPackageSource(source)) {
+            cmd = PackageSources.uninstallArgv(source, targetId);
         } else if (source === "waydroid") {
             cmd = [
                 "sh",

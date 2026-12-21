@@ -17,6 +17,7 @@ Item {
             "nix": "../../assets/package-sources/nix.svg",
             "waydroid": "../../assets/package-sources/waydroid.svg",
             "pacman-local": "../../assets/package-sources/pacman-local.svg",
+            "rpm-local": "../../assets/package-sources/rpm-local.svg",
             "custom": "../../assets/package-sources/custom.svg"
         })
 
@@ -25,6 +26,10 @@ Item {
             return "../../assets/package-sources/pacman-repo.svg";
         if (showRepoBadge && source === "aur")
             return "../../assets/package-sources/aur.svg";
+        if (showRepoBadge && source === "rpm-repo")
+            return "../../assets/package-sources/rpm-repo.svg";
+        if (showRepoBadge && source === "copr")
+            return "../../assets/package-sources/copr.svg";
         return sourceAsset[source] || "";
     }
 

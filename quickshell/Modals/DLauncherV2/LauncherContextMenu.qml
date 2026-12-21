@@ -3,6 +3,7 @@ import qs.Common
 import qs.Services
 import qs.Widgets
 import "ControllerUtils.js" as Utils
+import "../../Common/PackageSources.js" as PackageSources
 
 DContextMenu {
     id: root
@@ -41,8 +42,8 @@ DContextMenu {
             return stem.slice(9);
         return "";
     }
-    readonly property bool isPacmanApp: isRegularApp && (appSource === "pacman-repo" || appSource === "aur" || appSource === "pacman-local")
-    readonly property string pacmanPackageName: isPacmanApp ? (controller?.resolvePackageName?.(appId) || "") : ""
+    readonly property bool isDistroPackageApp: isRegularApp && PackageSources.isPackageSource(appSource)
+    readonly property string distroPackageName: isDistroPackageApp ? (controller?.resolvePackageName?.(appId) || "") : ""
     readonly property bool isAppImageApp: isRegularApp && (appSource === "appimage" || Utils.classifyAppSource(desktopEntry) === "appimage")
     readonly property string appImagePath: {
         if (!isAppImageApp)
@@ -64,7 +65,7 @@ DContextMenu {
             return "flatpak";
         if (isWaydroidApp && waydroidPackageId)
             return "waydroid";
-        if (isPacmanApp && pacmanPackageName)
+        if (isDistroPackageApp && distroPackageName)
             return appSource;
         if (isAppImageApp && appImagePath)
             return "appimage";
@@ -75,15 +76,15 @@ DContextMenu {
             return flatpakAppId;
         if (uninstallSource === "waydroid")
             return waydroidPackageId;
-        if (uninstallSource === "pacman-repo" || uninstallSource === "aur" || uninstallSource === "pacman-local")
-            return pacmanPackageName;
+        if (PackageSources.isPackageSource(uninstallSource))
+            return distroPackageName;
         if (uninstallSource === "appimage")
             return appImagePath;
         return "";
     }
     readonly property bool canUninstall: uninstallSource !== "" && uninstallTargetId !== ""
     // [patch lokal] per-app update modal
-    readonly property bool canCheckUpdate: (uninstallSource === "flatpak" || uninstallSource === "aur" || uninstallSource === "pacman-repo") && uninstallTargetId !== ""
+    readonly property bool canCheckUpdate: (uninstallSource === "flatpak" || PackageSources.canCheckUpdate(uninstallSource)) && uninstallTargetId !== ""
     readonly property bool canOpenPlayStore: isWaydroidApp && waydroidPackageId !== ""
     readonly property bool isPluginItem: item?.type === "plugin"
 
