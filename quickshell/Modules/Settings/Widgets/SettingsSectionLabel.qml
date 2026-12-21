@@ -55,9 +55,9 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: (root.topGap - root.bottomGap) / 2
         text: root.text
-        font.pixelSize: Theme.fontSizeMedium
-        font.weight: Theme.fontWeightMedium
-        color: Theme.primary
+        font.pixelSize: Theme.macTahoeActive ? 13 : Theme.fontSizeMedium
+        font.weight: Theme.macTahoeActive ? Font.Bold : Theme.fontWeightMedium
+        color: Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.primary
         wrapMode: Text.WordWrap
         horizontalAlignment: Text.AlignLeft
     }

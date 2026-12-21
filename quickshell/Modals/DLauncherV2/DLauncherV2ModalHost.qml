@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.Common
@@ -16,6 +17,54 @@ Item {
     property bool spotlight: false
     readonly property bool isFloatingWindowSurface: connected ? !connectedSurfaceOverride : !frameConnected
     readonly property var log: Log.scoped("DLauncherV2ModalHost")
+
+    property real wallpaperLuminance: Theme.isLightMode ? 0.45 : 0.15
+    readonly property string _wallpaperLumaScript: "import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert('RGB').resize((24,24))\npx=list(im.getdata())[6*24:]\ndef lin(c): c/=255.0; return c/12.92 if c<=0.04045 else ((c+0.055)/1.055)**2.4\nprint(round(sum(0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b) for r,g,b in px)/len(px),4))"
+    readonly property string wallpaperFilePath: {
+        const name = root.effectiveScreen?.name ?? (Quickshell.screens[0]?.name ?? "");
+        const s = SessionData.getMonitorWallpaperImage(name) || "";
+        if (!s || s.startsWith("#")) return "";
+        return s.startsWith("file://") ? s.slice(7) : s;
+    }
+    function _refreshWallpaperLuminance() {
+        const path = wallpaperFilePath;
+        if (path !== "") {
+            wallpaperLumaProc.running = false;
+            wallpaperLumaProc.command = ["python3", "-c", _wallpaperLumaScript, path];
+            wallpaperLumaProc.running = true;
+        } else {
+            const name = root.effectiveScreen?.name ?? (Quickshell.screens[0]?.name ?? "");
+            const s = SessionData.getMonitorWallpaperImage(name) || "";
+            wallpaperLuminance = (s && s.startsWith("#")) ? Theme.luminance(Qt.color(s)) : (Theme.isLightMode ? 0.45 : 0.15);
+        }
+    }
+    onWallpaperFilePathChanged: _refreshWallpaperLuminance()
+    Component.onCompleted: _refreshWallpaperLuminance()
+    readonly property real effectiveAppListLuminance: {
+        if (SettingsData.paperModeEnabled ?? false)
+            return Theme.isLightMode ? 0.85 : 0.05;
+        if (Theme.blurLayersActive) {
+            const a = Math.max(0, Math.min(1, Theme.popupTransparency));
+            const baseCol = Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : Theme.surfaceContainer;
+            return wallpaperLuminance * (1 - a) + Theme.luminance(baseCol) * a;
+        }
+        return wallpaperLuminance * 0.55;
+    }
+    readonly property color appListTextColor: effectiveAppListLuminance < 0.52
+        ? "#f5f6fa"
+        : "#15171c"
+
+    Process {
+        id: wallpaperLumaProc
+        running: false
+        stdout: SplitParser {
+            onRead: data => {
+                const v = parseFloat(data.trim());
+                if (!isNaN(v))
+                    root.wallpaperLuminance = v;
+            }
+        }
+    }
 
     property bool _fluidMotionActive: false
     readonly property bool connectedFluidMotion: _fluidMotionActive && frameOwnsConnectedChrome
@@ -64,6 +113,7 @@ Item {
     property bool keyboardActive: false
     property bool contentVisible: false
     property bool _surfaceFrameReady: false
+    property bool _contentPrewarmed: false
     readonly property bool floatingMotionVisible: contentVisible && _surfaceFrameReady
     readonly property bool launcherMotionVisible: frameOwnsConnectedChrome ? _motionActive : (Theme.isDirectionalEffect ? spotlightOpen : _motionActive)
     property var spotlightContent: launcherContentLoader.item
@@ -185,11 +235,11 @@ Item {
     }
 
     readonly property bool connectedSurfaceOverride: frameOwnsConnectedChrome
-    readonly property int launcherAnimationDuration: frameOwnsConnectedChrome ? Theme.popoutAnimationDuration : Theme.modalAnimationDuration
+    readonly property int launcherAnimationDuration: frameOwnsConnectedChrome ? Theme.popoutAnimationDuration : Math.max(Theme.modalAnimationDuration, 210)
     readonly property list<real> launcherEnterCurve: frameOwnsConnectedChrome ? Theme.variantPopoutEnterCurve : Theme.variantModalEnterCurve
     readonly property list<real> launcherExitCurve: frameOwnsConnectedChrome ? Theme.variantPopoutExitCurve : Theme.variantModalExitCurve
-    readonly property color backgroundColor: connectedSurfaceOverride ? Theme.connectedSurfaceColor : Theme.floatingWindowSurface
-    readonly property real cornerRadius: connectedSurfaceOverride ? Theme.connectedSurfaceRadius : spotlight ? LauncherMetrics.spotlightRadius(modalWidth) : Theme.windowRadius
+    readonly property color backgroundColor: connectedSurfaceOverride ? Theme.connectedSurfaceColor : "transparent"
+    readonly property real cornerRadius: connectedSurfaceOverride ? Theme.connectedSurfaceRadius : spotlight ? LauncherMetrics.spotlightRadius(modalWidth) : 0
     readonly property real frameBottomRadius: spotlight && !connectedSurfaceOverride ? LauncherMetrics.spotlightBottomRadius(modalWidth, _contentImplicitH) : cornerRadius
     readonly property color borderColor: {
         if (!SettingsData.dankLauncherV2BorderEnabled)
@@ -541,13 +591,8 @@ Item {
                 return;
             root.animationsEnabled = true;
             root._motionActive = true;
-
-            Qt.callLater(() => {
-                if (!root.spotlightOpen)
-                    return;
-                root.keyboardActive = true;
-                root._focusSearchField(query);
-            });
+            root.keyboardActive = true;
+            root._focusSearchField(query);
         });
     }
 
@@ -651,7 +696,9 @@ Item {
         closeCleanupTimer.stop();
         isClosing = false;
         contentVisible = false;
-        contentWindow.visible = false;
+        // perf: keep the layer surface mapped so the next open does not pay
+        // scene-graph + buffer allocation again (~200 ms on labwc/i915).
+        // ModalManager closed above, input region is emptied separately.
         _fluidMotionActive = false;
         _renderActive = false;
         if (unloadContentOnClose)
@@ -813,14 +860,30 @@ Item {
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         onVisibleChanged: {
-            if (!visible)
+            if (!visible) {
                 root._surfaceFrameReady = false;
+                if (!root.spotlight && !root.connected)
+                    prewarmSurfaceTimer.restart();
+            }
             if (!root.connected)
                 return;
             if (visible)
                 root._syncModalChromeState();
             else
                 root._releaseModalChrome();
+        }
+
+        // Pre-map the launcher layer surface while idle so the first Super press
+        // skips i915/wlroots buffer allocation (~200 ms) and frameSwap wait.
+        Timer {
+            id: prewarmSurfaceTimer
+            interval: 60
+            repeat: false
+            running: !root.spotlight && !root.connected && !contentWindow.visible && Quickshell.screens.length > 0
+            onTriggered: {
+                if (!root.spotlight && !root.connected && !contentWindow.visible && Quickshell.screens.length > 0)
+                    contentWindow.visible = true;
+            }
         }
 
         WlrLayershell.namespace: "dms:spotlight"
@@ -867,6 +930,19 @@ Item {
             anchors.fill: parent
             focus: root.keyboardActive
 
+            Timer {
+                id: prewarmContentTimer
+                interval: 50
+                repeat: false
+                onTriggered: {
+                    if (root.spotlight || root.spotlightOpen || root.isClosing)
+                        return;
+                    const ctrl = root.spotlightContent?.controller;
+                    if (ctrl && typeof ctrl.openSession === "function")
+                        ctrl.openSession("", false, SessionData.getLauncherRestoreMode(), true);
+                }
+            }
+
             Loader {
                 id: launcherContentLoader
                 anchors.fill: parent
@@ -878,6 +954,9 @@ Item {
                     if (root._pendingInitialize) {
                         root._initializeAndShow(root._pendingQuery, root._pendingMode);
                         root._pendingInitialize = false;
+                    } else if (!root.spotlight && !root.spotlightOpen && !root.isClosing && !root._contentPrewarmed) {
+                        root._contentPrewarmed = true;
+                        prewarmContentTimer.restart();
                     }
                 }
             }
@@ -921,12 +1000,13 @@ Item {
 
             WindowBlur {
                 targetWindow: contentWindow
-                blurEnabled: !root.frameOwnsConnectedChrome
+                blurEnabled: !root.frameOwnsConnectedChrome && !(SettingsData.paperModeEnabled ?? false)
                 surfaceColor: root.backgroundColor
-                readonly property real s: Math.min(1, contentContainer.scaleValue)
+                readonly property bool stableFullscreenBlur: !root.spotlight && root.modalWidth >= root.screenWidth
+                readonly property real s: stableFullscreenBlur ? 1 : Math.min(1, contentContainer.scaleValue)
                 readonly property bool clipDriven: root._fluidMotionActive && !root.connectedFluidMotion
-                blurX: clipDriven ? (root._ccX + root.fluidBody.x) : root._ccX + root.alignedWidth * (1 - s) * 0.5 + Theme.snap(contentContainer.animX, root.dpr)
-                blurY: clipDriven ? (root._ccY + root.fluidBody.y) : root._ccY + root.alignedHeight * (1 - s) * 0.5 + Theme.snap(contentContainer.animY, root.dpr)
+                blurX: clipDriven ? (root._ccX + root.fluidBody.x) : (stableFullscreenBlur ? root._ccX : root._ccX + root.alignedWidth * (1 - s) * 0.5 + Theme.snap(contentContainer.animX, root.dpr))
+                blurY: clipDriven ? (root._ccY + root.fluidBody.y) : (stableFullscreenBlur ? root._ccY : root._ccY + root.alignedHeight * (1 - s) * 0.5 + Theme.snap(contentContainer.animY, root.dpr))
                 blurWidth: clipDriven ? (root.contentVisible ? root.fluidBody.width : 0) : (root.spotlightOpen || root.isClosing) && !root.frameOwnsConnectedChrome ? root.alignedWidth * s : 0
                 blurHeight: clipDriven ? (root.contentVisible ? root.fluidBody.height : 0) : (root.spotlightOpen || root.isClosing) && !root.frameOwnsConnectedChrome ? root.alignedHeight * s : 0
                 blurRadius: root.cornerRadius
@@ -1110,7 +1190,7 @@ Item {
                             targetRadius: root.cornerRadius
                             bottomLeftRadius: root.frameBottomRadius
                             bottomRightRadius: root.frameBottomRadius
-                            shadowEnabled: !root.frameOwnsConnectedChrome && Theme.elevationEnabled && SettingsData.modalElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
+                            shadowEnabled: !root.frameOwnsConnectedChrome && (root.spotlight || root.modalWidth < root.screenWidth) && Theme.elevationEnabled && SettingsData.modalElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
                         }
 
                         Item {
@@ -1171,9 +1251,10 @@ Item {
 
             readonly property alias inputRegion: launcherMask
             readonly property Item contentSlot: contentClip.contentItem
-            readonly property int openDuration: root.spotlight ? root._openDuration : Theme.modalAnimationDuration
-            readonly property int closeDuration: root.spotlight ? root._closeDuration : Theme.modalAnimationDuration
-            readonly property list<real> enterCurve: root.spotlight ? [0.0, 0.0, 0.2, 1.0, 1.0, 1.0] : Theme.expressiveCurves.expressiveDefaultSpatial
+            // [patch lokal] animasi buka launcher
+            readonly property int openDuration: root.spotlight ? root._openDuration : Math.max(Theme.modalAnimationDuration, 210)
+            readonly property int closeDuration: root.spotlight ? root._closeDuration : Math.max(Theme.modalAnimationDuration, 170)
+            readonly property list<real> enterCurve: root.spotlight ? [0.0, 0.0, 0.2, 1.0, 1.0, 1.0] : [0.25, 0.72, 0.35, 1.0, 1.0, 1.0]
             readonly property list<real> exitCurve: root.spotlight ? [0.4, 0.0, 1.0, 1.0, 1.0, 1.0] : Theme.expressiveCurves.emphasized
 
             function kickBlurCommit() {
@@ -1190,6 +1271,10 @@ Item {
             function kickBlurCommitUnlessSpotlight() {
                 if (root.spotlight)
                     return;
+                // In fullscreen mode, keep the blur region at full size to avoid
+                // recomputing the SDF blur every frame during open/close animations.
+                if (root.modalWidth >= root.screenWidth)
+                    return;
                 kickBlurCommit();
             }
 
@@ -1197,16 +1282,18 @@ Item {
             onRootAlignedYChanged: kickBlurCommitUnlessSpotlight()
             onRootAlignedWidthChanged: kickBlurCommitUnlessSpotlight()
             onRootAlignedHeightChanged: kickBlurCommitUnlessSpotlight()
-            onRootContentVisibleChanged: kickBlurCommitUnlessSpotlight()
+            onRootContentVisibleChanged: if (!root.spotlight) kickBlurCommit()
 
             WindowBlur {
                 targetWindow: contentWindow
+                blurEnabled: !(SettingsData.paperModeEnabled ?? false)
                 surfaceColor: root.backgroundColor
-                readonly property real s: Math.min(1, modalContainer.publishedScale)
-                readonly property real op: Math.max(0, Math.min(1, (modalContainer.opacity - 0.06) * 2))
+                readonly property bool stableFullscreenBlur: !root.spotlight && root.modalWidth >= root.screenWidth
+                readonly property real s: stableFullscreenBlur ? 1 : Math.min(1, modalContainer.publishedScale)
+                readonly property real op: stableFullscreenBlur ? (root.contentVisible ? 1 : 0) : Math.max(0, Math.min(1, (modalContainer.opacity - 0.06) * 2))
                 readonly property real visibleScale: s * op
-                blurX: root._fluidMotionActive ? (modalContainer.x + root.fluidBody.x) : (root.spotlight ? modalContainer.x : modalContainer.x + modalContainer.width * (1 - visibleScale) * 0.5)
-                blurY: root._fluidMotionActive ? (modalContainer.y + root.fluidBody.y) : (root.spotlight ? modalContainer.y + modalContainer.slideOffset : modalContainer.y + modalContainer.height * (1 - visibleScale) * 0.5)
+                blurX: root._fluidMotionActive ? (modalContainer.x + root.fluidBody.x) : (root.spotlight || stableFullscreenBlur ? modalContainer.x : modalContainer.x + modalContainer.width * (1 - visibleScale) * 0.5)
+                blurY: root._fluidMotionActive ? (modalContainer.y + root.fluidBody.y) : (root.spotlight ? modalContainer.y + modalContainer.slideOffset : (stableFullscreenBlur ? modalContainer.y : modalContainer.y + modalContainer.height * (1 - visibleScale) * 0.5))
                 blurWidth: root._fluidMotionActive ? (root.contentVisible ? root.fluidBody.width : 0) : root.contentVisible ? modalContainer.width * visibleScale : 0
                 blurHeight: root._fluidMotionActive ? (root.contentVisible ? root.fluidBody.height : 0) : root.contentVisible ? (root.spotlight ? root._contentImplicitH * op : modalContainer.height * visibleScale) : 0
                 blurRadius: root.cornerRadius
@@ -1215,7 +1302,7 @@ Item {
 
             Region {
                 id: launcherMask
-                item: launcherInputMask
+                item: (root.spotlightOpen || root.isClosing || root.contentVisible) ? launcherInputMask : null
             }
 
             Rectangle {
@@ -1273,8 +1360,52 @@ Item {
                     z: -1
                 }
 
+                Image {
+                    id: launcherWallpaper
+                    z: -3
+                    anchors.fill: parent
+                    readonly property string wallpaperSource: {
+                        const s = SessionData.getMonitorWallpaperImage(root.effectiveScreen?.name ?? "") || "";
+                        if (!s || s.startsWith("#"))
+                            return "";
+                        return s.startsWith("file://") ? s : "file://" + s;
+                    }
+                    // [local patch] compositor glass: when blur is active, let the live
+                    // desktop show through behind the surface; the compositor blurs it
+                    // via the WindowBlur region below. Static wallpaper is fallback only.
+                    readonly property bool showWallpaper: !root.spotlight
+                        && wallpaperSource !== "" && !Theme.blurLayersActive
+                        && !(SettingsData.paperModeEnabled ?? false)
+                    visible: showWallpaper
+                    source: showWallpaper ? wallpaperSource : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                }
+
+                Rectangle {
+                    z: -2
+                    anchors.fill: parent
+                    visible: !root.spotlight && (!Theme.blurLayersActive || (SettingsData.paperModeEnabled ?? false))
+                    color: (SettingsData.paperModeEnabled ?? false)
+                        ? Theme.withAlpha(Theme.isLightMode ? "#E8DFC8" : "#1E232A", 0.92)
+                        : Theme.withAlpha("#000000", 0.45)
+                }
+
+                // [local patch] compositor glass: replaces wallpaper+scrim above.
+                // Alpha 0.7 (popupTransparency) defines the compositor blur mask,
+                // tinted to match popouts so the launcher stays visually consistent.
+                Rectangle {
+                    z: -2
+                    anchors.fill: parent
+                    visible: !root.spotlight && Theme.blurLayersActive && !(SettingsData.paperModeEnabled ?? false)
+                    color: Theme.clearGlassSurfaceActive
+                        ? Theme.clearGlassSurfaceColor
+                        : Theme.withAlpha(Theme.surfaceContainer, Theme.popupTransparency)
+                }
+
                 property real slideOffset: root._fluidMotionActive ? 0 : (root.floatingMotionVisible ? 0 : -root._animHeadroom)
-                property real publishedScale: root._fluidMotionActive || root.spotlight ? 1 : 0.96 + 0.04 * morph.value
+                property real publishedScale: root._fluidMotionActive || root.spotlight ? 1 : 0.94 + 0.06 * morph.value
                 scale: publishedScale
                 opacity: root._fluidMotionActive ? FluidGeometry.chromeOpacity(morph.value) : (root.floatingMotionVisible ? 1 : 0)
 
@@ -1314,7 +1445,7 @@ Item {
                     targetRadius: root.cornerRadius
                     bottomLeftRadius: root.frameBottomRadius
                     bottomRightRadius: root.frameBottomRadius
-                    shadowEnabled: Theme.elevationEnabled && SettingsData.modalElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
+                    shadowEnabled: (root.spotlight || root.modalWidth < root.screenWidth) && Theme.elevationEnabled && SettingsData.modalElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
                 }
 
                 Item {

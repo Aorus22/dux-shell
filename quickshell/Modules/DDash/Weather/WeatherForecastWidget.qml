@@ -19,10 +19,11 @@ Rectangle {
     readonly property int maxStart: Math.max(0, forecasts.length - visibleCount)
     readonly property int start: Math.max(0, Math.min(maxStart, startIndex))
 
-    radius: Theme.cornerRadiusXL
+    // [patch lokal] macos tahoe ui mode
+    radius: Theme.macTahoeActive ? 18 : Theme.cornerRadiusXL
     color: DashMetrics.cardColor
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    border.width: Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth
+    border.color: Theme.macTahoeActive ? Theme.macGlassBorderColor : Theme.outlineMedium
 
     function step(delta) {
         const next = Math.max(0, Math.min(maxStart, start + delta));

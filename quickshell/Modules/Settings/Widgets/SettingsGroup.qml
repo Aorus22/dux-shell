@@ -154,7 +154,7 @@ Item {
         color: "transparent"
         border.width: SettingsMetrics.groupFrameWidth
         border.color: Theme.outlineMedium
-        visible: border.width > 0
+        visible: border.width > 0 && root.slots.some(s => !s.transparent)
     }
 
     Item {

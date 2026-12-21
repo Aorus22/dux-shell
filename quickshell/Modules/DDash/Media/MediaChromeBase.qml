@@ -65,8 +65,8 @@ Item {
 
         anchors.fill: parent
         radius: root.backdropRadius
-        color: root.surfaceColor
-        border.width: Theme.layerOutlineWidth
+        color: Theme.macTahoeActive ? "transparent" : root.surfaceColor
+        border.width: Theme.macTahoeActive ? 0 : Theme.layerOutlineWidth
         border.color: Theme.outlineMedium
 
         Loader {

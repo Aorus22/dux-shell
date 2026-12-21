@@ -10,7 +10,9 @@ Rectangle {
     property string draggingOutput: ""
     readonly property bool identifyActive: draggingOutput !== "" || identifyButton.pressed
 
+    // [patch lokal] labwc display modes
     property var filteredOutputs: {
+        void (DisplayConfigState.pendingChanges);
         void (DisplayConfigState.pendingHyprlandChanges);
         void (DisplayConfigState.pendingNiriChanges);
         const all = DisplayConfigState.allOutputs || {};
@@ -20,9 +22,7 @@ Rectangle {
             const isConnected = od?.connected ?? false;
             if (!isConnected)
                 return SettingsData.displayShowDisconnected;
-            if (CompositorService.isHyprland && DisplayConfigState.getHyprlandSetting(od, k, "disabled", false))
-                return false;
-            if (CompositorService.isNiri && DisplayConfigState.getNiriSetting(od, k, "disabled", false))
+            if (DisplayConfigState.isOutputDisabled(k))
                 return false;
             return true;
         });

@@ -45,7 +45,7 @@ FocusScope {
     }
     readonly property Item focusTarget: focusTargets[0] ?? null
     // The list's edge fade reads this to blend into the sheet instead of a darker ancestor.
-    readonly property color surfaceColor: Theme.surfaceContainer
+    readonly property color surfaceColor: Theme.macTahoeActive ? "transparent" : Theme.surfaceContainer
 
     visible: shown
     enabled: opened
@@ -200,7 +200,7 @@ FocusScope {
             SettingsGroup {
                 width: parent.width
                 visible: root.shownPanel === "players" && root.players.length > 0
-                slotColor: Theme.surfaceContainerHigh
+                slotColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
                 customPaddingH: Theme.spacingL
                 customPaddingV: Theme.spacingM
 
@@ -210,15 +210,37 @@ FocusScope {
                     model: root.players
 
                     ListRow {
+                        id: playerRow
                         required property var modelData
+                        readonly property bool isLocked: MprisController.isPinned(modelData)
 
-                        iconName: "music_note"
+                        iconName: modelData?.isPlaying ? "graphic_eq" : "music_note"
                         title: modelData?.identity ?? ""
-                        subtitle: [modelData?.trackTitle, modelData?.trackArtist].filter(Boolean).join(" · ")
+                        subtitle: [modelData?.trackTitle, modelData?.trackArtist].filter(Boolean).join(" · ") || (modelData?.isPlaying ? I18n.tr("Playing") : I18n.tr("Paused"))
                         active: modelData === root.player.activePlayer
-                        onClicked: MprisController.setActivePlayer(modelData)
+                        onClicked: {
+                            MprisController.setActivePlayer(modelData);
+                            root.close();
+                        }
                         Keys.onTabPressed: root.cycleFocus(false)
                         Keys.onBacktabPressed: root.cycleFocus(true)
+
+                        DActionButton {
+                            buttonSize: 32
+                            circular: true
+                            iconName: playerRow.isLocked ? "lock" : "lock_open"
+                            iconSize: Theme.iconSizeSmall
+                            iconColor: playerRow.isLocked
+                                ? (MediaAccentService.artAccent ? MediaAccentService.onAccent : Theme.primaryText)
+                                : (playerRow.active ? playerRow.titleColor : Theme.surfaceVariantText)
+                            backgroundColor: playerRow.isLocked
+                                ? (MediaAccentService.artAccent ? MediaAccentService.accent : Theme.primary)
+                                : "transparent"
+                            tooltipText: playerRow.isLocked
+                                ? I18n.tr("Unlock media player")
+                                : I18n.tr("Lock to %1").arg(modelData?.identity ?? "")
+                            onClicked: MprisController.togglePinned(modelData)
+                        }
                     }
                 }
             }
@@ -226,7 +248,7 @@ FocusScope {
             SettingsGroup {
                 width: parent.width
                 visible: root.shownPanel === "devices" && root.sinks.length > 0
-                slotColor: Theme.surfaceContainerHigh
+                slotColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
                 customPaddingH: Theme.spacingL
                 customPaddingV: Theme.spacingM
 
@@ -315,9 +337,9 @@ FocusScope {
 
         paddingH: Theme.spacingL
         paddingV: Theme.spacingM
-        rowColor: Theme.surfaceContainerHigh
-        selectedRowColor: MediaAccentService.artAccent ? MediaAccentService.accentContainer : Theme.selectedContainer
-        selectedContentColor: MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.onSelectedContainer
+        rowColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
+        selectedRowColor: Theme.macTahoeActive ? Theme.macGlassControlFillStrong : (MediaAccentService.artAccent ? MediaAccentService.accentContainer : Theme.selectedContainer)
+        selectedContentColor: Theme.macTahoeActive ? Theme.macGlassTextColor : (MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.onSelectedContainer)
         iconColor: active ? (MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.accentOnSelectedContainer) : MediaAccentService.accent
         clickable: !active
         Accessible.selected: active

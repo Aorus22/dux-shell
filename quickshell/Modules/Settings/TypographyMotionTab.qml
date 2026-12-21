@@ -261,6 +261,43 @@ Item {
             }
         }
 
+        // [patch lokal] window animations (labwc)
+        SettingsCard {
+            tab: "typography"
+            tags: ["animation", "minimize", "unminimize", "window", "labwc", "windows", "macos", "scale", "classic", "duration"]
+            title: I18n.tr("Window Animations (labwc)")
+            settingKey: "labwcWindowAnimations"
+            iconName: "animation"
+            visible: CompositorService.isLabwc
+
+            SettingsButtonGroupRow {
+                tab: "typography"
+                tags: ["animation", "minimize", "style", "windows", "macos", "classic", "off", "labwc"]
+                settingKey: "labwcMinimizeStyle"
+                text: I18n.tr("Minimize style")
+                description: I18n.tr("Choose the minimize and restore animation toward the dock icon.")
+                model: [I18n.tr("Windows"), I18n.tr("macOS"), I18n.tr("Classic"), I18n.tr("Off")]
+                values: ["windows", "macos", "classic", "off"]
+                value: SettingsData.labwcMinimizeStyle ?? "windows"
+                fallbackValue: "windows"
+                onValueSelected: value => SettingsData.set("labwcMinimizeStyle", value)
+            }
+
+            SettingsSliderRow {
+                tab: "typography"
+                tags: ["animation", "minimize", "duration", "speed", "labwc"]
+                settingKey: "labwcMinimizeDuration"
+                text: I18n.tr("Minimize duration")
+                minimum: 100
+                maximum: 500
+                step: 10
+                value: Math.round(SettingsData.labwcMinimizeDuration ?? 220)
+                unit: "ms"
+                enabled: (SettingsData.labwcMinimizeStyle ?? "windows") !== "off"
+                onSliderValueChanged: value => SettingsData.set("labwcMinimizeDuration", value)
+            }
+        }
+
         SettingsCard {
             tab: "typography"
             tags: ["text", "render", "rendering", "quality", "animation", "popout", "modal", "sync", "duration"]

@@ -102,7 +102,12 @@ Singleton {
             if (linkUp) {
                 root.isConnected = true;
                 root.connectionStateChanged();
-                subscribeSocket.connected = true;
+                // [patch lokal] re-dial subscribeSocket saat requestSocket reconnect
+                if (subscribeSocket.linkUp) {
+                    root.subscribe(root.activeSubscriptions);
+                } else {
+                    subscribeSocket.connected = true;
+                }
                 root.refreshMatugenStatus();
                 return;
             }

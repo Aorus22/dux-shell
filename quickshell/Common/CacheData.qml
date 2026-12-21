@@ -22,12 +22,14 @@ Singleton {
 
     readonly property var _pinKeys: ["brightnessDevicePins", "wifiNetworkPins", "bluetoothDevicePins", "audioInputDevicePins", "audioOutputDevicePins"]
     readonly property var _historyKeys: ["browserUsageHistory", "filePickerUsageHistory"]
-    readonly property var _dataKeys: ["fileBrowserSettings", "processFilterTypes", "pluginViewSort", "pluginViewFilter", "dashFocusCardId", "controlCenterCollapsedCategories", "mediaLyricsOpen", "matugenPreviews", "matugenSeedPreviews", "matugenAppliedKey", "lockScreenPlacementSamples"].concat(_pinKeys, _historyKeys)
+    readonly property var _dataKeys: ["fileBrowserSettings", "processFilterTypes", "pluginViewSort", "pluginViewFilter", "dashFocusCardId", "controlCenterCollapsedCategories", "mediaLyricsOpen", "matugenPreviews", "matugenSeedPreviews", "matugenAppliedKey", "lockScreenPlacementSamples", "systemSoundVolume"].concat(_pinKeys, _historyKeys)
 
     property string pluginViewFilter: "enabled"
     property string dashFocusCardId: ""
     property var controlCenterCollapsedCategories: []
     property bool mediaLyricsOpen: false
+    // [patch lokal] volume sistem disimpan
+    property real systemSoundVolume: 1.0
     property var matugenPreviews: ({})
     property var matugenSeedPreviews: ({})
     property string matugenAppliedKey: ""

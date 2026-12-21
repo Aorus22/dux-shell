@@ -287,12 +287,13 @@ BasePill {
                 anchors.centerIn: parent
                 style: BarMetrics.widgetStyle(root.barConfig)
                 pressed: mouseArea.pressed
-                color: isFocused ? Theme.selectedContainer : "transparent"
+                // [patch lokal] paper mode: no bar pill backgrounds
+                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : (isFocused ? Theme.selectedContainer : "transparent")
 
                 Rectangle {
                     anchors.fill: parent
                     radius: visualContent.radius
-                    color: Theme.withAlpha(isFocused ? Theme.onSelectedContainer : Theme.onSurface, mouseArea.pressed ? Theme.stateLayerPressed : mouseArea.containsMouse ? Theme.stateLayerHover : 0)
+                    color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(isFocused ? Theme.onSelectedContainer : Theme.onSurface, mouseArea.pressed ? Theme.stateLayerPressed : mouseArea.containsMouse ? Theme.stateLayerHover : 0)
                 }
 
                 IconImage {
@@ -331,7 +332,7 @@ BasePill {
                     anchors.verticalCenter: parent.verticalCenter
                     size: root.appIconSize
                     name: "sports_esports"
-                    color: isFocused ? Theme.onSelectedContainer : Theme.widgetTextColor
+                    color: (!(SettingsData.paperModeEnabled ?? false) && isFocused) ? Theme.onSelectedContainer : (isFocused ? Theme.primary : Theme.widgetTextColor)
                     visible: !iconImg.visible && Paths.isSteamApp(effectiveAppId)
                     opacity: delegateItem.isMinimized ? 0.4 : 1
                 }
@@ -349,7 +350,7 @@ BasePill {
                         return appName.charAt(0).toUpperCase();
                     }
                     font.pixelSize: 10
-                    color: isFocused ? Theme.onSelectedContainer : Theme.widgetTextColor
+                    color: (!(SettingsData.paperModeEnabled ?? false) && isFocused) ? Theme.onSelectedContainer : (isFocused ? Theme.primary : Theme.widgetTextColor)
                     opacity: delegateItem.isMinimized ? 0.4 : 1
                 }
 
@@ -382,13 +383,14 @@ BasePill {
                     visible: !root.compactMode
                     text: windowTitle
                     font.pixelSize: Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText)
-                    color: isFocused ? Theme.onSelectedContainer : Theme.widgetTextColor
+                    color: (!(SettingsData.paperModeEnabled ?? false) && isFocused) ? Theme.onSelectedContainer : (isFocused ? Theme.primary : Theme.widgetTextColor)
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
 
                 DRipple {
                     id: itemRipple
+                    visible: !(SettingsData.paperModeEnabled ?? false)
                     rippleColor: isFocused ? Theme.onSelectedContainer : Theme.onSurface
                     cornerRadius: visualContent.radius
                 }

@@ -4,6 +4,7 @@ import qs.Modals.Common
 import qs.Services
 import qs.DCommon.Widgets
 import qs.Modules.Settings.Widgets
+import qs.Modules.ControlCenter.Widgets
 
 Item {
     id: root
@@ -167,6 +168,197 @@ Item {
 
     SettingsPage {
         id: mainColumn
+        // [patch lokal] per-app volume di Settings
+        SettingsCard {
+            id: perAppVolumeCard
+
+            tab: "audio"
+            tags: ["audio", "application", "playback", "mixer", "volume", "system"]
+            title: I18n.tr("Per-app volume")
+            settingKey: "audioAppVolumes"
+            iconName: "graphic_eq"
+
+            property real systemVolume: Math.round(AudioService.notificationsVolume * 100)
+
+            // App id for the icon: flatpak provides a portal app id, regular
+            // apps only provide application.name.
+            function streamAppId(node) {
+                const props = node?.properties ?? {};
+                return props["pipewire.access.portal.app_id"]
+                    || props["application.name"] || "";
+            }
+
+            function streamIcon(node) {
+                const appId = streamAppId(node);
+                return appId !== "" ? DesktopService.resolveIconPath(appId) : "";
+            }
+
+            StyledText {
+                width: parent.width - Theme.spacingM * 2
+                x: Theme.spacingM
+                text: I18n.tr("Volume for each application that is playing audio")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
+            }
+
+            // System sounds (screenshot, notification, volume feedback) are
+            // always shown instead of waiting for transient QtMultimedia streams.
+            Item {
+                width: parent.width
+                height: Math.max(Theme.iconSize, systemTitles.implicitHeight) + Theme.spacingS
+
+                Image {
+                    id: systemIcon
+                    width: Theme.iconSize
+                    height: Theme.iconSize
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: Paths.themedIconPath("audio-volume-high")
+                    sourceSize.width: Theme.iconSize
+                    sourceSize.height: Theme.iconSize
+                    fillMode: Image.PreserveAspectFit
+                }
+
+                Column {
+                    id: systemTitles
+                    anchors.left: systemIcon.right
+                    anchors.leftMargin: Theme.spacingS
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 0
+
+                    StyledText {
+                        width: parent.width
+                        text: I18n.tr("System")
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceText
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignLeft
+                    }
+
+                    StyledText {
+                        width: parent.width
+                        text: I18n.tr("Screenshot, notification and volume sounds")
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignLeft
+                    }
+                }
+            }
+
+            Item {
+                width: parent.width
+                height: systemSlider.height
+
+                DSlider {
+                    id: systemSlider
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.spacingM
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    minimum: 0
+                    maximum: 100
+                    step: 1
+                    showValue: true
+                    upDownKeysStep: false
+                    onSliderValueChanged: newValue => {
+                        perAppVolumeCard.systemVolume = newValue;
+                        AudioService.notificationsVolume = newValue / 100;
+                        CacheData.set("systemSoundVolume", newValue / 100);
+                    }
+                }
+
+                Binding {
+                    target: systemSlider
+                    property: "value"
+                    value: perAppVolumeCard.systemVolume
+                    when: !systemSlider.isDragging
+                }
+            }
+
+            StyledText {
+                width: parent.width - Theme.spacingM * 2
+                x: Theme.spacingM
+                visible: playbackRepeater.count === 0
+                text: I18n.tr("No other application is playing audio")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                horizontalAlignment: Text.AlignLeft
+            }
+
+            Repeater {
+                id: playbackRepeater
+                // DMS's own sound stream is handled by the "System" row above.
+                model: AudioService.pipewireNodes.filter(node => node.audio && node.isSink && node.isStream && !AudioService.isOwnStream(node))
+
+                delegate: Column {
+                    required property var modelData
+                    width: parent?.width ?? 0
+                    spacing: 0
+
+                    Item {
+                        width: parent.width
+                        height: Math.max(Theme.iconSize, streamTitles.implicitHeight) + Theme.spacingS
+
+                        Image {
+                            id: streamIcon
+                            width: Theme.iconSize
+                            height: Theme.iconSize
+                            anchors.left: parent.left
+                            anchors.leftMargin: Theme.spacingM
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: perAppVolumeCard.streamIcon(modelData)
+                            sourceSize.width: Theme.iconSize
+                            sourceSize.height: Theme.iconSize
+                            fillMode: Image.PreserveAspectFit
+                            visible: source != ""
+                        }
+
+                        Column {
+                            id: streamTitles
+                            anchors.left: streamIcon.right
+                            anchors.leftMargin: Theme.spacingS
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.spacingM
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 0
+
+                            StyledText {
+                                width: parent.width
+                                text: AudioService.displayName(modelData)
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.surfaceText
+                                elide: Text.ElideRight
+                                horizontalAlignment: Text.AlignLeft
+                            }
+
+                            StyledText {
+                                width: parent.width
+                                visible: text !== ""
+                                text: modelData?.properties?.["media.name"] || ""
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.surfaceVariantText
+                                elide: Text.ElideRight
+                                horizontalAlignment: Text.AlignLeft
+                            }
+                        }
+                    }
+
+                    AudioSliderRow {
+                        width: parent.width
+                        node: modelData
+                        sliderLabel: AudioService.displayName(modelData)
+                        playFeedback: true
+                    }
+                }
+            }
+        }
 
         SettingsCard {
             tab: "audio"

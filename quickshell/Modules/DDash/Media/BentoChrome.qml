@@ -20,6 +20,8 @@ MediaChromeBase {
     readonly property real deckWidth: compact ? contentWidth : contentWidth - artColumnWidth - Theme.spacingXL
     readonly property real artworkSize: Math.round(Math.min(artColumnWidth, artSize))
     readonly property bool lyricsShown: root.player.lyricsOpen && root.player.live
+    readonly property bool miniArtVisible: lyricsShown && !compact
+    readonly property real miniArtSize: 60
     readonly property bool cardBackgrounds: root.player.options?.cardBackgrounds ?? MediaOptions.defaults.cardBackgrounds
     readonly property real cardPadding: cardBackgrounds ? Theme.spacingL : 0
     // The transport takes what the artwork leaves over, so both columns end up about as tall.
@@ -31,7 +33,7 @@ MediaChromeBase {
 
     surfaceColor: Theme.foregroundColor(Theme.hostSurface)
     baseHeight: Math.max(DashMetrics.tabMinHeight, padding * 2 + columnHeight)
-    focusTargets: [playerButton].concat(seekbar.canSeek && root.hasSeekbar ? [seekbar] : [], transport.focusTargets, optionGroup.segments)
+    focusTargets: [playerButton, openAppButton].concat(seekbar.canSeek && root.hasSeekbar ? [seekbar] : [], transport.focusTargets, optionGroup.segments)
     panelButtons: [playerButton, volumeButton, outputButton]
     inlinePanel: playbackSheet
 
@@ -69,6 +71,8 @@ MediaChromeBase {
                 x: playbackSheet.controlsShift
             }
 
+            // [local patch] Audio source selector is always left-clickable (shows count when > 1)
+            // plus a separate icon button to open the player app.
             Item {
                 id: sourceRow
 
@@ -76,37 +80,46 @@ MediaChromeBase {
                 height: Theme.buttonHeightXS
 
                 Row {
-                    anchors.centerIn: parent
-                    spacing: Theme.spacingM
+                    x: root.miniArtVisible ? 0 : Math.round((parent.width - width) / 2)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.spacingS
                     visible: !!root.presentation
-
-                    StyledText {
-                        id: sourceLabel
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, sourceRow.width / 2)
-                        text: I18n.tr("Listening from", "Label before the active media player")
-                        color: Theme.onSurfaceVariant
-                        font.pixelSize: Theme.fontSizeMedium
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
-                    }
 
                     DButton {
                         id: playerButton
 
                         readonly property string panelId: "players"
+                        readonly property int sourceCount: root.player.selectablePlayerCount
 
                         focusRingColor: MediaAccentService.focusRing
                         anchors.verticalCenter: parent.verticalCenter
-                        maximumWidth: Math.max(0, sourceRow.width - sourceLabel.width - parent.spacing)
+                        maximumWidth: Math.max(0, sourceRow.width - openAppButton.width - Theme.spacingS)
                         buttonHeight: Theme.buttonHeightXS
-                        horizontalPadding: Theme.spacingL
-                        text: root.presentation?.identity ?? ""
-                        backgroundColor: MediaAccentService.accentSecondaryContainer
-                        textColor: MediaAccentService.onAccentSecondaryContainer
-                        tooltipText: I18n.tr("Players", "Media player selection")
-                        Accessible.name: tooltipText + ": " + text
+                        horizontalPadding: Theme.spacingM
+                        iconName: sourceCount > 1 ? "swap_horiz" : "expand_more"
+                        text: (root.presentation?.identity ?? "") + (sourceCount > 1 ? " · " + sourceCount : "")
+                        backgroundColor: sourceCount > 1 ? MediaAccentService.accentSecondaryContainer : Theme.surfaceContainerHigh
+                        textColor: sourceCount > 1 ? MediaAccentService.onAccentSecondaryContainer : Theme.surfaceText
+                        tooltipText: sourceCount > 1 ? I18n.tr("Players", "Media player selection") + " (" + sourceCount + ")" : I18n.tr("Players", "Media player selection")
+                        Accessible.name: tooltipText + ": " + (root.presentation?.identity ?? "")
                         onClicked: root.player.togglePanel(panelId, playerButton)
+                    }
+
+                    DIconButton {
+                        id: openAppButton
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        buttonSize: Theme.buttonHeightXS
+                        width: buttonSize
+                        height: buttonSize
+                        variant: "tonal"
+                        iconName: "open_in_new"
+                        iconSize: Theme.iconSizeSmall
+                        containerColor: Theme.surfaceContainerHigh
+                        contentColor: Theme.onSurfaceVariant
+                        focusRingColor: MediaAccentService.focusRing
+                        tooltipText: I18n.tr("Open app", "Open the app playing this media")
+                        onClicked: MediaAppOpener.openActive()
                     }
                 }
             }
@@ -117,7 +130,7 @@ MediaChromeBase {
 
                 Rectangle {
                     anchors.fill: parent
-                    visible: root.cardBackgrounds
+                    visible: root.cardBackgrounds && !Theme.macTahoeActive
                     radius: DashMetrics.mediaInnerRadius
                     color: DashMetrics.cardColor
                     border.width: Theme.layerOutlineWidth
@@ -132,11 +145,13 @@ MediaChromeBase {
                     width: parent.width - root.cardPadding * 2
                     spacing: Theme.spacingXL
 
-                    Column {
+                    // [local patch] When lyrics are open, show a clean album art thumbnail beside the title
+                    // instead of a full-card blurred wallpaper.
+                    Item {
                         id: titleBlock
 
                         width: parent.width
-                        spacing: Theme.spacingXS
+                        height: root.miniArtVisible ? Math.max(root.miniArtSize, titleCol.height) : titleCol.height
 
                         // Measured from the token, not from titleText's font, which takes its size from here.
                         StyledTextMetrics {
@@ -145,7 +160,7 @@ MediaChromeBase {
                             fontToken: root.titleFontToken
                             font.weight: Font.Normal
                             font.variableAxes: titleText.expressiveFont ? DashMetrics.mediaTitleFontAxes : ({})
-                            font.pixelSize: Theme.fontSizeDisplay
+                            font.pixelSize: root.miniArtVisible ? Theme.fontSizeXXLarge : Theme.fontSizeDisplay
                         }
 
                         FontMetrics {
@@ -153,45 +168,88 @@ MediaChromeBase {
                             font: fullSizeTitle.font
                         }
 
-                        ScrollingText {
-                            id: titleText
+                        Item {
+                            id: miniArtWrap
 
-                            readonly property bool expressiveFont: root.titleFontToken === "ui"
-                            readonly property real fittedPixelSize: {
-                                if (fullSizeTitle.advanceWidth <= width)
-                                    return Theme.fontSizeDisplay;
-                                return Math.max(Theme.fontSizeXXLarge, Math.floor(Theme.fontSizeDisplay * width / fullSizeTitle.advanceWidth));
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: root.miniArtSize
+                            height: root.miniArtSize
+                            visible: root.miniArtVisible
+
+                            MediaArtwork {
+                                anchors.fill: parent
+                                cornerRadius: Theme.cornerRadius
+                                placeholderIconSize: Theme.iconSizeLarge
+                                artUrl: (TrackArtService.loading && TrackArtService.resolvedArtUrl === "") ? "" : root.artUrl
                             }
 
-                            width: parent.width
-                            height: Math.ceil(fullSizeTitleFont.height)
-                            text: root.title
-                            fontToken: root.titleFontToken
-                            color: MediaAccentService.readableHighlight
-                            font.pixelSize: fittedPixelSize
-                            // The bundled static weights share the family name and carry no axes, so
-                            // the regular weight selects the variable font and wght sets the weight.
-                            font.weight: Font.Normal
-                            font.variableAxes: expressiveFont ? DashMetrics.mediaTitleFontAxes : ({})
-                            horizontalAlignment: Text.AlignHCenter
-                            active: root.scrolling
-                            loop: true
-                            fadeEdges: true
-                            pxPerMs: DashMetrics.mediaTextScrollSpeed / 1000
-                            frameDriven: true
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.cornerRadius
+                                color: "transparent"
+                                border.width: Theme.layerOutlineWidth
+                                border.color: Theme.outlineVariant
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: MediaAppOpener.openActive()
+                            }
                         }
 
-                        ScrollingText {
-                            width: parent.width
-                            text: [root.artist, root.album].filter(Boolean).join(" · ") || " "
-                            color: Theme.onSurfaceVariant
-                            font.pixelSize: Theme.fontSizeMedium
-                            horizontalAlignment: Text.AlignHCenter
-                            active: root.scrolling
-                            loop: true
-                            fadeEdges: true
-                            pxPerMs: DashMetrics.mediaTextScrollSpeed / 1000
-                            frameDriven: true
+                        Column {
+                            id: titleCol
+
+                            anchors.left: root.miniArtVisible ? miniArtWrap.right : parent.left
+                            anchors.leftMargin: root.miniArtVisible ? Theme.spacingM : 0
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.spacingXS
+
+                            ScrollingText {
+                                id: titleText
+
+                                readonly property bool expressiveFont: root.titleFontToken === "ui"
+                                readonly property real basePx: root.miniArtVisible ? Theme.fontSizeXXLarge : Theme.fontSizeDisplay
+                                readonly property real minPx: root.miniArtVisible ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge
+                                readonly property real fittedPixelSize: {
+                                    if (fullSizeTitle.advanceWidth <= width)
+                                        return basePx;
+                                    return Math.max(minPx, Math.floor(basePx * width / fullSizeTitle.advanceWidth));
+                                }
+
+                                width: parent.width
+                                height: Math.ceil(fullSizeTitleFont.height)
+                                text: root.title
+                                fontToken: root.titleFontToken
+                                color: Theme.surfaceText
+                                font.pixelSize: fittedPixelSize
+                                // The bundled static weights share the family name and carry no axes, so
+                                // the regular weight selects the variable font and wght sets the weight.
+                                font.weight: Font.Normal
+                                font.variableAxes: expressiveFont ? DashMetrics.mediaTitleFontAxes : ({})
+                                horizontalAlignment: root.miniArtVisible ? Text.AlignLeft : Text.AlignHCenter
+                                active: root.scrolling
+                                loop: true
+                                fadeEdges: true
+                                pxPerMs: DashMetrics.mediaTextScrollSpeed / 1000
+                                frameDriven: true
+                            }
+
+                            ScrollingText {
+                                width: parent.width
+                                text: [root.artist, root.album].filter(Boolean).join(" · ") || " "
+                                color: Theme.onSurfaceVariant
+                                font.pixelSize: Theme.fontSizeMedium
+                                horizontalAlignment: root.miniArtVisible ? Text.AlignLeft : Text.AlignHCenter
+                                active: root.scrolling
+                                loop: true
+                                fadeEdges: true
+                                pxPerMs: DashMetrics.mediaTextScrollSpeed / 1000
+                                frameDriven: true
+                            }
                         }
                     }
 

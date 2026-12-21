@@ -33,6 +33,28 @@ Rectangle {
     }
 
     readonly property var accentPair: Theme.accent(accent)
+    readonly property color macBadgeColor: {
+        const key = (accent || iconName || title || "").toLowerCase();
+        if (key.includes("wifi") || key.includes("network") || key.includes("bluetooth") || key.includes("display") || key.includes("monitor") || key.includes("blue") || key.includes("globe") || key.includes("language") || key.includes("keyboard"))
+            return "#007AFF";
+        if (key.includes("battery") || key.includes("power") || key.includes("bolt") || key.includes("energy") || key.includes("green"))
+            return "#34C759";
+        if (key.includes("wallpaper") || key.includes("image") || key.includes("cyan") || key.includes("teal") || key.includes("secondary"))
+            return "#30B0C7";
+        if (key.includes("notif") || key.includes("bell") || key.includes("orange") || key.includes("warn") || key.includes("sun"))
+            return "#FF9500";
+        if (key.includes("sound") || key.includes("audio") || key.includes("volume") || key.includes("media") || key.includes("red") || key.includes("security") || key.includes("shield") || key.includes("lock"))
+            return "#FF3B30";
+        if (key.includes("wellbeing") || key.includes("focus") || key.includes("purple") || key.includes("night") || key.includes("moon") || key.includes("time"))
+            return "#AF52DE";
+        if (key.includes("appearance") || key.includes("layer") || key.includes("style") || key.includes("dock") || key.includes("dark") || key.includes("dash"))
+            return Theme.isLightMode ? "#1C1C1E" : "#3A3A3C";
+        if (key.includes("pink") || key.includes("tertiary") || key.includes("heart"))
+            return "#FF2D55";
+        if (key.includes("user") || key.includes("account") || key.includes("person"))
+            return "#5856D6";
+        return "#8E8E93";
+    }
     readonly property color badgeColor: SettingsMetrics.navIconBadges ? accentPair?.container ?? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha) : "transparent"
     readonly property color glyphColor: {
         if (SettingsMetrics.navIconBadges)
@@ -41,8 +63,10 @@ Rectangle {
     }
     property bool isFirstInGroup: true
     property bool isLastInGroup: true
-    property real topRadius: (active && Theme.shapeMorph) || isFirstInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-    property real bottomRadius: (active && Theme.shapeMorph) || isLastInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
+    // [patch lokal] macos-glass-apps v5
+    // [patch lokal] macos tahoe ui mode
+    property real topRadius: Theme.macTahoeActive ? 9 : (SettingsData.blurEnabled ? 10 : ((active && Theme.shapeMorph) || isFirstInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius))
+    property real bottomRadius: Theme.macTahoeActive ? 9 : (SettingsData.blurEnabled ? 10 : ((active && Theme.shapeMorph) || isLastInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius))
 
     Behavior on topRadius {
         enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
@@ -63,20 +87,20 @@ Rectangle {
     }
 
     width: parent?.width ?? 0
-    height: Math.max(SettingsMetrics.navItemMinHeight, textColumn.implicitHeight + Theme.spacingS * 2)
+    height: Theme.macTahoeActive ? 30 : Math.max(SettingsMetrics.navItemMinHeight, textColumn.implicitHeight + Theme.spacingS * 2)
     topLeftRadius: topRadius
     topRightRadius: topRadius
     bottomLeftRadius: bottomRadius
     bottomRightRadius: bottomRadius
-    color: active ? SettingsMetrics.selectedRowColor : SettingsMetrics.sidebarRowColor
-    border.width: SettingsMetrics.groupEdgeWidth
-    border.color: Theme.outlineMedium
+    color: Theme.macTahoeActive ? (active ? Theme.primary : "transparent") : (active ? SettingsMetrics.selectedRowColor : (SettingsData.blurEnabled ? "transparent" : SettingsMetrics.sidebarRowColor))
+    border.width: Theme.macTahoeActive ? 0 : (SettingsData.blurEnabled ? 0 : SettingsMetrics.groupEdgeWidth)
+    border.color: Theme.macTahoeActive ? "transparent" : Theme.outlineMedium
 
     Rectangle {
         x: Theme.spacingL
         width: parent.width - Theme.spacingL * 2
         height: Theme.dividerWidth
-        visible: SettingsMetrics.continuousGroups && !root.isFirstInGroup && !root.active
+        visible: !Theme.macTahoeActive && !SettingsData.blurEnabled && SettingsMetrics.continuousGroups && !root.isFirstInGroup && !root.active
         color: SettingsMetrics.groupDividerColor
     }
 
@@ -110,6 +134,7 @@ Rectangle {
 
     DRipple {
         id: ripple
+        visible: !Theme.macTahoeActive
         rippleColor: Theme.surfaceText
         topLeftRadius: root.topRadius
         topRightRadius: root.topRadius
@@ -119,13 +144,15 @@ Rectangle {
 
     Rectangle {
         id: iconCircle
-        width: SettingsMetrics.navIconSize
-        height: SettingsMetrics.navIconSize
-        radius: Theme.fullRadius(width, height)
+        width: Theme.macTahoeActive ? 22 : SettingsMetrics.navIconSize
+        height: Theme.macTahoeActive ? 22 : SettingsMetrics.navIconSize
+        radius: Theme.macTahoeActive ? 6 : (SettingsData.blurEnabled ? 8 : Theme.fullRadius(width, height))
         anchors.left: parent.left
-        anchors.leftMargin: Theme.spacingL
+        anchors.leftMargin: Theme.macTahoeActive ? 10 : Theme.spacingL
         anchors.verticalCenter: parent.verticalCenter
-        color: root.badgeColor
+        color: Theme.macTahoeActive ? (root.active ? Qt.rgba(1, 1, 1, 0.20) : root.macBadgeColor) : root.badgeColor
+        border.width: Theme.macTahoeActive ? 0 : 0
+        border.color: "transparent"
 
         Behavior on color {
             enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
@@ -139,18 +166,18 @@ Rectangle {
         DIcon {
             anchors.centerIn: parent
             name: root.iconName
-            size: Theme.iconSizeMedium
-            color: root.glyphColor
-            filled: root.active
+            size: Theme.macTahoeActive ? 14 : Theme.iconSizeMedium
+            color: Theme.macTahoeActive ? (root.active ? Theme.onPrimary : "#ffffff") : root.glyphColor
+            filled: Theme.macTahoeActive ? true : root.active
         }
     }
 
     Column {
         id: textColumn
         anchors.left: iconCircle.right
-        anchors.leftMargin: Theme.spacingM
+        anchors.leftMargin: Theme.macTahoeActive ? 10 : Theme.spacingM
         anchors.right: parent.right
-        anchors.rightMargin: Theme.spacingL
+        anchors.rightMargin: Theme.macTahoeActive ? 10 : Theme.spacingL
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.spacingXXS
 
@@ -159,8 +186,9 @@ Rectangle {
             text: root.title
             font.pixelSize: Theme.fontSizeMedium
             font.weight: Theme.fontWeightMedium
-            color: root.active ? Theme.onSelectedContainer : Theme.surfaceText
-            wrapMode: Text.WordWrap
+            color: Theme.macTahoeActive ? (root.active ? Theme.onPrimary : Theme.macGlassTextColor) : (root.active ? Theme.onSelectedContainer : Theme.surfaceText)
+            wrapMode: Theme.macTahoeActive ? Text.NoWrap : Text.WordWrap
+            elide: Theme.macTahoeActive ? Text.ElideRight : Text.ElideNone
             horizontalAlignment: Text.AlignLeft
         }
 
@@ -170,7 +198,7 @@ Rectangle {
             font.pixelSize: Theme.fontSizeSmall
             color: root.active ? Theme.onSelectedContainer : Theme.surfaceVariantText
             wrapMode: Text.WordWrap
-            visible: root.hint !== ""
+            visible: !Theme.macTahoeActive && root.hint !== ""
             horizontalAlignment: Text.AlignLeft
         }
     }

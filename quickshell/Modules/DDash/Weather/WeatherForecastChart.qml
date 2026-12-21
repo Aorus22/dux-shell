@@ -79,8 +79,11 @@ Item {
         y: Theme.spacingS
         width: root.columnWidth
         height: parent.height - Theme.spacingS * 2
-        radius: Theme.cornerRadiusM
-        color: Theme.withAlpha(Theme.primary, Theme.stateLayerHover)
+        // [patch lokal] macos tahoe ui mode
+        radius: Theme.macTahoeActive ? 12 : Theme.cornerRadiusM
+        color: Theme.macTahoeActive ? Theme.macGlassControlFillStrong : Theme.withAlpha(Theme.primary, Theme.stateLayerHover)
+        border.width: Theme.macTahoeActive ? 1 : 0
+        border.color: Theme.macTahoeActive ? Theme.macGlassBorderStrong : "transparent"
         visible: root.nowIndex >= 0 && root.nowIndex < root.slice.length
     }
 
@@ -113,7 +116,7 @@ Item {
                     text: root.labelFor(column.modelData, column.index)
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: column.current ? Theme.fontWeightBold : Theme.fontWeightMedium
-                    color: column.current ? Theme.primary : Theme.onSurfaceVariant
+                    color: column.current ? (Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.primary) : Theme.onSurfaceVariant
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
@@ -122,7 +125,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: WeatherService.getWeatherIcon(column.modelData.wCode || 0, column.modelData.isDay ?? true)
                     size: Theme.iconSize
-                    color: column.current ? Theme.primary : Theme.onSurfaceVariant
+                    color: column.current ? (Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.primary) : Theme.onSurfaceVariant
                 }
 
                 StyledText {
@@ -130,7 +133,7 @@ Item {
                     text: WeatherService.formatTemp(root.daily ? column.modelData.tempMax : column.modelData.temp) ?? "--"
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Theme.fontWeightMedium
-                    color: column.current ? Theme.primary : Theme.surfaceText
+                    color: column.current ? (Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.primary) : Theme.surfaceText
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
@@ -193,7 +196,7 @@ Item {
                         text: root.daily ? (WeatherService.formatTemp(footerColumn.modelData.tempMin) ?? "--") : (WeatherService.formatPercent(footerColumn.modelData.precipitationProbability) ?? "--")
                         font.pixelSize: Theme.fontSizeSmall
                         font.weight: footerColumn.index === root.nowIndex ? Theme.fontWeightBold : Theme.fontWeightMedium
-                        color: footerColumn.index === root.nowIndex ? Theme.primary : Theme.onSurfaceVariant
+                        color: footerColumn.index === root.nowIndex ? (Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.primary) : Theme.onSurfaceVariant
                     }
                 }
             }

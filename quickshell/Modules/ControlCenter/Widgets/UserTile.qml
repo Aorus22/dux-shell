@@ -47,13 +47,22 @@ Item {
     Accessible.role: Accessible.StaticText
     Accessible.name: UserInfoService.fullName || UserInfoService.username
 
+    // [patch lokal] paper mode: torn-paper buttons
+    PaperCutout {
+        anchors.fill: parent
+        visible: root.background && (SettingsData.paperModeEnabled ?? false)
+        fillColor: CcMetrics.tileInactiveColor
+        seed: 5
+        z: -1
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: root.bodyRadius
         color: CcMetrics.tileInactiveColor
         border.width: Theme.layerOutlineWidth
         border.color: Theme.outlineMedium
-        visible: root.background
+        visible: root.background && !(SettingsData.paperModeEnabled ?? false)
     }
 
     UserIdentity {

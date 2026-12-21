@@ -339,6 +339,46 @@ Item {
                 }
             }
 
+            // [patch lokal] labwc display modes
+            SettingsDropdownRow {
+                id: displayModeRow
+
+                readonly property var connectedOutputs: {
+                    void (DisplayConfigState.outputs);
+                    return DisplayConfigState.getOrderedConnectedOutputs();
+                }
+                readonly property string primaryLabel: connectedOutputs.length > 0
+                    ? DisplayConfigState.getOutputDisplayName(DisplayConfigState.outputs[connectedOutputs[0]], connectedOutputs[0])
+                    : "1"
+                readonly property string secondaryLabel: connectedOutputs.length > 1
+                    ? DisplayConfigState.getOutputDisplayName(DisplayConfigState.outputs[connectedOutputs[1]], connectedOutputs[1])
+                    : "2"
+                readonly property var modeEntries: [
+                    { "id": "extend", "label": I18n.tr("Extend these displays") },
+                    { "id": "mirror", "label": I18n.tr("Duplicate these displays") },
+                    { "id": "primary", "label": I18n.tr("Show only on 1 (%1)").arg(primaryLabel) },
+                    { "id": "secondary", "label": I18n.tr("Show only on 2 (%1)").arg(secondaryLabel) }
+                ]
+                readonly property string activeModeId: {
+                    void (DisplayConfigState.outputs);
+                    void (DisplayConfigState.pendingChanges);
+                    return DisplayConfigState.getCurrentDisplayMode();
+                }
+
+                visible: CompositorService.isLabwc && connectedOutputs.length > 1
+                text: I18n.tr("Multiple displays")
+                options: modeEntries.map(e => e.label)
+                currentValue: {
+                    const found = modeEntries.find(e => e.id === activeModeId);
+                    return found ? found.label : modeEntries[0].label;
+                }
+                onValueChanged: value => {
+                    const found = modeEntries.find(e => e.label === value);
+                    if (found && found.id !== activeModeId)
+                        DisplayConfigState.applyDisplayModePreset(found.id);
+                }
+            }
+
             MonitorCanvas {
                 id: monitorCanvas
                 width: parent.width

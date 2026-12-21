@@ -176,6 +176,9 @@ Singleton {
     property string matugenTargetMonitor: Spec.SPEC.matugenTargetMonitor.def
     property real popupTransparency: Spec.SPEC.popupTransparency.def
     property bool floatingWindowSyncGlobal: Spec.SPEC.floatingWindowSyncGlobal.def
+    // [patch lokal] floating window opacity mode
+    property string floatingWindowOpacityMode: Spec.SPEC.floatingWindowOpacityMode.def
+    property string popupOpacityMode: Spec.SPEC.popupOpacityMode.def
     property bool floatingWindowTitleBars: Spec.SPEC.floatingWindowTitleBars.def
     property real floatingWindowTransparency: Spec.SPEC.floatingWindowTransparency.def
     property bool floatingWindowForegroundLayers: Spec.SPEC.floatingWindowForegroundLayers.def
@@ -315,6 +318,11 @@ Singleton {
     property int popoutAnimationDuration: Spec.SPEC.popoutAnimationDuration.def
     property int modalAnimationDuration: Spec.SPEC.modalAnimationDuration.def
     property bool reduceMotion: Spec.SPEC.reduceMotion.def
+    // [patch lokal] window animations (labwc)
+    property string labwcMinimizeStyle: Spec.SPEC.labwcMinimizeStyle.def
+    property int labwcMinimizeDuration: Spec.SPEC.labwcMinimizeDuration.def
+    onLabwcMinimizeStyleChanged: saveSettings()
+    onLabwcMinimizeDurationChanged: saveSettings()
     onReduceMotionChanged: saveSettings()
     property int springBounce: Spec.SPEC.springBounce.def
     onSpringBounceChanged: saveSettings()
@@ -371,6 +379,155 @@ Singleton {
     property string wallpaperFillMode: Spec.SPEC.wallpaperFillMode.def
     property bool blurredWallpaperLayer: Spec.SPEC.blurredWallpaperLayer.def
     property bool blurWallpaperOnOverview: Spec.SPEC.blurWallpaperOnOverview.def
+    // [patch lokal] macos tahoe ui mode
+    property bool macTahoeUiEnabled: Spec.SPEC.macTahoeUiEnabled.def
+    property string macTahoeAppearance: Spec.SPEC.macTahoeAppearance.def
+    property string macTahoeWindowStyle: Spec.SPEC.macTahoeWindowStyle.def
+    property string macTahoeAccentStyle: Spec.SPEC.macTahoeAccentStyle.def
+    onMacTahoeUiEnabledChanged: saveSettings()
+    onMacTahoeAppearanceChanged: saveSettings()
+    onMacTahoeWindowStyleChanged: saveSettings()
+    onMacTahoeAccentStyleChanged: saveSettings()
+    // [patch lokal] snow glass (labwc)
+    property bool snowGlassEnabled: Spec.SPEC.snowGlassEnabled.def
+    property bool snowOutdoorEnabled: Spec.SPEC.snowOutdoorEnabled.def
+    property bool snowOverlayEnabled: Spec.SPEC.snowOverlayEnabled.def
+    property bool snowShowHidePill: Spec.SPEC.snowShowHidePill.def
+    property bool snowAnimation: Spec.SPEC.snowAnimation.def
+    property real snowIntensity: Spec.SPEC.snowIntensity.def
+    property real snowFlakeSize: Spec.SPEC.snowFlakeSize.def
+    property real snowFallSpeed: Spec.SPEC.snowFallSpeed.def
+    property real snowFrostStrength: Spec.SPEC.snowFrostStrength.def
+    property bool snowCapEnabled: Spec.SPEC.snowCapEnabled.def
+    property real snowCapHeight: Spec.SPEC.snowCapHeight.def
+    property real snowWindAngle: Spec.SPEC.snowWindAngle.def
+    onSnowGlassEnabledChanged: saveSettings()
+    onSnowOutdoorEnabledChanged: saveSettings()
+    onSnowOverlayEnabledChanged: saveSettings()
+    onSnowShowHidePillChanged: saveSettings()
+    onSnowAnimationChanged: saveSettings()
+    onSnowIntensityChanged: saveSettings()
+    onSnowFlakeSizeChanged: saveSettings()
+    onSnowFallSpeedChanged: saveSettings()
+    onSnowFrostStrengthChanged: saveSettings()
+    onSnowCapEnabledChanged: saveSettings()
+    onSnowCapHeightChanged: saveSettings()
+    onSnowWindAngleChanged: saveSettings()
+    // [patch lokal] rain glass (labwc)
+    property bool rainGlassEnabled: Spec.SPEC.rainGlassEnabled.def
+    property bool rainGlassAnimation: Spec.SPEC.rainGlassAnimation.def
+    property real rainGlassIntensity: Spec.SPEC.rainGlassIntensity.def
+    property real rainGlassDropSize: Spec.SPEC.rainGlassDropSize.def
+    property real rainGlassDropSpeed: Spec.SPEC.rainGlassDropSpeed.def
+    property real rainGlassBlur: Spec.SPEC.rainGlassBlur.def
+    property bool rainOutdoorEnabled: Spec.SPEC.rainOutdoorEnabled.def
+    property real rainWindAngle: Spec.SPEC.rainWindAngle.def
+    onRainGlassEnabledChanged: saveSettings()
+    onRainGlassAnimationChanged: saveSettings()
+    onRainGlassIntensityChanged: saveSettings()
+    onRainGlassDropSizeChanged: saveSettings()
+    onRainGlassDropSpeedChanged: saveSettings()
+    onRainGlassBlurChanged: saveSettings()
+    onRainOutdoorEnabledChanged: saveSettings()
+    onRainWindAngleChanged: saveSettings()
+    // [patch lokal] paper mode (labwc)
+    property bool paperModeEnabled: Spec.SPEC.paperModeEnabled.def
+    property bool paperCompositorShader: Spec.SPEC.paperCompositorShader.def
+    property real paperTearRoughness: Spec.SPEC.paperTearRoughness.def
+    property real paperGrain: Spec.SPEC.paperGrain.def
+    property bool paperShowTape: Spec.SPEC.paperShowTape.def
+    property string paperExcludedApps: Spec.SPEC.paperExcludedApps.def
+    onPaperModeEnabledChanged: saveSettings()
+    onPaperCompositorShaderChanged: saveSettings()
+    onPaperTearRoughnessChanged: saveSettings()
+    onPaperGrainChanged: saveSettings()
+    onPaperShowTapeChanged: saveSettings()
+    onPaperExcludedAppsChanged: saveSettings()
+    // [patch lokal] liquid glass (labwc)
+    property real glassRefraction: Spec.SPEC.glassRefraction.def
+    property real glassThickness: Spec.SPEC.glassThickness.def
+    property real glassBezel: Spec.SPEC.glassBezel.def
+    property real glassIOR: Spec.SPEC.glassIOR.def
+    property real glassScaleRatio: Spec.SPEC.glassScaleRatio.def
+    property real glassDispersion: Spec.SPEC.glassDispersion.def
+    property real glassSpecular: Spec.SPEC.glassSpecular.def
+    property real glassSpecularSaturation: Spec.SPEC.glassSpecularSaturation.def
+    property real glassInnerShadow: Spec.SPEC.glassInnerShadow.def
+    property real glassInnerShadowBlur: Spec.SPEC.glassInnerShadowBlur.def
+    property real glassInnerShadowSpread: Spec.SPEC.glassInnerShadowSpread.def
+    property string glassInnerShadowColor: Spec.SPEC.glassInnerShadowColor.def
+    property string glassTint: Spec.SPEC.glassTint.def
+    property real glassTintStrength: Spec.SPEC.glassTintStrength.def
+    property real glassBlurRadius: Spec.SPEC.glassBlurRadius.def
+    property int glassPasses: Spec.SPEC.glassPasses.def
+    property real glassNoise: Spec.SPEC.glassNoise.def
+    property real glassSaturation: Spec.SPEC.glassSaturation.def
+    property bool glassEdgeHighlights: Spec.SPEC.glassEdgeHighlights.def
+    property string glassBlurSource: Spec.SPEC.glassBlurSource.def
+    property string glassSurfaceMode: Spec.SPEC.glassSurfaceMode.def
+    property real glassWindowOpacity: Spec.SPEC.glassWindowOpacity.def
+    property bool glassClearMask: Spec.SPEC.glassClearMask.def
+    property real glassAdaptiveTint: Spec.SPEC.glassAdaptiveTint.def
+    property bool glassAdaptiveDarkenEnabled: Spec.SPEC.glassAdaptiveDarkenEnabled.def
+    property real glassAdaptiveDarken: Spec.SPEC.glassAdaptiveDarken.def
+    property real glassRimCrispness: Spec.SPEC.glassRimCrispness.def
+    property real glassRimDynamic: Spec.SPEC.glassRimDynamic.def
+    property real glassMeniscus: Spec.SPEC.glassMeniscus.def
+    property real glassTopSheen: Spec.SPEC.glassTopSheen.def
+    property real glassCornerRadius: Spec.SPEC.glassCornerRadius.def
+    property bool glassSsdBlurEnabled: Spec.SPEC.glassSsdBlurEnabled.def
+    property bool glassGtkBlurEnabled: Spec.SPEC.glassGtkBlurEnabled.def
+    property string glassGtkBlurMode: Spec.SPEC.glassGtkBlurMode.def
+    property real glassGtkWindowOpacity: Spec.SPEC.glassGtkWindowOpacity.def
+    property real glassGtkHeaderOpacity: Spec.SPEC.glassGtkHeaderOpacity.def
+    property real glassGtkSidebarOpacity: Spec.SPEC.glassGtkSidebarOpacity.def
+    property real glassGtkSecondaryOpacity: Spec.SPEC.glassGtkSecondaryOpacity.def
+    property bool glassGtkOpaqueWhenMaximized: Spec.SPEC.glassGtkOpaqueWhenMaximized.def
+    property bool compositorForceTransparency: Spec.SPEC.compositorForceTransparency.def
+    property real compositorForceOpacity: Spec.SPEC.compositorForceOpacity.def
+    property bool compositorForceSkipMaximized: Spec.SPEC.compositorForceSkipMaximized.def
+    onGlassRefractionChanged: saveSettings()
+    onGlassThicknessChanged: saveSettings()
+    onGlassBezelChanged: saveSettings()
+    onGlassIORChanged: saveSettings()
+    onGlassScaleRatioChanged: saveSettings()
+    onGlassDispersionChanged: saveSettings()
+    onGlassSpecularChanged: saveSettings()
+    onGlassSpecularSaturationChanged: saveSettings()
+    onGlassInnerShadowChanged: saveSettings()
+    onGlassInnerShadowBlurChanged: saveSettings()
+    onGlassInnerShadowSpreadChanged: saveSettings()
+    onGlassInnerShadowColorChanged: saveSettings()
+    onGlassTintChanged: saveSettings()
+    onGlassTintStrengthChanged: saveSettings()
+    onGlassBlurRadiusChanged: saveSettings()
+    onGlassPassesChanged: saveSettings()
+    onGlassNoiseChanged: saveSettings()
+    onGlassSaturationChanged: saveSettings()
+    onGlassEdgeHighlightsChanged: saveSettings()
+    onGlassBlurSourceChanged: saveSettings()
+    onGlassSurfaceModeChanged: saveSettings()
+    onGlassWindowOpacityChanged: saveSettings()
+    onGlassClearMaskChanged: saveSettings()
+    onGlassAdaptiveTintChanged: saveSettings()
+    onGlassAdaptiveDarkenEnabledChanged: saveSettings()
+    onGlassAdaptiveDarkenChanged: saveSettings()
+    onGlassRimCrispnessChanged: saveSettings()
+    onGlassRimDynamicChanged: saveSettings()
+    onGlassMeniscusChanged: saveSettings()
+    onGlassTopSheenChanged: saveSettings()
+    onGlassCornerRadiusChanged: saveSettings()
+    onGlassSsdBlurEnabledChanged: saveSettings()
+    onGlassGtkBlurEnabledChanged: saveSettings()
+    onGlassGtkBlurModeChanged: saveSettings()
+    onGlassGtkWindowOpacityChanged: saveSettings()
+    onGlassGtkHeaderOpacityChanged: saveSettings()
+    onGlassGtkSidebarOpacityChanged: saveSettings()
+    onGlassGtkSecondaryOpacityChanged: saveSettings()
+    onGlassGtkOpaqueWhenMaximizedChanged: saveSettings()
+    onCompositorForceTransparencyChanged: saveSettings()
+    onCompositorForceOpacityChanged: saveSettings()
+    onCompositorForceSkipMaximizedChanged: saveSettings()
     property string wallpaperBackgroundColorMode: Spec.SPEC.wallpaperBackgroundColorMode.def
     property string wallpaperBackgroundCustomColor: Spec.SPEC.wallpaperBackgroundCustomColor.def
     readonly property color effectiveWallpaperBackgroundColor: wallpaperBackgroundColorFor(wallpaperBackgroundColorMode)
@@ -2560,16 +2717,19 @@ Singleton {
         return barConfigs.find(cfg => cfg.id === barId) || null;
     }
 
+    // [patch lokal] floating window opacity mode
     function barTransparency(config) {
-        if (config?.followInterfaceStyle !== false)
-            return popupTransparency;
-        return config?.transparency ?? 1.0;
+        const mode = config?.opacityMode ?? (config?.followInterfaceStyle === false ? "override" : "default");
+        if (mode === "follow_blur")
+            return blurEnabled ? Math.max(0.04, Math.min(1.0, glassWindowOpacity ?? 0.80)) : popupTransparency;
+        if (mode === "override")
+            return config?.transparency ?? 1.0;
+        return popupTransparency;
     }
 
     function barWidgetTransparency(config) {
-        if (config?.widgetFollowInterfaceStyle !== false)
-            return Theme.foregroundAlpha;
-        return config?.widgetTransparency ?? 1.0;
+        const base = config?.widgetFollowInterfaceStyle !== false ? Theme.foregroundAlpha : (config?.widgetTransparency ?? 1.0);
+        return Theme.macTahoeTinted ? Math.min(0.85, Math.max(base, 0.35) + 0.10) : base;
     }
 
     function barSurfaceColor(config) {

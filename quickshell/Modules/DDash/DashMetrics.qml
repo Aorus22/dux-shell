@@ -141,11 +141,12 @@ Singleton {
     readonly property real gridGap: CcMetrics.gridGap
     readonly property real tabMinHeight: heightForRows(minimumTabRows)
     readonly property real tabDefaultHeight: heightForRows(defaultTabRows)
-    readonly property real cardRadius: Theme.cornerRadius
-    readonly property real surfaceRadius: Theme.cornerRadiusXL
+    // [patch lokal] macos tahoe ui mode
+    readonly property real cardRadius: Theme.macTahoeActive ? 16 : Theme.cornerRadius
+    readonly property real surfaceRadius: Theme.macTahoeActive ? 18 : Theme.cornerRadiusXL
     readonly property real mutedAlpha: 0.72
-    readonly property color cardColor: Theme.foregroundColor(Theme.cardSurface, false)
-    readonly property color chipColor: Theme.foregroundColor(Theme.chipSurface, false)
+    readonly property color cardColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.foregroundColor(Theme.cardSurface, false)
+    readonly property color chipColor: Theme.macTahoeActive ? Theme.macGlassTrackFill : Theme.foregroundColor(Theme.chipSurface, false)
     readonly property real optionSheetWidth: 440
 
     readonly property real avatarSize: Theme.buttonHeightM

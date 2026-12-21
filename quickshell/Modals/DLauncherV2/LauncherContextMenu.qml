@@ -25,6 +25,66 @@ DContextMenu {
     readonly property bool isRegularApp: item?.type === "app" && !item.isCore && desktopEntry
     readonly property bool isFlatpakApp: isRegularApp && (item?.source === "flatpak" || !!item?.flatpakId || Utils.classifyAppSource(desktopEntry) === "flatpak")
     readonly property string flatpakAppId: item?.flatpakId || (isFlatpakApp ? Utils.extractFlatpakAppId(desktopEntry) : "")
+    // [patch lokal] uninstall multi-source + polkit handoff + pacman-local + appimage
+    readonly property string appSource: item?.source || ""
+    readonly property bool isWaydroidApp: isRegularApp && (appSource === "waydroid" || appId.toLowerCase().startsWith("waydroid."))
+    readonly property string waydroidPackageId: {
+        if (!isWaydroidApp)
+            return "";
+        const execStr = String(desktopEntry?.execString || "");
+        const m = execStr.match(/waydroid\s+app\s+launch\s+([^\s]+)/i);
+        if (m && m[1])
+            return m[1].replace(/^["']|["']$/g, "");
+        const raw = String(appId || "");
+        const stem = raw.endsWith(".desktop") ? raw.slice(0, -8) : raw;
+        if (stem.toLowerCase().startsWith("waydroid."))
+            return stem.slice(9);
+        return "";
+    }
+    readonly property bool isPacmanApp: isRegularApp && (appSource === "pacman-repo" || appSource === "aur" || appSource === "pacman-local")
+    readonly property string pacmanPackageName: isPacmanApp ? (controller?.resolvePackageName?.(appId) || "") : ""
+    readonly property bool isAppImageApp: isRegularApp && (appSource === "appimage" || Utils.classifyAppSource(desktopEntry) === "appimage")
+    readonly property string appImagePath: {
+        if (!isAppImageApp)
+            return "";
+        const resolved = controller?.resolveAppImagePath?.(appId) || "";
+        if (resolved)
+            return resolved;
+        const execStr = String(desktopEntry?.execString || "");
+        const mQuoted = execStr.match(/["']([^"']+\.appimage)["']/i);
+        if (mQuoted && mQuoted[1])
+            return mQuoted[1];
+        const mPlain = execStr.match(/(?:^|\s)(\S+\.appimage)(?=\s|$)/i);
+        if (mPlain && mPlain[1])
+            return mPlain[1];
+        return "";
+    }
+    readonly property string uninstallSource: {
+        if (isFlatpakApp && flatpakAppId)
+            return "flatpak";
+        if (isWaydroidApp && waydroidPackageId)
+            return "waydroid";
+        if (isPacmanApp && pacmanPackageName)
+            return appSource;
+        if (isAppImageApp && appImagePath)
+            return "appimage";
+        return "";
+    }
+    readonly property string uninstallTargetId: {
+        if (uninstallSource === "flatpak")
+            return flatpakAppId;
+        if (uninstallSource === "waydroid")
+            return waydroidPackageId;
+        if (uninstallSource === "pacman-repo" || uninstallSource === "aur" || uninstallSource === "pacman-local")
+            return pacmanPackageName;
+        if (uninstallSource === "appimage")
+            return appImagePath;
+        return "";
+    }
+    readonly property bool canUninstall: uninstallSource !== "" && uninstallTargetId !== ""
+    // [patch lokal] per-app update modal
+    readonly property bool canCheckUpdate: (uninstallSource === "flatpak" || uninstallSource === "aur" || uninstallSource === "pacman-repo") && uninstallTargetId !== ""
+    readonly property bool canOpenPlayStore: isWaydroidApp && waydroidPackageId !== ""
     readonly property bool isPluginItem: item?.type === "plugin"
 
     signal editAppRequested(var app)
@@ -70,6 +130,13 @@ DContextMenu {
                 text: I18n.tr("Edit App"),
                 action: editCurrentApp
             });
+            // [patch lokal] per-app properties modal
+            items.push({
+                type: "item",
+                icon: "info",
+                text: I18n.tr("Properties", "context menu action to view or edit app desktop properties") + "…",
+                action: openAppProperties
+            });
         }
         if (item?.actions?.length > 0) {
             items.push({
@@ -99,10 +166,26 @@ DContextMenu {
             text: I18n.tr("Launch", "verb, start an application"),
             action: launchApp
         });
-        if (isFlatpakApp && flatpakAppId)
+        if (canCheckUpdate || canOpenPlayStore || canUninstall)
             items.push({
                 type: "separator"
-            }, {
+            });
+        if (canCheckUpdate)
+            items.push({
+                type: "item",
+                icon: "update",
+                text: I18n.tr("Check for Updates", "context menu action to check app updates") + "…",
+                action: checkUpdateCurrentApp
+            });
+        else if (canOpenPlayStore)
+            items.push({
+                type: "item",
+                icon: "update",
+                text: I18n.tr("Check for Updates (Play Store)", "context menu action to open Waydroid app in Play Store"),
+                action: openWaydroidPlayStore
+            });
+        if (canUninstall)
+            items.push({
                 type: "item",
                 icon: "delete",
                 text: I18n.tr("Uninstall", "context menu action to uninstall app") + "…",
@@ -209,14 +292,48 @@ DContextMenu {
     }
 
     function uninstallCurrentApp() {
-        if (!isFlatpakApp || !flatpakAppId)
+        if (!canUninstall)
             return;
-        const targetFlatpakId = flatpakAppId;
-        const appName = item?.name || desktopEntry?.name || flatpakAppId;
+        const src = uninstallSource;
+        const targetId = uninstallTargetId;
+        const appName = item?.name || desktopEntry?.name || targetId;
         const currentAppId = appId;
         hide();
         controller?.itemExecuted();
-        AppSearchService.requestUninstallFlatpak(currentAppId, appName, targetFlatpakId);
+        AppSearchService.requestUninstallApp(currentAppId, appName, src, targetId);
+    }
+
+    function checkUpdateCurrentApp() {
+        if (!canCheckUpdate)
+            return;
+        const src = uninstallSource;
+        const targetId = uninstallTargetId;
+        const appName = item?.name || desktopEntry?.name || targetId;
+        const currentAppId = appId;
+        hide();
+        controller?.itemExecuted();
+        AppSearchService.requestCheckAppUpdate(currentAppId, appName, src, targetId);
+    }
+
+    function openWaydroidPlayStore() {
+        if (!canOpenPlayStore)
+            return;
+        const pkgId = waydroidPackageId;
+        hide();
+        controller?.itemExecuted();
+        AppSearchService.openWaydroidPlayStore(pkgId);
+    }
+
+    function openAppProperties() {
+        if (!isRegularApp || !appId)
+            return;
+        const src = uninstallSource || appSource || "";
+        const targetId = uninstallTargetId || "";
+        const appName = item?.name || desktopEntry?.name || appId;
+        const currentAppId = appId;
+        hide();
+        controller?.itemExecuted();
+        AppSearchService.requestAppProperties(currentAppId, appName, src, targetId);
     }
 
     function launchApp() {

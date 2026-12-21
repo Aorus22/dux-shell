@@ -28,7 +28,7 @@ Item {
     property var collapsedSections: ({})
     property bool keyboardNavigationActive: false
     property bool active: false
-    property bool retainResultsOnClose: false
+    property bool retainResultsOnClose: true
     property var _modeSectionsCache: ({})
     property bool _queryDrivenSearch: false
     property bool _diskCacheConsumed: false
@@ -148,6 +148,25 @@ Item {
     }
 
     signal itemExecuted
+
+    // Delay activation briefly: labwc refuses to transfer focus while the
+    // launcher layer surface still holds keyboard focus.
+    Timer {
+        id: activateDelayTimer
+        interval: 180
+        repeat: false
+        property var pendingToplevel: null
+        onTriggered: {
+            if (pendingToplevel)
+                CompositorService.activateToplevel(pendingToplevel);
+            pendingToplevel = null;
+        }
+    }
+
+    function activateToplevelLater(toplevel) {
+        activateDelayTimer.pendingToplevel = toplevel;
+        activateDelayTimer.restart();
+    }
     signal searchCompleted
     signal modeChanged(string mode, bool userInitiated)
     signal queryChanged(string query)
@@ -175,8 +194,16 @@ Item {
 
     onActiveChanged: {
         ClipboardService.invalidateLauncherSearchCache();
-        if (active)
+        if (active) {
+            if (!_packageSourcesLoaded)
+                refreshPackageSources();
+            if (availableSources.length === 0)
+                _rebuildAvailableSources();
             return;
+        }
+
+        if (sourceFilter !== "all")
+            sourceFilter = "all";
 
         if (searchMode === "dmenu") {
             _endDmenuSession();
@@ -202,6 +229,9 @@ Item {
         } else {
             appCategory = "";
             appCategories = [];
+        }
+        if (searchMode !== "all" && searchMode !== "apps" && sourceFilter !== "all") {
+            sourceFilter = "all";
         }
     }
 
@@ -255,8 +285,10 @@ Item {
 
     onSearchCacheVersionChanged: {
         _clearModeCache();
+        refreshPackageSources();
         if (!active)
             return;
+        _rebuildAvailableSources();
         if (searchMode === "apps") {
             _loadAppCategories();
             performSearch();
@@ -407,6 +439,144 @@ Item {
     property string activePluginCategory: ""
     property string appCategory: ""
     property var appCategories: []
+    property string sourceFilter: "all"
+    property var _packageSourceMap: ({})
+    property var _packageNameMap: ({})
+    property var _appImagePathMap: ({})
+    property bool _packageSourcesLoaded: false
+    property var availableSources: []
+    readonly property string _appSourcesHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-app-sources"
+
+    Process {
+        id: packageSourceProc
+        running: false
+        stdout: SplitParser {
+            onRead: data => {
+                const trimmed = data.trim();
+                if (!trimmed)
+                    return;
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (parsed && typeof parsed === "object") {
+                        if (parsed.sources && typeof parsed.sources === "object") {
+                            root._packageSourceMap = parsed.sources;
+                            root._packageNameMap = (parsed.packages && typeof parsed.packages === "object") ? parsed.packages : ({});
+                            root._appImagePathMap = (parsed.appimages && typeof parsed.appimages === "object") ? parsed.appimages : ({});
+                        } else {
+                            root._packageSourceMap = parsed;
+                        }
+                        root._packageSourcesLoaded = true;
+                        AppSearchService.invalidateLauncherCache();
+                        root._clearModeCache();
+                        root._rebuildAvailableSources();
+                        if (root.active)
+                            root.performSearch();
+                    }
+                } catch (e) {
+                    console.warn("Controller: failed to parse aorus-app-sources output:", e);
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: AppSearchService
+        ignoreUnknownSignals: true
+        function onUninstallAppFinished(appId, appName, success, errorMessage) {
+            if (success)
+                root.refreshPackageSources();
+        }
+    }
+
+    Component.onCompleted: refreshPackageSources()
+
+    function refreshPackageSources() {
+        if (!_appSourcesHelper || packageSourceProc.running)
+            return;
+        packageSourceProc.command = [_appSourcesHelper, "--with-packages"];
+        packageSourceProc.running = true;
+    }
+
+    function resolvePackageName(idStr) {
+        var map = _packageNameMap;
+        if (!map || !idStr)
+            return "";
+        var raw = String(idStr);
+        var low = raw.toLowerCase();
+        var stem = raw.endsWith(".desktop") ? raw.slice(0, -8) : raw;
+        var stemLow = stem.toLowerCase();
+        return map[raw] || map[low] || map[stem] || map[stemLow] || "";
+    }
+
+    function resolveAppImagePath(idStr) {
+        var map = _appImagePathMap;
+        if (!map || !idStr)
+            return "";
+        var raw = String(idStr);
+        var low = raw.toLowerCase();
+        var stem = raw.endsWith(".desktop") ? raw.slice(0, -8) : raw;
+        var stemLow = stem.toLowerCase();
+        return map[raw] || map[low] || map[stem] || map[stemLow] || "";
+    }
+
+    function setSourceFilter(sourceId) {
+        var next = sourceId || "all";
+        if (sourceFilter === next)
+            return;
+        sourceFilter = next;
+        performSearch();
+    }
+
+    function clearSourceFilter() {
+        if (sourceFilter === "all")
+            return false;
+        sourceFilter = "all";
+        performSearch();
+        return true;
+    }
+
+    function _matchesSourceFilter(item) {
+        if (sourceFilter === "all")
+            return true;
+        if (!item || item.type !== "app")
+            return false;
+        return (item.source || "") === sourceFilter;
+    }
+
+    function _rebuildAvailableSources() {
+        var apps = AppSearchService.searchApplications("");
+        var counts = ({});
+        var total = 0;
+        for (var i = 0; i < apps.length; i++) {
+            var item = getOrTransformApp(apps[i]);
+            if (!item || item.type !== "app")
+                continue;
+            total++;
+            var src = item.source || "";
+            if (src)
+                counts[src] = (counts[src] || 0) + 1;
+        }
+
+        var defs = [
+            { id: "all", label: I18n.tr("All Sources"), shortLabel: I18n.tr("Source"), count: total },
+            { id: "pacman-repo", label: I18n.tr("Pacman Repo"), shortLabel: I18n.tr("Repo"), count: counts["pacman-repo"] || 0 },
+            { id: "aur", label: I18n.tr("AUR"), shortLabel: I18n.tr("AUR"), count: counts["aur"] || 0 },
+            { id: "pacman-local", label: I18n.tr("Local Package"), shortLabel: I18n.tr("Local"), count: counts["pacman-local"] || 0 },
+            { id: "custom", label: I18n.tr("Custom Binary"), shortLabel: I18n.tr("Custom"), count: counts["custom"] || 0 },
+            { id: "flatpak", label: I18n.tr("Flatpak"), shortLabel: I18n.tr("Flatpak"), count: counts["flatpak"] || 0 },
+            { id: "appimage", label: I18n.tr("AppImage"), shortLabel: I18n.tr("AppImage"), count: counts["appimage"] || 0 },
+            { id: "waydroid", label: I18n.tr("Waydroid"), shortLabel: I18n.tr("Waydroid"), count: counts["waydroid"] || 0 },
+            { id: "snap", label: I18n.tr("Snap"), shortLabel: I18n.tr("Snap"), count: counts["snap"] || 0 },
+            { id: "nix", label: I18n.tr("Nix"), shortLabel: I18n.tr("Nix"), count: counts["nix"] || 0 }
+        ];
+
+        var next = [];
+        for (var j = 0; j < defs.length; j++) {
+            if (defs[j].id === "all" || defs[j].count > 0 || defs[j].id === sourceFilter)
+                next.push(defs[j]);
+        }
+        availableSources = next;
+    }
 
     function sectionViewPreference(sectionId) {
         switch (sectionId) {
@@ -1145,7 +1315,7 @@ Item {
             }
         }
 
-        if (cachedSections && !searchQuery && searchMode === "all" && !pluginFilter) {
+        if (cachedSections && !searchQuery && searchMode === "all" && !pluginFilter && sourceFilter === "all") {
             activePluginId = "";
             activePluginName = "";
             activePluginCategories = [];
@@ -1353,7 +1523,7 @@ Item {
         if (searchMode === "apps") {
             var isCategoryFiltered = appCategory && appCategory !== I18n.tr("All");
             var cachedSections = AppSearchService.getCachedDefaultSections();
-            if (cachedSections && !searchQuery && !isCategoryFiltered) {
+            if (cachedSections && !searchQuery && !isCategoryFiltered && sourceFilter === "all") {
                 var modeCache = _getCachedModeData("apps");
                 if (modeCache) {
                     _applyHighlights(modeCache.sections, "");
@@ -1399,6 +1569,12 @@ Item {
                 for (var i = 0; i < apps.length; i++) {
                     allItems.push(apps[i]);
                 }
+            }
+
+            if (sourceFilter !== "all") {
+                allItems = allItems.filter(function (it) {
+                    return _matchesSourceFilter(it);
+                });
             }
 
             var scoredItems = Scorer.scoreItems(allItems, searchQuery, getFrecencyForItem);
@@ -1486,12 +1662,13 @@ Item {
 
         var apps = searchApps(searchQuery);
         for (var i = 0; i < apps.length; i++) {
-            allItems.push(apps[i]);
+            if (_matchesSourceFilter(apps[i]))
+                allItems.push(apps[i]);
         }
-        _lastAppItems = apps;
+        _lastAppItems = allItems.slice();
         _lastPhase1Query = searchQuery;
 
-        if (searchMode === "all") {
+        if (searchMode === "all" && sourceFilter === "all") {
             appendSharedAllResults(allItems, searchQuery);
             if (searchQuery && searchQuery.length >= 2) {
                 _pluginPhasePending = true;
@@ -1865,10 +2042,52 @@ Item {
         return items;
     }
 
+    function _isWaydroidApp(app, idStr) {
+        var id = String(idStr || app?.id || "").toLowerCase();
+        if (id.indexOf("waydroid.") === 0)
+            return true;
+        var execStr = String(app?.execString || app?.exec || "").toLowerCase();
+        if (execStr.indexOf("waydroid app ") !== -1)
+            return true;
+        var iconStr = String(app?.icon || "").toLowerCase();
+        if (iconStr.indexOf("/waydroid/") !== -1)
+            return true;
+        var cats = app?.categories;
+        if (cats && cats.length) {
+            for (var i = 0; i < cats.length; i++) {
+                if (String(cats[i]).toLowerCase() === "x-waydroid-app")
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    function _resolveAppSource(app, idStr, baseSource) {
+        var src = String(baseSource || "");
+        if (src === "flatpak" || src === "snap" || src === "appimage" || src === "nix" || src === "waydroid")
+            return src;
+        if (_isWaydroidApp(app, idStr))
+            return "waydroid";
+        var map = _packageSourceMap;
+        if (map && idStr) {
+            var raw = String(idStr);
+            var low = raw.toLowerCase();
+            var stem = raw.endsWith(".desktop") ? raw.slice(0, -8) : raw;
+            var stemLow = stem.toLowerCase();
+            var detected = map[raw] || map[low] || map[stem] || map[stemLow] || "";
+            if (detected)
+                return detected;
+        }
+        return src;
+    }
+
     function transformApp(app) {
         var appId = app.id || app.execString || app.exec || "";
         var override = SessionData.getAppOverride(appId);
-        return Transform.transformApp(app, override, [], I18n.tr("Launch"));
+        var item = Transform.transformApp(app, override, [], I18n.tr("Launch"));
+        if (item)
+            item.source = _resolveAppSource(app, appId, item.source);
+        return item;
     }
 
     function transformCoreApp(app) {
@@ -2412,7 +2631,7 @@ Item {
                     iconType: it.iconType || "image",
                     iconFull: it.iconFull || "",
                     section: it.section || "",
-                    source: it.source || "",
+                    source: _resolveAppSource(it, it.id, it.source),
                     data: {
                         id: it.id
                     },
@@ -2839,7 +3058,9 @@ Item {
             return;
         const running = SettingsData.launcherEnterAction === "focus" && !newInstance ? _runningToplevelFor(entry) : null;
         if (running) {
-            CompositorService.activateToplevel(running);
+            // Close the launcher first, then request focus.
+            root.itemExecuted();
+            activateToplevelLater(running);
             AppUsageHistoryData.addAppUsage(entry);
             return;
         }

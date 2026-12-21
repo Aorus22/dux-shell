@@ -47,6 +47,8 @@ var componentNames = {
     "notepadButton": "notepadButtonComponent",
     "colorPicker": "colorPickerComponent",
     "systemUpdate": "systemUpdateComponent",
+    "screenRecord": "screenRecordComponent",
+    "screenCast": "screenCastComponent",
     "layout": "layoutComponent",
     "powerMenuButton": "powerMenuButtonComponent",
     "appsDock": "appsDockComponent",

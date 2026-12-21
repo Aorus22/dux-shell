@@ -23,6 +23,7 @@ Card {
     readonly property bool narrow: width - pad * 2 < DashMetrics.overviewTransportWidth
     readonly property bool tiny: compact && width - pad * 2 < DashMetrics.overviewTransportWidth + Theme.iconButtonSize
     readonly property bool showArtwork: !compact && !narrow && height >= DashMetrics.heightForRows(3)
+    readonly property bool showCompactArt: !showArtwork && !tiny && (width - pad * 2) >= DashMetrics.overviewTransportWidth + 160
     readonly property string titleText: MprisController.stableTitle || I18n.tr("Unknown Track")
     readonly property string artistText: MprisController.stableArtist || I18n.tr("Unknown Artist")
     readonly property string artUrl: TrackArtService.resolvedArtUrl
@@ -95,6 +96,34 @@ Card {
         visible: !!root.activePlayer
         enabled: root.interactive
 
+        // [local patch] Show a clean album cover thumbnail on compact Overview cards (1-2 rows).
+        Item {
+            id: compactArtWrap
+
+            readonly property real maxSide: root.compact ? parent.height : Math.max(0, seekBlock.y - Theme.spacingS)
+
+            anchors.left: parent.left
+            y: root.compact ? Math.round((parent.height - height) / 2) : 0
+            width: root.showCompactArt ? Math.max(0, Math.min(58, maxSide)) : 0
+            height: width
+            visible: root.showCompactArt && width >= 32
+
+            MediaArtwork {
+                anchors.fill: parent
+                cornerRadius: Theme.cornerRadius
+                placeholderIconSize: Theme.iconSizeMedium
+                artUrl: root.artUrl
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.cornerRadius
+                color: "transparent"
+                border.width: Theme.layerOutlineWidth
+                border.color: Theme.outlineVariant
+            }
+        }
+
         MediaArtSurface {
             id: artwork
             anchors.right: parent.right
@@ -115,7 +144,8 @@ Card {
 
         Column {
             id: trackText
-            anchors.left: parent.left
+            anchors.left: compactArtWrap.visible ? compactArtWrap.right : parent.left
+            anchors.leftMargin: compactArtWrap.visible ? Theme.spacingM : 0
             anchors.right: artwork.visible ? artwork.left : parent.right
             anchors.rightMargin: artwork.visible ? Theme.spacingM : 0
             anchors.top: parent.top
@@ -131,7 +161,7 @@ Card {
                 // The regular weight selects the variable font, so the title axes apply, see BentoChrome.
                 font.weight: root.bento ? Font.Normal : Theme.fontWeightMedium
                 font.variableAxes: root.bento ? DashMetrics.mediaTitleFontAxes : ({})
-                color: root.bento ? MediaAccentService.readableHighlight : root.contentColor
+                color: root.contentColor
                 elide: Text.ElideRight
                 maximumLineCount: root.showArtwork ? 2 : 1
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -151,7 +181,8 @@ Card {
 
         Item {
             id: seekBlock
-            anchors.left: parent.left
+            anchors.left: compactArtWrap.visible && root.compact ? compactArtWrap.right : parent.left
+            anchors.leftMargin: compactArtWrap.visible && root.compact ? Theme.spacingM : 0
             anchors.right: root.compact && !root.tiny ? transport.left : parent.right
             anchors.rightMargin: root.compact && !root.tiny ? Theme.spacingS : 0
             y: root.compact ? transport.y + (transport.height - height) / 2 : transport.y - height - Theme.spacingS

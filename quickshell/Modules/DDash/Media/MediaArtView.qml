@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
 import qs.Modules.DDash
@@ -79,6 +80,7 @@ Item {
         }
     }
 
+    // [local patch] Give the lyrics panel a clean card surface (no blurred album wallpaper behind it).
     Loader {
         anchors.fill: parent
         active: root.lyricsOpen
@@ -87,10 +89,283 @@ Item {
                 item.forceActiveFocus(Qt.PopupFocusReason);
         }
 
-        sourceComponent: LyricsOverlay {
-            player: root.player
-            radius: 0
-            backgroundColor: "transparent"
+        sourceComponent: Item {
+            id: lyricsHost
+            anchors.fill: parent
+
+            readonly property var ctrl: LyricsService.controller
+            readonly property bool canSync: !!ctrl?.synced && (ctrl.lines?.length ?? 0) > 0 && ((ctrl.fileUrl ?? "") !== "" || (ctrl.url ?? "") !== "")
+            readonly property bool syncing: ctrl?.syncing === true
+            property bool syncMenuOpen: false
+
+            HoverHandler {
+                id: lyricsHover
+            }
+
+            LyricsOverlay {
+                anchors.fill: parent
+                player: root.player
+                radius: DashMetrics.mediaInnerRadius
+                backgroundColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: DashMetrics.mediaInnerRadius
+                color: "transparent"
+                border.width: Theme.layerOutlineWidth
+                border.color: Theme.outlineVariant
+            }
+
+            // [local patch] Manual sync button (left-click: Quick Sync, right-click: sync menu).
+            Item {
+                id: dashSyncButton
+
+                z: 10
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: Theme.spacingS
+                width: 28
+                height: 28
+                visible: lyricsHost.canSync && (lyricsHost.syncing || lyricsHost.syncMenuOpen || lyricsHover.hovered || dashSyncMouse.containsMouse)
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: (lyricsHost.syncing || lyricsHost.syncMenuOpen)
+                        ? Theme.withAlpha(Theme.primary, 0.24)
+                        : (dashSyncMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHighest, 0.72))
+                    border.width: Theme.layerOutlineWidth
+                    border.color: (lyricsHost.syncing || lyricsHost.syncMenuOpen) ? Theme.withAlpha(Theme.primary, 0.5) : Theme.outlineVariant
+                }
+
+                DIcon {
+                    id: dashSyncIcon
+                    anchors.centerIn: parent
+                    name: "sync"
+                    size: 16
+                    color: (lyricsHost.syncing || lyricsHost.syncMenuOpen) ? Theme.primary : Theme.surfaceVariantText
+
+                    RotationAnimator on rotation {
+                        from: 0
+                        to: 360
+                        duration: 1100
+                        loops: Animation.Infinite
+                        running: lyricsHost.syncing
+                        onRunningChanged: if (!running) dashSyncIcon.rotation = 0
+                    }
+                }
+
+                MouseArea {
+                    id: dashSyncMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: mouse => {
+                        mouse.accepted = true;
+                        if (mouse.button === Qt.RightButton) {
+                            lyricsHost.syncMenuOpen = !lyricsHost.syncMenuOpen;
+                        } else {
+                            lyricsHost.syncMenuOpen = false;
+                            lyricsHost.ctrl.forceAutoSync("quick");
+                        }
+                    }
+                }
+            }
+
+            MouseArea {
+                z: 49
+                anchors.fill: parent
+                visible: lyricsHost.syncMenuOpen
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: lyricsHost.syncMenuOpen = false
+            }
+
+            Rectangle {
+                id: dashSyncMenu
+
+                z: 50
+                visible: lyricsHost.syncMenuOpen && lyricsHost.canSync
+                anchors.top: dashSyncButton.bottom
+                anchors.right: dashSyncButton.right
+                anchors.topMargin: 4
+                width: 174
+                height: dashSyncMenuCol.implicitHeight + 12
+                radius: 10
+                color: Theme.surfaceContainerHighest
+                border.width: Theme.layerOutlineWidth
+                border.color: Theme.outlineVariant
+
+                Column {
+                    id: dashSyncMenuCol
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 2
+
+                    Item {
+                        width: parent.width
+                        height: 20
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Sync"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            color: Theme.surfaceVariantText
+                        }
+
+                        Text {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: lyricsHost.ctrl?.syncStatusLabel ?? "Default"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            color: Theme.primary
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 28
+                        radius: 6
+                        color: dashQuickMa.containsMouse ? Theme.withAlpha(Theme.surfaceText, 0.1) : "transparent"
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 6
+                            spacing: 7
+                            DIcon { name: "sync"; size: 14; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: "Quick Sync"; font.family: Theme.fontFamily; font.pixelSize: 12; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        }
+
+                        MouseArea {
+                            id: dashQuickMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                lyricsHost.syncMenuOpen = false;
+                                lyricsHost.ctrl.forceAutoSync("quick");
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 28
+                        radius: 6
+                        color: dashFullMa.containsMouse ? Theme.withAlpha(Theme.surfaceText, 0.1) : "transparent"
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 6
+                            spacing: 7
+                            DIcon { name: "graphic_eq"; size: 14; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: "Full Sync"; font.family: Theme.fontFamily; font.pixelSize: 12; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        }
+
+                        MouseArea {
+                            id: dashFullMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                lyricsHost.syncMenuOpen = false;
+                                lyricsHost.ctrl.forceAutoSync("full");
+                            }
+                        }
+                    }
+
+                    Row {
+                        width: parent.width
+                        height: 28
+                        spacing: 4
+
+                        Rectangle {
+                            width: (parent.width - 4) / 2
+                            height: parent.height
+                            radius: 6
+                            color: dashMinusMa.containsMouse ? Theme.withAlpha(Theme.primary, 0.2) : Theme.withAlpha(Theme.surfaceText, 0.07)
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "-0.5s"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                            }
+
+                            MouseArea {
+                                id: dashMinusMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: lyricsHost.ctrl.nudgeSyncOffset(-0.5)
+                            }
+                        }
+
+                        Rectangle {
+                            width: (parent.width - 4) / 2
+                            height: parent.height
+                            radius: 6
+                            color: dashPlusMa.containsMouse ? Theme.withAlpha(Theme.primary, 0.2) : Theme.withAlpha(Theme.surfaceText, 0.07)
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "+0.5s"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                            }
+
+                            MouseArea {
+                                id: dashPlusMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: lyricsHost.ctrl.nudgeSyncOffset(0.5)
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 28
+                        radius: 6
+                        color: dashResetMa.containsMouse ? Theme.withAlpha(Theme.error, 0.16) : "transparent"
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 6
+                            spacing: 7
+                            DIcon { name: "restart_alt"; size: 14; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: "Reset Sync"; font.family: Theme.fontFamily; font.pixelSize: 12; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        }
+
+                        MouseArea {
+                            id: dashResetMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                lyricsHost.syncMenuOpen = false;
+                                lyricsHost.ctrl.resetSync();
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

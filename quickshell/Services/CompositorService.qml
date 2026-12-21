@@ -399,8 +399,27 @@ Singleton {
             return MangoService.activeOutput;
         if (isUmbriel)
             return UmbrielService.focusedOutput;
+        // [patch lokal] labwc focused screen
+        if (isLabwc)
+            return labwcFocusedOutput || LabwcWorkspaceWindows.focusedOutput || "";
 
         return "";
+    }
+
+    property string labwcFocusedOutput: ""
+
+    function setLabwcFocusedOutput(name) {
+        if (name && typeof name === "string")
+            labwcFocusedOutput = name;
+    }
+
+    Connections {
+        target: LabwcWorkspaceWindows
+        enabled: root.isLabwc
+        function onFocusedOutputChanged() {
+            if (LabwcWorkspaceWindows.focusedOutput)
+                root.labwcFocusedOutput = LabwcWorkspaceWindows.focusedOutput;
+        }
     }
 
     function getFocusedScreen() {
@@ -787,6 +806,9 @@ Singleton {
             return MangoService.filterCurrentWorkspace(toplevels, screen);
         if (isHyprland)
             return filterHyprlandCurrentWorkspaceSafe(toplevels, screen);
+        // [patch lokal] labwc: saring window sesuai workspace aktif
+        if (isLabwc)
+            return LabwcWorkspaceWindows.filterToplevels(toplevels, screen);
         return toplevels;
     }
 
@@ -832,15 +854,22 @@ Singleton {
         };
     }
 
+    // [patch lokal] fullscreen: layar fokus atau layar lain
     function fullscreenToplevelOnScreen(screenOrName) {
         const screenName = _screenName(screenOrName);
         if (!screenName || !ToplevelManager.toplevels?.values)
             return false;
 
+        const activeScreen = ToplevelManager.activeToplevel?.screens?.[0]?.name ?? "";
         const toplevels = ToplevelManager.toplevels.values;
         for (let i = 0; i < toplevels.length; i++) {
             const toplevel = toplevels[i];
-            if (toplevel?.fullscreen && toplevel.activated && _toplevelOnScreen(toplevel, screenName))
+            if (!toplevel?.fullscreen || !_toplevelOnScreen(toplevel, screenName))
+                continue;
+            if (toplevel.activated)
+                return true;
+            // Focus is on another screen: fullscreen on this screen stays visible.
+            if (activeScreen !== "" && activeScreen !== screenName)
                 return true;
         }
         return false;

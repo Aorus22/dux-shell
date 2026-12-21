@@ -17,10 +17,11 @@ Rectangle {
     readonly property string cityText: [weather.city, weather.country].filter(s => !!s).join(", ")
 
     implicitHeight: (wide ? Math.max(details.implicitHeight, temperature.implicitHeight) : details.implicitHeight) + Theme.spacingL * 2
-    radius: Theme.cornerRadiusXL
+    // [patch lokal] macos tahoe ui mode
+    radius: Theme.macTahoeActive ? 18 : Theme.cornerRadiusXL
     color: flat ? "transparent" : toneColors.surfaceColor
-    border.width: flat ? 0 : Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    border.width: flat ? 0 : (Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth)
+    border.color: Theme.macTahoeActive ? Theme.macGlassBorderColor : Theme.outlineMedium
 
     DTone {
         id: toneColors
@@ -146,13 +147,23 @@ Rectangle {
         width: Math.min(Theme.iconSize * 4, root.height - Theme.spacingL * 2)
         height: width
         shape: Visuals.conditionShape(root.weather.wCode, root.weather.isDay)
-        color: Theme.primary
+        color: Theme.macTahoeActive ? "transparent" : Theme.primary
+
+        Rectangle {
+            visible: Theme.macTahoeActive
+            anchors.fill: parent
+            radius: width / 2
+            color: Theme.macGlassControlFill
+            border.width: 1
+            border.color: Theme.macGlassBorderColor
+        }
 
         DIcon {
             anchors.centerIn: parent
             name: WeatherService.getWeatherIcon(root.weather.wCode, root.weather.isDay)
-            size: parent.width / 2
-            color: Theme.onPrimary
+            size: Theme.macTahoeActive ? parent.width * 0.54 : parent.width / 2
+            filled: Theme.macTahoeActive
+            color: Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.onPrimary
         }
     }
 }

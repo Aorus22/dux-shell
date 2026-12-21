@@ -75,6 +75,13 @@ var LOCAL_SPEC = {
     floatingWindowSyncGlobal: {
         def: true
     },
+    // [patch lokal] floating window opacity mode
+    floatingWindowOpacityMode: {
+        def: "default"
+    },
+    popupOpacityMode: {
+        def: "default"
+    },
     floatingWindowTitleBars: {
         def: true
     },
@@ -601,6 +608,234 @@ var LOCAL_SPEC = {
     },
     blurWallpaperOnOverview: {
         def: false
+    },
+    // [patch lokal] macos tahoe ui mode
+    macTahoeUiEnabled: {
+        def: false
+    },
+    macTahoeAppearance: {
+        def: "clear"
+    },
+    macTahoeWindowStyle: {
+        def: "sidebar"
+    },
+    macTahoeAccentStyle: {
+        def: "semantic"
+    },
+    // [patch lokal] snow glass (labwc)
+    snowGlassEnabled: {
+        def: false
+    },
+    snowOutdoorEnabled: {
+        def: false
+    },
+    snowOverlayEnabled: {
+        def: false
+    },
+    snowShowHidePill: {
+        def: true
+    },
+    snowAnimation: {
+        def: true
+    },
+    snowIntensity: {
+        def: 0.75
+    },
+    snowFlakeSize: {
+        def: 6.0
+    },
+    snowFallSpeed: {
+        def: 1.0
+    },
+    snowFrostStrength: {
+        def: 0.65
+    },
+    snowCapEnabled: {
+        def: true
+    },
+    snowCapHeight: {
+        def: 8.0
+    },
+    snowWindAngle: {
+        def: 8.0
+    },
+    // [patch lokal] rain glass (labwc)
+    rainGlassEnabled: {
+        def: false
+    },
+    rainGlassAnimation: {
+        def: true
+    },
+    rainGlassIntensity: {
+        def: 0.85
+    },
+    rainGlassDropSize: {
+        def: 13.0
+    },
+    rainGlassDropSpeed: {
+        def: 1.0
+    },
+    rainGlassBlur: {
+        def: 0.58
+    },
+    rainOutdoorEnabled: {
+        def: false
+    },
+    rainWindAngle: {
+        def: 12.0
+    },
+    // [patch lokal] paper mode (labwc)
+    paperModeEnabled: {
+        def: false
+    },
+    paperCompositorShader: {
+        def: true
+    },
+    paperTearRoughness: {
+        def: 5.0
+    },
+    paperGrain: {
+        def: 0.04
+    },
+    paperShowTape: {
+        def: true
+    },
+    paperExcludedApps: {
+        def: "mpv,vlc,imv,steam,gamescope"
+    },
+    // [patch lokal] liquid glass (labwc)
+    glassRefraction: {
+        def: 0.45
+    },
+    glassThickness: {
+        def: 120
+    },
+    glassBezel: {
+        def: 45
+    },
+    glassIOR: {
+        def: 2.8
+    },
+    glassScaleRatio: {
+        def: 1.0
+    },
+    glassDispersion: {
+        def: 0.015
+    },
+    glassSpecular: {
+        def: 0.4
+    },
+    glassSpecularSaturation: {
+        def: 1.15
+    },
+    glassInnerShadow: {
+        def: 0.12
+    },
+    glassInnerShadowBlur: {
+        def: 20
+    },
+    glassInnerShadowSpread: {
+        def: -5
+    },
+    glassInnerShadowColor: {
+        def: "#ffffff"
+    },
+    glassTint: {
+        def: "#ffffff"
+    },
+    glassTintStrength: {
+        def: 0.0
+    },
+    glassBlurRadius: {
+        def: 1.5
+    },
+    glassPasses: {
+        def: 1
+    },
+    glassNoise: {
+        def: 0
+    },
+    glassSaturation: {
+        def: 1.05
+    },
+    glassEdgeHighlights: {
+        def: true
+    },
+    glassBlurSource: {
+        def: "backdrop"
+    },
+    glassSurfaceMode: {
+        def: "theme"
+    },
+    glassWindowOpacity: {
+        def: 0.80
+    },
+    glassClearMask: {
+        def: false
+    },
+    glassAdaptiveTint: {
+        def: 0.22
+    },
+    glassAdaptiveDarkenEnabled: {
+        def: true
+    },
+    glassAdaptiveDarken: {
+        def: 0.25
+    },
+    glassRimCrispness: {
+        def: 0.0
+    },
+    glassRimDynamic: {
+        def: 0.0
+    },
+    glassMeniscus: {
+        def: 0.0
+    },
+    glassTopSheen: {
+        def: 0.0
+    },
+    glassCornerRadius: {
+        def: 0
+    },
+    glassSsdBlurEnabled: {
+        def: true
+    },
+    glassGtkBlurEnabled: {
+        def: true
+    },
+    glassGtkBlurMode: {
+        def: "chrome"
+    },
+    glassGtkWindowOpacity: {
+        def: 0.78
+    },
+    glassGtkHeaderOpacity: {
+        def: 0.80
+    },
+    glassGtkSidebarOpacity: {
+        def: 0.80
+    },
+    glassGtkSecondaryOpacity: {
+        def: 0.83
+    },
+    glassGtkOpaqueWhenMaximized: {
+        def: false
+    },
+    compositorForceTransparency: {
+        def: false
+    },
+    compositorForceOpacity: {
+        def: 0.88
+    },
+    compositorForceSkipMaximized: {
+        def: false
+    },
+    // [patch lokal] window animations (labwc)
+    labwcMinimizeStyle: {
+        def: "windows"
+    },
+    labwcMinimizeDuration: {
+        def: 220
     },
     systemTrayIconTintMode: {
         def: "none"

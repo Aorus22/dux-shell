@@ -7,12 +7,14 @@ import qs.Services
 Singleton {
     id: root
 
+    // [local patch] Disable blurred album wallpaper and album-art color accents
+    // so buttons, seekbar, and lyrics always follow the native DMS theme.
     readonly property var defaults: ({
             cardBackgrounds: false,
             seekbar: true,
             waveProgress: true,
-            albumArtBackdrop: true,
-            albumArtAccent: true,
+            albumArtBackdrop: false,
+            albumArtAccent: false,
             animatedArt: false,
             lyrics: true,
             smoothLyrics: true

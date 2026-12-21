@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
@@ -7,6 +8,38 @@ import qs.DCommon.Widgets
 Item {
     id: root
     required property var options
+
+    function reportAnimIconPos() {
+        if (!CompositorService.isLabwc || !root.visible || root.width <= 0 || root.height <= 0)
+            return;
+        const appId = appData?.appId || "";
+        const win = root.Window.window;
+        const scr = parentDockScreen || win?.screen || null;
+        const outName = scr?.name || "";
+        if (!appId || !outName)
+            return;
+        const pt = root.mapToItem(null, root.width / 2, root.height / 2);
+        let sx = pt.x;
+        let sy = pt.y;
+        const pos = root.options?.position;
+        if (win && scr) {
+            if (pos === SettingsData.Position.Bottom && win.height > 0 && win.height < scr.height)
+                sy = (scr.height - win.height) + pt.y;
+            else if (pos === SettingsData.Position.Right && win.width > 0 && win.width < scr.width)
+                sx = (scr.width - win.width) + pt.x;
+        }
+        LabwcAnimService.reportDockIcon(outName, appId, sx, sy);
+    }
+
+    onXChanged: Qt.callLater(reportAnimIconPos)
+    onYChanged: Qt.callLater(reportAnimIconPos)
+    onWidthChanged: Qt.callLater(reportAnimIconPos)
+    onHeightChanged: Qt.callLater(reportAnimIconPos)
+    onVisibleChanged: Qt.callLater(reportAnimIconPos)
+    onIndexChanged: Qt.callLater(reportAnimIconPos)
+    onAppDataChanged: Qt.callLater(reportAnimIconPos)
+    onParentDockScreenChanged: Qt.callLater(reportAnimIconPos)
+    Component.onCompleted: Qt.callLater(reportAnimIconPos)
 
     clip: false
     property var appData
@@ -23,7 +56,15 @@ Item {
     property bool isVertical: root.options.position === SettingsData.Position.Left || root.options.position === SettingsData.Position.Right
     property bool showWindowTitle: false
     property string windowTitle: ""
-    property bool isHovered: mouseArea.containsMouse && !dragging
+    property bool clickActionLocked: false
+    property bool isHovered: (mouseArea.containsMouse && !dragging) || springDrop.containsDrag
+
+    Timer {
+        id: clickActionCooldown
+        interval: 350
+        repeat: false
+        onTriggered: root.clickActionLocked = false
+    }
     property bool showTooltip: mouseArea.containsMouse && !dragging
     property var cachedDesktopEntry: dockApps?.desktopEntries[appData?.appId] ?? null
     property real actualIconSize: 40
@@ -165,6 +206,34 @@ Item {
         return true;
     }
 
+    // In overview, DMS treats the last focused window as "focused" (via
+    // overviewFocusedToplevel), so toggleToplevel() would minimize the clicked
+    // window. While overview is open, clicking the dock should focus it instead.
+    function activateFromOverview(toplevel, forceActivate, delayMs) {
+        if (!toplevel || (!forceActivate && !LabwcOverviewService.overviewOpen && !LabwcOverviewService.appGridOpen))
+            return false;
+        if (restoreSpecialWorkspaceWindow(toplevel))
+            return true;
+        // The overview/launcher panel keeps keyboard focus for a few frames after
+        // close(); give the compositor time to release it so activation isn't rejected.
+        overviewActivateTimer.interval = delayMs || 90;
+        overviewActivateTimer.toplevel = toplevel;
+        overviewActivateTimer.restart();
+        return true;
+    }
+
+    Timer {
+        id: overviewActivateTimer
+        interval: 90
+        repeat: false
+        property var toplevel: null
+        onTriggered: {
+            if (overviewActivateTimer.toplevel)
+                CompositorService.activateToplevel(overviewActivateTimer.toplevel);
+            overviewActivateTimer.toplevel = null;
+        }
+    }
+
     function getActiveGroupedToplevelIndex(toplevels) {
         for (let i = 0; i < toplevels.length; i++) {
             if (isToplevelFocused(toplevels[i]))
@@ -194,6 +263,66 @@ Item {
     }
     function activate() {
         mouseArea.handleLeftClick();
+    }
+
+    // [local patch] dock: spring-load on drag-and-drop
+    // Hovering a dragged file over a running app's dock icon raises its window
+    // as a drop target (like the Windows taskbar). Stopped apps are not launched,
+    // and dropping directly on the icon is ignored.
+    readonly property bool springLoadable: !!appData && (appData.type === "window" || (appData.type === "grouped" && appData.windowCount > 0))
+
+    // Called by springLoadTimer. step 0 = initial hold (raise app),
+    // step >= 1 = continued hold: cycle to the next window (multi-window only).
+    function springLoadStep(step) {
+        if (!springLoadable)
+            return;
+        if (appData.type === "window") {
+            const tl = getToplevelObject();
+            if (!tl || (isToplevelFocused(tl) && !tl.minimized))
+                return;
+            if (!restoreSpecialWorkspaceWindow(tl))
+                CompositorService.activateToplevel(tl);
+            return;
+        }
+        const tls = getGroupedToplevels();
+        if (tls.length === 0)
+            return;
+        const focusedIndex = getActiveGroupedToplevelIndex(tls);
+        const focusedVisible = focusedIndex >= 0 && !tls[focusedIndex].minimized;
+        if (step === 0 && focusedVisible)
+            return;
+        if (step > 0 && tls.length < 2)
+            return;
+        root.cycleGroupedToplevels();
+    }
+
+    Timer {
+        id: springLoadTimer
+        interval: 700
+        repeat: true
+        property int step: 0
+        onTriggered: {
+            root.springLoadStep(step);
+            step++;
+            interval = 1600;
+        }
+    }
+
+    DropArea {
+        id: springDrop
+        anchors.fill: parent
+        enabled: root.springLoadable
+        onEntered: drag => {
+            drag.accepted = true;
+            springLoadTimer.step = 0;
+            springLoadTimer.interval = 700;
+            springLoadTimer.restart();
+        }
+        onExited: springLoadTimer.stop()
+        onDropped: drop => {
+            springLoadTimer.stop();
+            drop.accepted = false;
+        }
     }
 
     Rectangle {
@@ -292,8 +421,27 @@ Item {
         }
 
         function handleLeftClick() {
-            if (!appData)
+            if (!appData || root.clickActionLocked)
                 return;
+            root.clickActionLocked = true;
+            clickActionCooldown.restart();
+
+            // [local patch] dock: focus window when launcher/overview is open
+            // Capture state BEFORE closing: while launcher/overview is open,
+            // clicking the dock should focus the window, not toggle-minimize it.
+            const launcherWasVisible = PopoutService.dankLauncherV2Modal
+                && PopoutService.dankLauncherV2Modal.shouldBeVisible;
+            const overviewWasOpen = (LabwcOverviewService.overviewOpen
+                && !LabwcOverviewService.closing) || LabwcOverviewService.appGridOpen;
+
+            // Fullscreen launcher sits on top; close it first so the focused
+            // window isn't covered.
+            if (launcherWasVisible)
+                PopoutService.closeDankLauncherV2();
+
+            // [local patch] close overview when a dock app is clicked
+            if (overviewWasOpen)
+                LabwcOverviewService.close();
 
             switch (appData.type) {
             case "pinned":
@@ -319,6 +467,10 @@ Item {
                 const windowToplevel = getToplevelObject();
                 if (windowToplevel) {
                     if (restoreSpecialWorkspaceWindow(windowToplevel))
+                        return;
+                    if (activateFromOverview(windowToplevel,
+                            launcherWasVisible || overviewWasOpen,
+                            launcherWasVisible ? 170 : 90))
                         return;
                     CompositorService.toggleToplevel(windowToplevel);
                 }
@@ -346,6 +498,10 @@ Item {
                     const groupedToplevel = getToplevelObject();
                     if (groupedToplevel) {
                         if (restoreSpecialWorkspaceWindow(groupedToplevel))
+                            return;
+                        if (activateFromOverview(groupedToplevel,
+                                launcherWasVisible || overviewWasOpen,
+                                launcherWasVisible ? 170 : 90))
                             return;
                         CompositorService.toggleToplevel(groupedToplevel);
                     }

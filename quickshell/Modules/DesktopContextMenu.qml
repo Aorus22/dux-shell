@@ -63,12 +63,8 @@ DContextMenu {
             text: I18n.tr("Wallpaper & colors"),
             action: () => PopoutService.openSettingsWithTab("personalization")
         });
-        if (wallpaperDir || materialWallpaper)
-            items.push({
-                type: "component",
-                component: wallpaperStrip,
-                height: stripUnit * 2 + Theme.spacingS
-            });
+        // [patch lokal] strip thumbnail wallpaper dibuang dari menu konteks desktop
+        // -> jalankan ulang ~/.local/bin/dms-trim-desktop-menu.py setelah paket dms diperbarui
         return items.concat([settingsEntry, allSettingsEntry, desktopWidgetsEntry, displaysEntry]);
     }
 
@@ -183,7 +179,7 @@ DContextMenu {
     }
 
     Loader {
-        active: root.renderActive && root.wallpaperDir !== ""
+        active: false // [patch lokal] strip wallpaper dibuang
 
         sourceComponent: Item {
             FolderListModel {

@@ -68,8 +68,9 @@ Item {
         }
     }
 
-    readonly property color bgColor: Theme.withAlpha(Theme.hostSurface, root.transparency)
-    readonly property color tileBg: Theme.withAlpha(Theme.cardSurface, root.transparency)
+    // [patch lokal] clear-glass-surface v4
+    readonly property color bgColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : Theme.hostSurface, root.transparency)
+    readonly property color tileBg: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : Theme.cardSurface, root.transparency)
     readonly property color textColor: Theme.surfaceText
     readonly property color dimColor: Theme.surfaceVariantText
 

@@ -26,6 +26,9 @@ Item {
     property bool small: false
     // Set by a background-less Quick tiles group.
     property bool bare: false
+    // [patch lokal] paper mode: torn-paper buttons
+    readonly property bool paperActive: (SettingsData.paperModeEnabled ?? false) && !root.bare
+    readonly property real paperSeed: (root.title?.length ?? 0) * 7 + (root.iconName?.length ?? 0) * 3
     property real quickContentWidth: 0
     readonly property real quickWidth: Math.max(bare ? CcMetrics.quickBareWidth : CcMetrics.iconBoxSize, quickContentWidth + (bare ? CcMetrics.quickBarePadding : Theme.spacingM * 2))
     property real bodyInset: small ? Math.max(0, (height - CcMetrics.iconBoxSize) / 2) : 0
@@ -79,9 +82,8 @@ Item {
     readonly property bool tall: height >= CcMetrics.gridRowUnit * 2
     readonly property bool hasIconBox: (showExpand || opensPage || expanded) && !compact
     readonly property bool showsActive: active && interactive
+    // [patch lokal] radius tile seragam: bentuk tidak berubah saat aktif
     readonly property real restRadius: {
-        if (showsActive && Theme.shapeMorph)
-            return Math.min(CcMetrics.tileActiveRadius, width / 2, bodyHeight / 2);
         return tall ? Math.min(CcMetrics.tallTileRadius, width / 2, height / 2) : CcMetrics.pillRadius(width, bodyHeight);
     }
     property bool acceptsInput: interactive && enabled
@@ -96,11 +98,15 @@ Item {
     readonly property color contentColor: {
         if (!available)
             return Theme.onSurface_38;
+        if (Theme.macTahoeActive && Theme.macTahoeSemanticAccent && bodyActive)
+            return Theme.macGlassTextColor;
         return bodyActive ? CcMetrics.tileActiveContent : CcMetrics.tileInactiveContent;
     }
     readonly property color subtitleColor: {
         if (!available)
             return Theme.onSurface_38;
+        if (Theme.macTahoeActive && Theme.macTahoeSemanticAccent && bodyActive)
+            return CcMetrics.tileInactiveSubtitle;
         return bodyActive ? CcMetrics.tileActiveContent : CcMetrics.tileInactiveSubtitle;
     }
     readonly property color iconColor: {
@@ -113,6 +119,8 @@ Item {
             return CcMetrics.bareActiveIcon;
         if (bare && toggle)
             return CcMetrics.tileInactiveContent;
+        if (Theme.macTahoeActive && Theme.macTahoeSemanticAccent && bodyActive)
+            return Theme.primary;
         return bodyActive ? CcMetrics.tileActiveContent : root.restIconColor;
     }
     readonly property color iconBoxColor: {
@@ -125,8 +133,6 @@ Item {
     property real iconBoxRadius: {
         if (boxLayer.pressed && Theme.shapeMorph)
             return Math.min(Theme.cornerRadiusS, CcMetrics.iconBoxSize / 2);
-        if (showsActive && Theme.shapeMorph)
-            return Math.min(CcMetrics.iconBoxActiveRadius, CcMetrics.iconBoxSize / 2);
         return CcMetrics.pillRadius(CcMetrics.iconBoxSize, CcMetrics.iconBoxSize);
     }
 
@@ -208,10 +214,22 @@ Item {
         anchors.fill: parent
         anchors.topMargin: root.bodyInset
         anchors.bottomMargin: root.bodyInset
-        radius: root.bodyRadius
-        color: root.bodyColor
-        border.width: root.bare ? 0 : Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        // [patch lokal] macos tahoe ui mode
+        radius: (Theme.macTahoeActive && !root.bare) ? (root.compact ? Math.min(width, height) / 2 : 16) : root.bodyRadius
+        color: root.paperActive ? "transparent" : ((Theme.macTahoeActive && Theme.macTahoeSemanticAccent && !root.bare && root.available) ? (root.bodyActive ? Theme.macGlassControlFillStrong : Theme.macGlassControlFill) : root.bodyColor)
+        border.width: (root.bare || root.paperActive) ? 0 : (Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth)
+        border.color: Theme.macTahoeActive ? ((Theme.macTahoeSemanticAccent && root.bodyActive) ? Theme.macGlassBorderStrong : Theme.macGlassBorderColor) : Theme.outlineMedium
+
+        PaperCutout {
+            anchors.fill: parent
+            visible: root.paperActive
+            circular: root.compact && width <= height * 1.15
+            fillColor: root.bodyColor
+            stateColor: root.contentColor
+            stateAlpha: bodyLayer.stateAlpha
+            seed: root.paperSeed
+            z: -1
+        }
 
         Behavior on color {
             enabled: CcMetrics.animationsEnabled && !SettingsData.reduceMotion
@@ -224,6 +242,7 @@ Item {
 
         StateLayer {
             id: bodyLayer
+            paperMode: root.paperActive
             enabled: root.acceptsInput
             disabled: !root.acceptsInput
             anchors.bottomMargin: root.expanded ? root.height - root.headerHeight - root.tilePadding * 2 : 0
@@ -287,9 +306,20 @@ Item {
                 width: root.iconExtent
                 height: width
                 radius: root.hasIconBox ? root.iconBoxRadius : 0
-                color: root.hasIconBox ? root.iconBoxColor : "transparent"
-                border.width: root.hasIconBox ? Theme.layerOutlineWidth : 0
+                color: (root.hasIconBox && !root.paperActive) ? root.iconBoxColor : "transparent"
+                border.width: (root.hasIconBox && !root.paperActive) ? Theme.layerOutlineWidth : 0
                 border.color: Theme.outlineMedium
+
+                PaperCutout {
+                    anchors.fill: parent
+                    visible: root.paperActive && root.hasIconBox
+                    circular: true
+                    fillColor: root.iconBoxColor
+                    stateColor: root.iconColor
+                    stateAlpha: boxLayer.stateAlpha
+                    seed: root.paperSeed + 1
+                    z: -1
+                }
                 activeFocusOnTab: root.showExpand && root.toggle && root.acceptsInput
                 Accessible.role: root.toggle ? Accessible.CheckBox : Accessible.Button
                 Accessible.name: root.title
@@ -342,6 +372,7 @@ Item {
 
                 StateLayer {
                     id: boxLayer
+                    paperMode: root.paperActive && root.hasIconBox
                     visible: root.showExpand && root.toggle
                     enabled: visible && root.acceptsInput
                     disabled: !root.acceptsInput

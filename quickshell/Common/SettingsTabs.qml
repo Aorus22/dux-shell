@@ -594,6 +594,14 @@ Singleton {
                     "layoutCapable": true,
                     "hint": I18n.tr("Gaps, window borders, corner radius")
                 },
+                // [patch lokal] waydroid settings tab
+                {
+                    "id": "waydroid",
+                    "text": I18n.tr("Waydroid"),
+                    "icon": "smartphone",
+                    "tabIndex": 68,
+                    "hint": I18n.tr("Window scaling, titlebar, display resolution")
+                },
                 {
                     "id": "multiplexers",
                     "advanced": true,

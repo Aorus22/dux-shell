@@ -496,8 +496,33 @@ Singleton {
     readonly property bool transparentBlurLayers: blurLayersActive && !foregroundLayers
     readonly property real foregroundLayerTransparency: typeof SettingsData === "undefined" ? 1.0 : (SettingsData.foregroundLayerTransparency ?? 1.0)
     readonly property bool notificationForegroundLayers: typeof SettingsData === "undefined" || (SettingsData.notificationForegroundLayers ?? true)
-    readonly property color readableSurface: withAlpha(hostSurface, popupTransparency)
-    readonly property color readableSurfaceHigh: withAlpha(cardSurface, popupTransparency)
+    // [patch lokal] clear-glass-surface v4
+    readonly property bool clearGlassSurfaceActive: typeof SettingsData !== "undefined" && (SettingsData.blurEnabled ?? false) && (SettingsData.glassSurfaceMode ?? "theme") !== "theme"
+    readonly property color clearGlassBaseColor: (typeof SettingsData !== "undefined" && (SettingsData.glassSurfaceMode ?? "theme") === "clear") ? (isLightMode ? "#ffffff" : "#141418") : (isLightMode ? "#f5f5f7" : "#1c1c20")
+    readonly property real clearGlassWindowAlpha: typeof SettingsData === "undefined" ? 0.80 : Math.max(0.04, Math.min(1.0, SettingsData.glassWindowOpacity ?? 0.80))
+    // [patch lokal] popup opacity mode
+    readonly property string popupOpacityMode: typeof SettingsData === "undefined" ? "default" : (SettingsData.popupOpacityMode ?? "default")
+    readonly property real _basePopupAlpha: (popupOpacityMode === "follow_blur" && typeof SettingsData !== "undefined" && (SettingsData.blurEnabled ?? false)) ? clearGlassWindowAlpha : popupTransparency
+    readonly property real effectivePopupAlpha: macTahoeTinted ? Math.min(0.85, Math.max(_basePopupAlpha, 0.35) + 0.10) : _basePopupAlpha
+    readonly property color clearGlassSurfaceColor: withAlpha(clearGlassBaseColor, effectivePopupAlpha)
+    // [patch lokal] macos tahoe ui mode
+    readonly property bool macTahoeActive: typeof SettingsData !== "undefined" && (SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false)
+    readonly property bool macTahoeTinted: macTahoeActive && (SettingsData.macTahoeAppearance ?? "clear") === "tinted"
+    readonly property bool macTahoeSemanticAccent: macTahoeActive && (SettingsData.macTahoeAccentStyle ?? "semantic") === "semantic"
+    readonly property bool macTahoeSidebarVibrancy: macTahoeActive && (SettingsData.macTahoeWindowStyle ?? "sidebar") === "sidebar"
+    readonly property color macGlassControlFill: isLightMode ? Qt.rgba(0, 0, 0, macTahoeTinted ? 0.095 : 0.055) : Qt.rgba(1, 1, 1, macTahoeTinted ? 0.145 : 0.095)
+    readonly property color macGlassControlFillStrong: isLightMode ? Qt.rgba(0, 0, 0, macTahoeTinted ? 0.15 : 0.10) : Qt.rgba(1, 1, 1, macTahoeTinted ? 0.22 : 0.16)
+    readonly property color macGlassTrackFill: isLightMode ? Qt.rgba(0, 0, 0, macTahoeTinted ? 0.065 : 0.04) : Qt.rgba(1, 1, 1, macTahoeTinted ? 0.095 : 0.06)
+    readonly property color macGlassBorderColor: isLightMode ? Qt.rgba(0, 0, 0, macTahoeTinted ? 0.14 : 0.10) : Qt.rgba(1, 1, 1, macTahoeTinted ? 0.22 : 0.16)
+    readonly property color macGlassBorderStrong: isLightMode ? Qt.rgba(0, 0, 0, 0.20) : Qt.rgba(1, 1, 1, 0.28)
+    readonly property color macGlassContentPaneColor: isLightMode ? Qt.rgba(0.96, 0.96, 0.97, macTahoeTinted ? 0.98 : 0.93) : Qt.rgba(0.11, 0.11, 0.12, macTahoeTinted ? 0.97 : 0.92)
+    readonly property color macGlassTextColor: isLightMode ? "#1d1d1f" : "#f5f5f7"
+    function macConcentricRadius(outerRadius, inset) {
+        return Math.max(0, outerRadius - inset);
+    }
+    // /[patch lokal] macos tahoe ui mode
+    readonly property color readableSurface: clearGlassSurfaceActive ? clearGlassSurfaceColor : withAlpha(hostSurface, effectivePopupAlpha)
+    readonly property color readableSurfaceHigh: clearGlassSurfaceActive ? clearGlassSurfaceColor : withAlpha(cardSurface, effectivePopupAlpha)
     readonly property color floatingSurface: readableSurface
     readonly property color floatingSurfaceHigh: foregroundColor(cardSurface)
     readonly property bool floatingWindowSynced: typeof SettingsData === "undefined" || (SettingsData.floatingWindowSyncGlobal ?? true)
@@ -524,13 +549,24 @@ Singleton {
     }
 
     function foregroundColor(baseColor, floatingWindow = false) {
-        return blendAlpha(baseColor, floatingWindow ? floatingWindowForegroundAlpha : foregroundAlpha);
+        const alpha = floatingWindow ? floatingWindowForegroundAlpha : foregroundAlpha;
+        if (clearGlassSurfaceActive && !floatingWindow && alpha > 0)
+            return withAlpha(clearGlassBaseColor, Math.min(alpha, popupTransparency));
+        return blendAlpha(baseColor, alpha);
     }
 
-    readonly property color floatingWindowSurface: withAlpha(hostSurface, floatingWindowTransparency)
+    // [patch lokal] floating window opacity mode
+    readonly property string floatingWindowOpacityMode: typeof SettingsData === "undefined" ? "default" : (SettingsData.floatingWindowOpacityMode ?? (floatingWindowSynced ? "default" : "override"))
+    readonly property color floatingWindowSurface: {
+        if (floatingWindowOpacityMode === "override")
+            return withAlpha(clearGlassSurfaceActive ? clearGlassBaseColor : hostSurface, SettingsData.floatingWindowTransparency ?? 1.0);
+        if (floatingWindowOpacityMode === "follow_blur")
+            return (typeof SettingsData !== "undefined" && (SettingsData.blurEnabled ?? false)) ? withAlpha(clearGlassBaseColor, clearGlassWindowAlpha) : withAlpha(hostSurface, popupTransparency);
+        return clearGlassSurfaceActive ? withAlpha(clearGlassBaseColor, clearGlassWindowAlpha) : withAlpha(hostSurface, floatingWindowTransparency);
+    }
     readonly property color floatingWindowSurfaceHigh: foregroundColor(cardSurface, true)
     readonly property color floatingWindowNestedSurface: floatingWindowSurfaceHigh
-    readonly property color notepadWindowSurface: withAlpha(hostSurface, notepadTransparency)
+    readonly property color notepadWindowSurface: clearGlassSurfaceActive ? withAlpha(clearGlassBaseColor, notepadTransparency) : withAlpha(hostSurface, notepadTransparency)
     readonly property color nestedSurface: floatingSurfaceHigh
     readonly property color notificationFloatingSurface: notificationForegroundLayers ? readableSurface : withAlpha(readableSurface, 0)
     readonly property color notificationFloatingSurfaceHigh: notificationForegroundLayers ? readableSurfaceHigh : withAlpha(readableSurfaceHigh, 0)
@@ -1024,7 +1060,7 @@ Singleton {
     readonly property color connectedSurfaceColor: {
         if (typeof SettingsData === "undefined")
             return withAlpha(hostSurface, popupTransparency);
-        return isConnectedEffect ? frameSurfaceColor : withAlpha(hostSurface, popupTransparency);
+        return isConnectedEffect ? frameSurfaceColor : readableSurface;
     }
     readonly property color frameSurfaceColor: typeof SettingsData === "undefined" ? withAlpha(hostSurface, popupTransparency) : withAlpha(SettingsData.frameSurfaceBase, SettingsData.frameSurfaceOpacity)
     readonly property real connectedSurfaceRadius: isConnectedEffect ? connectedCornerRadius : windowRadius

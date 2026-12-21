@@ -38,6 +38,7 @@ FocusScope {
 
     function closeTransientUi() {
         transientSurfaceTracker?.closeAll?.();
+        sourceFilterPill.close();
         actionPanel.hide();
         root.enabled = true;
     }
@@ -141,10 +142,16 @@ FocusScope {
 
         switch (event.key) {
         case Qt.Key_Escape:
+            if (sourceFilterPill.open) {
+                sourceFilterPill.close();
+                return;
+            }
             if (actionPanel.expanded) {
                 actionPanel.hide();
                 return;
             }
+            if (controller.clearSourceFilter())
+                return;
             if (controller.clearPluginFilter())
                 return;
             if (root.parentModal?.attemptUserCancel)
@@ -164,18 +171,28 @@ FocusScope {
             event.accepted = false;
             return;
         case Qt.Key_Down:
+            if (resultsSlot.pagedApps && pagedAppsGrid.handleNavigationKey(event))
+                return;
             controller.selectNext();
             return;
         case Qt.Key_Up:
+            if (resultsSlot.pagedApps && pagedAppsGrid.handleNavigationKey(event))
+                return;
             controller.selectPrevious();
             return;
         case Qt.Key_PageDown:
+            if (resultsSlot.pagedApps && pagedAppsGrid.handleNavigationKey(event))
+                return;
             controller.selectPageDown(resultsList.pageRows);
             return;
         case Qt.Key_PageUp:
+            if (resultsSlot.pagedApps && pagedAppsGrid.handleNavigationKey(event))
+                return;
             controller.selectPageUp(resultsList.pageRows);
             return;
         case Qt.Key_Right:
+            if (resultsSlot.pagedApps && pagedAppsGrid.handleNavigationKey(event))
+                return;
             if (controller.getCurrentSectionViewMode() !== "list") {
                 I18n.isRtl ? controller.selectLeft() : controller.selectRight();
                 return;
@@ -183,6 +200,8 @@ FocusScope {
             event.accepted = false;
             return;
         case Qt.Key_Left:
+            if (resultsSlot.pagedApps && pagedAppsGrid.handleNavigationKey(event))
+                return;
             if (controller.getCurrentSectionViewMode() !== "list") {
                 I18n.isRtl ? controller.selectRight() : controller.selectLeft();
                 return;
@@ -375,60 +394,100 @@ FocusScope {
 
         Item {
             id: searchRow
+            z: 50
             height: searchField.height
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: Theme.spacingM
             anchors.rightMargin: Theme.spacingM
-            y: contentHolder.inverted ? (parent.height - height - Theme.spacingM) : Theme.spacingM
+            y: contentHolder.inverted ? (parent.height - height - Theme.spacingM) : Theme.spacingM + LauncherMetrics.topInset
 
-            LauncherSearchField {
-                id: searchField
-                readonly property bool _isDmenu: controller.searchMode === "dmenu"
-                pluginName: _isDmenu ? controller.dmenuPrompt : controller.activePluginName
-                pluginIcon: _isDmenu ? controller.dmenuIcon : (controller.activePluginId ? controller.getPluginMetadata(controller.activePluginId).icon : "")
-                pluginIconVisible: _isDmenu ? !!controller.dmenuIcon : true
-                width: parent.width
-                textColor: Theme.onSurface
-                font.pixelSize: Theme.fontSizeLarge
-                enabled: root.parentModal ? (root.parentModal.spotlightOpen || root.parentModal.isClosing) : true
-                placeholderText: _isDmenu ? controller.dmenuPlaceholder : (I18n.tr("Search", "search field placeholder") + "…")
-                echoMode: (_isDmenu && controller.dmenuPassword) ? TextInput.Password : TextInput.Normal
-                ignoreUpDownKeys: true
-                ignoreTabKeys: true
-                keyForwardTargets: [root]
+            Row {
+                id: searchBarRow
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.spacingS
 
-                onTextChanged: {
-                    controller.setSearchQuery(text);
-                    if (actionPanel.expanded) {
-                        actionPanel.hide();
+                LauncherSearchField {
+                    id: searchField
+                    readonly property bool _isDmenu: controller.searchMode === "dmenu"
+                    pluginName: _isDmenu ? controller.dmenuPrompt : controller.activePluginName
+                    pluginIcon: _isDmenu ? controller.dmenuIcon : (controller.activePluginId ? controller.getPluginMetadata(controller.activePluginId).icon : "")
+                    pluginIconVisible: _isDmenu ? !!controller.dmenuIcon : true
+                    width: Math.min(
+                        Math.max(LauncherMetrics.minSearchWidth, searchRow.width - (sourceFilterPill.visible ? sourceFilterPill.width + Theme.spacingS : 0)),
+                        LauncherMetrics.searchWidth
+                    )
+                    mode: controller.searchMode
+                    showModes: true
+                    onModeSelected: mode => {
+                        sourceFilterPill.close();
+                        controller.setMode(mode);
+                        searchField.forceActiveFocus();
+                    }
+                    textColor: Theme.onSurface
+                    font.pixelSize: Theme.fontSizeMedium
+                    enabled: root.parentModal ? (root.parentModal.spotlightOpen || root.parentModal.isClosing) : true
+                    placeholderText: _isDmenu ? controller.dmenuPlaceholder : (I18n.tr("Search", "search field placeholder") + "…")
+                    echoMode: (_isDmenu && controller.dmenuPassword) ? TextInput.Password : TextInput.Normal
+                    ignoreUpDownKeys: true
+                    ignoreTabKeys: true
+                    keyForwardTargets: [root]
+
+                    onTextChanged: {
+                        controller.setSearchQuery(text);
+                        if (actionPanel.expanded) {
+                            actionPanel.hide();
+                        }
+                    }
+
+                    Keys.onPressed: event => {
+                        if (controller.searchMode === "dmenu") {
+                            var kbN = controller.matchDmenuKeybind(event);
+                            if (kbN > 0) {
+                                controller.acceptDmenuViaKeybind(kbN);
+                                event.accepted = true;
+                                return;
+                            }
+                        }
+                        if (event.key === Qt.Key_Escape) {
+                            if (sourceFilterPill.open) {
+                                sourceFilterPill.close();
+                                event.accepted = true;
+                                return;
+                            }
+                            if (controller.clearSourceFilter()) {
+                                event.accepted = true;
+                                return;
+                            }
+                            if (root.parentModal?.attemptUserCancel)
+                                root.parentModal.attemptUserCancel();
+                            else
+                                root.parentModal?.hide();
+                            event.accepted = true;
+                        } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                            if (controller.searchMode === "dmenu" && controller.dmenuMultiSelect && (event.modifiers & Qt.ShiftModifier)) {
+                                controller.toggleDmenuMultiSelectHighlighted();
+                            } else if (actionPanel.expanded && actionPanel.selectedActionIndex > 0) {
+                                actionPanel.executeSelectedAction();
+                            } else {
+                                controller.executeSelected();
+                            }
+                            event.accepted = true;
+                        }
                     }
                 }
 
-                Keys.onPressed: event => {
-                    if (controller.searchMode === "dmenu") {
-                        var kbN = controller.matchDmenuKeybind(event);
-                        if (kbN > 0) {
-                            controller.acceptDmenuViaKeybind(kbN);
-                            event.accepted = true;
-                            return;
-                        }
-                    }
-                    if (event.key === Qt.Key_Escape) {
-                        if (root.parentModal?.attemptUserCancel)
-                            root.parentModal.attemptUserCancel();
-                        else
-                            root.parentModal?.hide();
-                        event.accepted = true;
-                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-                        if (controller.searchMode === "dmenu" && controller.dmenuMultiSelect && (event.modifiers & Qt.ShiftModifier)) {
-                            controller.toggleDmenuMultiSelectHighlighted();
-                        } else if (actionPanel.expanded && actionPanel.selectedActionIndex > 0) {
-                            actionPanel.executeSelectedAction();
-                        } else {
-                            controller.executeSelected();
-                        }
-                        event.accepted = true;
+                SourceFilterDropdown {
+                    id: sourceFilterPill
+                    visible: (controller.searchMode === "all" || controller.searchMode === "apps") && !controller.activePluginId && controller.availableSources.length > 1
+                    currentSource: controller.sourceFilter
+                    sourceOptions: controller.availableSources
+                    dismissParent: contentHolder
+                    focusReturnTarget: searchField
+                    onSourceSelected: sourceId => {
+                        controller.setSourceFilter(sourceId);
+                        pagedAppsGrid.resetToFirstPage();
                     }
                 }
             }
@@ -464,8 +523,8 @@ FocusScope {
             anchors.right: parent.right
             anchors.top: contentHolder.inverted ? footerBar.bottom : mesgRow.bottom
             anchors.bottom: contentHolder.inverted ? searchRow.top : footerBar.top
-            anchors.leftMargin: Theme.spacingM
-            anchors.rightMargin: Theme.spacingM
+            anchors.leftMargin: Math.max(Theme.spacingM, (parent.width - LauncherMetrics.contentMaxWidth) / 2)
+            anchors.rightMargin: Math.max(Theme.spacingM, (parent.width - LauncherMetrics.contentMaxWidth) / 2)
             anchors.topMargin: contentHolder.inverted && !footerBar.showFooter ? Theme.spacingM : contentStack.gap
             anchors.bottomMargin: 0
             readonly property real gap: LauncherMetrics.resultsGap
@@ -657,6 +716,7 @@ FocusScope {
 
             Item {
                 id: resultsSlot
+                readonly property bool pagedApps: (controller.searchMode === "all" || controller.searchMode === "apps") && controller.searchQuery.length === 0
                 width: parent.width
                 anchors.top: fileFilterRow.visible ? fileFilterRow.bottom : (categoryRow.visible ? categoryRow.bottom : parent.top)
                 anchors.topMargin: (fileFilterRow.visible || categoryRow.visible) ? contentStack.gap : 0
@@ -670,8 +730,37 @@ FocusScope {
                     return root.parentModal.isClosing ? 0 : 1;
                 }
 
+                PagedAppsGrid {
+                    id: pagedAppsGrid
+                    // contentStack is capped at 1200; the grid extends to the launcher
+                    // body edges via negative margins so left/right padding moves with
+                    // each page (natural gutter like the overview).
+                    readonly property real sidePad: Math.max(0,
+                        (contentStack.parent.width - contentStack.width) / 2)
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: -sidePad
+                    anchors.rightMargin: -sidePad
+                    contentMaxWidth: LauncherMetrics.contentMaxWidth
+                    visible: resultsSlot.pagedApps
+                    keepPagesLoaded: true
+                    controller: root.controller
+                    columns: SettingsData.appLauncherGridColumns
+                    customTextColor: root.parentModal?.appListTextColor ?? "transparent"
+
+                    onItemRightClicked: (item, sceneX, sceneY) => {
+                        if (item && contextMenu.hasContextMenuActions(item)) {
+                            var localPos = root.mapFromItem(null, sceneX, sceneY);
+                            root.showContextMenu(item, localPos.x, localPos.y, false);
+                        }
+                    }
+                }
+
                 ResultsList {
                     id: resultsList
+                    visible: !resultsSlot.pagedApps
                     focusReturnTarget: searchField
                     keyForwardTargets: [root]
                     anchors.fill: parent

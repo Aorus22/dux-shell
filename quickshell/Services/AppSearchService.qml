@@ -973,6 +973,13 @@ Singleton {
     }
 
     signal uninstallAppConfirmRequested(string appId, string appName, string flatpakId)
+    // [patch lokal] uninstall multi-source + polkit handoff + pacman-local + appimage
+    signal uninstallAppConfirmWithSourceRequested(string appId, string appName, string source, string targetId)
+    signal uninstallAppFinished(string appId, string appName, bool success, string errorMessage)
+    // [patch lokal] per-app update modal
+    signal checkAppUpdateRequested(string appId, string appName, string source, string targetId)
+    // [patch lokal] per-app properties modal
+    signal appPropertiesRequested(string appId, string appName, string source, string targetId)
 
     property string _uninstallingAppId: ""
     property string _uninstallingAppName: ""
@@ -997,6 +1004,7 @@ Singleton {
             root._uninstallingAppId = "";
             root._uninstallingStderr = "";
 
+            const finalErr = (!err && exitCode === 126) ? I18n.tr("Authentication cancelled", "polkit auth cancelled") : err;
             if (exitCode === 0) {
                 ToastService.showInfo(I18n.tr("Uninstalled: %1", "uninstallation success").arg(appName));
                 if (appId) {
@@ -1005,8 +1013,9 @@ Singleton {
                 }
                 root.refreshApplications();
             } else {
-                ToastService.showError(I18n.tr("Uninstall failed: %1", "uninstallation error").arg(appName), err);
+                ToastService.showError(I18n.tr("Uninstall failed: %1", "uninstallation error").arg(appName), finalErr);
             }
+            root.uninstallAppFinished(appId, appName, exitCode === 0, finalErr);
         }
     }
 
@@ -1020,7 +1029,9 @@ Singleton {
         if (!flatpakId)
             return;
         if (flatpakUninstallProc.running) {
-            ToastService.showWarning(I18n.tr("An uninstallation is already in progress", "toast warning message"));
+            const msg = I18n.tr("An uninstallation is already in progress", "toast warning message");
+            ToastService.showWarning(msg);
+            uninstallAppFinished(appId || "", appName || flatpakId, false, msg);
             return;
         }
 
@@ -1031,5 +1042,100 @@ Singleton {
         flatpakUninstallProc.running = true;
 
         ToastService.showInfo(I18n.tr("Uninstalling: %1", "uninstallation progress").arg(_uninstallingAppName));
+    }
+
+    function requestUninstallApp(appId, appName, source, targetId) {
+        if (!source || !targetId)
+            return;
+        uninstallAppConfirmWithSourceRequested(appId || "", appName || targetId, source, targetId);
+    }
+
+    function uninstallApp(appId, appName, source, targetId) {
+        if (!source || !targetId)
+            return;
+        if (source === "flatpak") {
+            uninstallFlatpak(appId, appName, targetId);
+            return;
+        }
+        if (flatpakUninstallProc.running) {
+            const msg = I18n.tr("An uninstallation is already in progress", "toast warning message");
+            ToastService.showWarning(msg);
+            uninstallAppFinished(appId || "", appName || targetId, false, msg);
+            return;
+        }
+
+        let cmd = [];
+        if (source === "pacman-repo" || source === "aur" || source === "pacman-local") {
+            cmd = ["pkexec", "pacman", "-Rs", "--noconfirm", targetId];
+        } else if (source === "waydroid") {
+            cmd = [
+                "sh",
+                "-c",
+                'pkg="$1"; ' +
+                'out="$(waydroid app remove "$pkg" 2>&1)"; ' +
+                'if printf "%s" "$out" | grep -qiE "failed|stopped|error" || waydroid app list 2>/dev/null | grep -Fq "packageName: $pkg"; then ' +
+                '  was_frozen=0; ' +
+                '  if waydroid status 2>/dev/null | grep -q "Container:.*FROZEN"; then ' +
+                '    was_frozen=1; sudo -n waydroid container unfreeze >/dev/null 2>&1 || true; ' +
+                '  fi; ' +
+                '  pm_out="$(sudo -n waydroid shell -- pm uninstall "$pkg" 2>&1)"; rc=$?; ' +
+                '  if [ "$was_frozen" -eq 1 ]; then sudo -n waydroid container freeze >/dev/null 2>&1 || true; fi; ' +
+                '  if [ "$rc" -ne 0 ] || ! printf "%s" "$pm_out" | grep -qi "Success"; then ' +
+                '    printf "%s\\n" "${pm_out:-$out}" >&2; exit 1; ' +
+                '  fi; ' +
+                'fi; ' +
+                'rm -f "$HOME/.local/share/applications/waydroid.${pkg}.desktop"',
+                "--",
+                targetId
+            ];
+        } else if (source === "appimage") {
+            const helper = (Quickshell.env("HOME") || "") + "/.local/bin/aorus-appimage-uninstall";
+            cmd = [helper, targetId, appId || ""];
+        } else {
+            const msg = I18n.tr("Unsupported package source: %1").arg(source);
+            ToastService.showError(msg);
+            uninstallAppFinished(appId || "", appName || targetId, false, msg);
+            return;
+        }
+
+        _uninstallingAppId = appId || "";
+        _uninstallingAppName = appName || targetId;
+        _uninstallingStderr = "";
+        flatpakUninstallProc.command = cmd;
+        flatpakUninstallProc.running = true;
+
+        ToastService.showInfo(I18n.tr("Uninstalling: %1", "uninstallation progress").arg(_uninstallingAppName));
+    }
+
+    Process {
+        id: waydroidPlayStoreProc
+        running: false
+        command: []
+    }
+
+    function requestCheckAppUpdate(appId, appName, source, targetId) {
+        if (!source || !targetId)
+            return;
+        checkAppUpdateRequested(appId || "", appName || targetId, source, targetId);
+    }
+
+    function requestAppProperties(appId, appName, source, targetId) {
+        if (!appId)
+            return;
+        appPropertiesRequested(appId, appName || appId, source || "", targetId || "");
+    }
+
+    function openWaydroidPlayStore(pkgId) {
+        if (!pkgId)
+            return;
+        waydroidPlayStoreProc.running = false;
+        waydroidPlayStoreProc.command = [
+            "waydroid",
+            "app",
+            "intent",
+            "android.intent.action.VIEW",
+            "https://play.google.com/store/apps/details?id=" + pkgId
+        ];
+        waydroidPlayStoreProc.running = true;
     }
 }

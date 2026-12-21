@@ -3,6 +3,7 @@ import QtQuick
 import qs.Common
 import qs.Services
 import qs.Widgets
+import qs.DCommon.Widgets
 import qs.Modules.SurfaceWidgets
 import qs.Modules.DBar
 import qs.Modules.DBar.Widgets as BarWidgets
@@ -198,7 +199,7 @@ FocusScope {
     readonly property real animatedSurfaceRadius: Math.max(0, surfaceMotion.currentTopLeftRadius, surfaceMotion.currentTopRightRadius, surfaceMotion.currentBottomLeftRadius, surfaceMotion.currentBottomRightRadius)
     onAnimatedSurfaceRadiusChanged: dockChromeSync.schedule()
     readonly property real surfaceRadius: config.mode === "taskbar" ? (usesConnectedFrameChrome ? Theme.connectedSurfaceRadius : 0) : Theme.windowRadius
-    readonly property color surfaceColor: usesConnectedFrameChrome ? Theme.connectedSurfaceColor : Theme.withAlpha(Theme.hostSurface, backgroundTransparency)
+    readonly property color surfaceColor: usesConnectedFrameChrome ? Theme.connectedSurfaceColor : Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : Theme.hostSurface, backgroundTransparency)
     readonly property real surfaceTopLeftRadius: usesConnectedFrameChrome && (dock.config.position === SettingsData.Position.Top || dock.config.position === SettingsData.Position.Left) ? 0 : surfaceRadius
     readonly property real surfaceTopRightRadius: usesConnectedFrameChrome && (dock.config.position === SettingsData.Position.Top || dock.config.position === SettingsData.Position.Right) ? 0 : surfaceRadius
     readonly property real surfaceBottomLeftRadius: usesConnectedFrameChrome && (dock.config.position === SettingsData.Position.Bottom || dock.config.position === SettingsData.Position.Left) ? 0 : surfaceRadius
@@ -459,7 +460,12 @@ FocusScope {
             tooltipRevealDelay.restart();
         }
     }
-    onHoveredButtonChanged: showTooltipForHoveredButton()
+    onHoveredButtonChanged: {
+        dockTooltip.hide();
+        tooltipRevealDelay.stop();
+        if (dock.hoveredButton && dock.reveal && !dock.editMode)
+            tooltipRevealDelay.restart();
+    }
     onWidthChanged: dock._syncDockChromeState()
     onHeightChanged: dock._syncDockChromeState()
     onVisibleChanged: dock._syncDockChromeState()
@@ -713,7 +719,16 @@ FocusScope {
                 id: dockContainer
                 anchors.fill: parent
                 clip: false
+                // [patch lokal] animasi reveal saat startup bar & dock
                 opacity: dock.startupRevealDone ? 1 : 0
+
+                Behavior on opacity {
+                    enabled: !SettingsData.reduceMotion
+                    NumberAnimation {
+                        duration: Theme.shortDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 transform: Translate {
                     id: dockSlide
@@ -782,8 +797,28 @@ FocusScope {
                     MorphSurface {
                         motion: surfaceMotion
                         anchors.fill: parent
-                        visible: !usesConnectedFrameChrome && (!FrameTransitionState.effectiveConnectedFrameModeActive || dock.reveal)
+                        visible: !usesConnectedFrameChrome && (!FrameTransitionState.effectiveConnectedFrameModeActive || dock.reveal) && !(SettingsData.paperModeEnabled ?? false)
                         color: dock.surfaceColor
+                    }
+
+                    // [local patch] Paper Mode torn-paper dock strip
+                    PaperSurface {
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        visible: (SettingsData.paperModeEnabled ?? false) && (!FrameTransitionState.effectiveConnectedFrameModeActive || dock.reveal)
+                        seed: 41.7
+                        roughness: SettingsData.paperTearRoughness ?? 5.0
+                        grainStrength: SettingsData.paperGrain ?? 0.04
+                        showTape: false
+                    }
+
+                    // [local patch] Snow & Frost overlay for Dock strip
+                    SnowSurface {
+                        anchors.fill: parent
+                        z: 99
+                        visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && (!FrameTransitionState.effectiveConnectedFrameModeActive || dock.reveal)
+                        cornerRadius: dock.surfaceRadius
+                        seed: 29.3
                     }
 
                     onXChanged: dockChromeSync.schedule()

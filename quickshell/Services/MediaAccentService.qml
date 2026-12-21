@@ -13,9 +13,10 @@ Singleton {
 
     readonly property bool hasAccent: MediaOptions.albumArtAccent ? _accent !== null : true
     readonly property bool artAccent: MediaOptions.albumArtAccent && _accent !== null
-    // A new track's colours arrive after its art decodes, so the accent crossfades rather than snaps.
+    // [local patch] When album-art accents are off, use Theme.primary for the
+    // main highlight/lyric color to stay consistent with the DMS theme (not Theme.tertiary).
     property color accent: artAccent ? _accent : Theme.primary
-    property color highlight: artAccent ? _accent : Theme.tertiary
+    property color highlight: artAccent ? _accent : Theme.primary
 
     Behavior on accent {
         enabled: !SettingsData.reduceMotion && Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
@@ -32,7 +33,7 @@ Singleton {
     }
     property int lyricsConsumers: 0
     readonly property bool lyricsLive: lyricsConsumers > 0
-    readonly property var lyricsHues: lyricsLive ? _lyricsHues() : [Theme.tertiary, Theme.primary, Theme.secondary]
+    readonly property var lyricsHues: lyricsLive ? _lyricsHues() : [Theme.primary, Theme.secondary, Theme.tertiary]
     readonly property var lyricsAccents: lyricsLive ? lyricsHues.map(color => _readableLyricColor(color)) : lyricsHues
     // The first voice is the highlight made readable, so solo lines and a duet's first singer match.
     readonly property color lyricsLead: lyricsAccents[0]
@@ -95,7 +96,7 @@ Singleton {
 
     function _lyricsHues() {
         if (!MediaOptions.albumArtAccent || _accent === null)
-            return [Theme.tertiary, Theme.primary, Theme.secondary];
+            return [Theme.primary, Theme.secondary, Theme.tertiary];
         const base = highlight;
         const neutral = base.hsvSaturation < 0.18 || base.hsvHue < 0;
         const hue = neutral ? Theme.tertiary.hsvHue : base.hsvHue;

@@ -20,9 +20,12 @@ Rectangle {
     property real iconUnicodeScale: Theme.fontSizeXLarge / Theme.iconSizeLarge
     property real minIconSize: Theme.iconSizeLarge
     property real maxIconSize: LauncherMetrics.gridIconSize
-    property real iconSizeRatio: Theme.launcherImageRatio
+    property real iconSizeRatio: Math.max(0.48, Theme.launcherImageRatio)
     property bool externalHighlight: false
-    readonly property color contentColor: isSelected ? Theme.onSelectedContainer : Theme.onSurface
+    property color customTextColor: "transparent"
+    readonly property color contentColor: isSelected
+        ? Theme.onSelectedContainer
+        : (customTextColor.a > 0 ? customTextColor : Theme.onSurface)
     property var item: null
     property bool isSelected: false
     property bool isHovered: itemArea.containsMouse
@@ -52,16 +55,36 @@ Rectangle {
 
     readonly property int computedIconSize: Math.min(root.maxIconSize, Math.max(root.minIconSize, width * root.iconSizeRatio))
 
+    // [local patch] compositor glass: when blur is active, tile cards must
+    // not be opaque or they hide the backdrop blur behind them.
+    // Active & hover states use tinted glass instead of solid fills.
+    readonly property bool glass: Theme.blurLayersActive
+
     radius: Theme.cornerRadiusL
-    color: externalHighlight ? "transparent" : isSelected ? Theme.selectedContainer : Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-    border.width: externalHighlight ? 0 : Theme.layerOutlineWidth
+    color: externalHighlight ? "transparent"
+        : isSelected
+            ? (glass ? Theme.withAlpha(Theme.selectedContainer, 0.55)
+                     : Theme.selectedContainer)
+            : (glass ? Theme.withAlpha(Theme.cardSurface, Theme.popupTransparency)
+                     : Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)))
+    // [local patch] drop the 1px hairline in glass mode: the surface renders at
+    // logical resolution and is upscaled by the compositor, so 1px lines land on
+    // fractional pixels and look broken (same as widget cards). Glass edges now
+    // come from the compositor rim on this surface.
+    border.width: externalHighlight ? 0 : (glass ? 0 : Theme.layerOutlineWidth)
     border.color: Theme.outlineMedium
     opacity: (root.item?.type === "dmenu" && root.item?.data?.nonSelectable) ? 0.5 : 1.0
 
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: Theme.withAlpha(root.contentColor, itemArea.pressed ? Theme.stateLayerPressed : Theme.stateLayerHover)
+        // Keep hover/pressed glassy too: transparent surfaceHigh lets the backdrop
+        // blur show through instead of an opaque tint.
+        color: root.glass
+            ? Theme.withAlpha(Theme.surfaceContainerHigh,
+                itemArea.pressed ? 0.55 : 0.4)
+            : Theme.withAlpha(root.contentColor,
+                itemArea.pressed ? Theme.stateLayerPressed : Theme.stateLayerHover)
         visible: root.isHovered || itemArea.pressed
     }
 
@@ -141,8 +164,8 @@ Rectangle {
                     color: root.contentColor
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
-                    maximumLineCount: 2
-                    wrapMode: Text.Wrap
+                    maximumLineCount: 1
+                    wrapMode: Text.NoWrap
                 }
             }
         }

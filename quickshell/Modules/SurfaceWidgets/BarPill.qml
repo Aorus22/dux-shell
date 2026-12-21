@@ -19,6 +19,8 @@ Item {
     property var barConfig: null
     property bool widgetBackground: !(barConfig?.noBackground ?? false)
     property bool noBackground: !widgetBackground
+    // [patch lokal] paper mode: no bar pill backgrounds
+    readonly property bool paperNoPill: SettingsData.paperModeEnabled ?? false
     property var blurBarWindow: null
     property alias content: contentLoader.sourceComponent
     property bool isVerticalOrientation: axis?.isVertical ?? false
@@ -86,12 +88,12 @@ Item {
         }
     }
     readonly property color defaultFillColor: {
-        if (noBackground)
+        if (noBackground || paperNoPill)
             return "transparent";
         return BarMetrics.widgetFill(barConfig);
     }
     property color fillColor: defaultFillColor
-    readonly property bool shadowEnabled: barConfig?.island === true && !SettingsData.islandSetting(barConfig, "islandSatelliteBackground") && !noBackground && fillColor.a > 0 && Theme.elevationEnabled && SettingsData.barElevationEnabled
+    readonly property bool shadowEnabled: barConfig?.island === true && !SettingsData.islandSetting(barConfig, "islandSatelliteBackground") && !noBackground && !paperNoPill && fillColor.a > 0 && Theme.elevationEnabled && SettingsData.barElevationEnabled
     readonly property string autoBarShadowDirection: axis?.edge ?? "top"
     readonly property string effectiveShadowDirection: Theme.elevationLightDirection === "autoBar" ? autoBarShadowDirection : Theme.elevationLightDirection
 
@@ -141,6 +143,9 @@ Item {
     function handlePress(mouse, source) {
         if (source !== root && "pressed" in source)
             pressSource = source;
+        // [patch lokal] labwc focused screen
+        if (CompositorService.isLabwc && root.parentScreen?.name)
+            CompositorService.setLabwcFocusedOutput(root.parentScreen.name);
         pressedSegment = segmentIndexAt(source, mouse.x, mouse.y);
         if (mouse.button === Qt.RightButton) {
             const rPos = source.mapToItem(root, mouse.x, mouse.y);
@@ -284,7 +289,7 @@ Item {
                     color: "transparent"
                     border.width: root.outlineThickness
                     border.color: root.outlineColor
-                    visible: root.outlineThickness > 0 && !root.noBackground
+                    visible: root.outlineThickness > 0 && !root.noBackground && !root.paperNoPill
                 }
 
                 Rectangle {
@@ -294,7 +299,7 @@ Item {
                     topRightRadius: root.isVerticalOrientation ? segment.startRadius : segment.endRadius
                     bottomLeftRadius: root.isVerticalOrientation ? segment.endRadius : segment.startRadius
                     bottomRightRadius: segment.endRadius
-                    color: root.fillColor
+                    color: root.paperNoPill ? "transparent" : root.fillColor
                 }
 
                 StateLayer {
@@ -306,7 +311,7 @@ Item {
                     bottomRightRadius: fill.bottomRightRadius
                     enableRipple: false
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    disabled: !root.enableBackgroundHover || root.noBackground
+                    disabled: !root.enableBackgroundHover || root.noBackground || root.paperNoPill
                     cursorShape: root.enableCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onContainsMouseChanged: visualContent.hovered = containsMouse
                     onPressed: mouse => root.handlePress(mouse, stateLayer)
@@ -314,6 +319,7 @@ Item {
 
                 DRipple {
                     id: ripple
+                    visible: !root.paperNoPill
                     rippleColor: Theme.surfaceText
                     topLeftRadius: fill.topLeftRadius
                     topRightRadius: fill.topRightRadius
@@ -336,6 +342,17 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.horizontalCenter: parent.horizontalCenter
         }
+
+        // [patch lokal] snow glass (labwc)
+        SnowSurface {
+            anchors.fill: parent
+            z: 50
+            visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && !root.noBackground && root.fillColor.a > 0 && parent.width >= 16 && parent.height >= 16
+            compact: true
+            cornerRadius: Math.max(root.topLeftRadius, root.topRightRadius)
+            property real _snowSeed: Math.round(Math.random() * 1000) / 10
+            seed: _snowSeed
+        }
     }
 
     MouseArea {
@@ -356,7 +373,7 @@ Item {
     }
 
     property var _blurRegisteredWindow: null
-    readonly property var _blurTargetWindow: BlurService.enabled && !!blurBarWindow && !!blurBarWindow.registerBlurWidget && !root.noBackground && root.visible && root.width > 0 && root.height > 0 ? blurBarWindow : null
+    readonly property var _blurTargetWindow: BlurService.enabled && !!blurBarWindow && !!blurBarWindow.registerBlurWidget && !root.noBackground && !root.paperNoPill && root.visible && root.width > 0 && root.height > 0 ? blurBarWindow : null
 
     on_BlurTargetWindowChanged: _updateBlurRegistration()
 

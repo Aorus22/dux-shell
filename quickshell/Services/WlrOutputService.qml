@@ -184,9 +184,13 @@ Singleton {
         for (const name in outputsData) {
             if (!connectedOutputs[name])
                 continue;
+            // [patch lokal] labwc display modes
             const output = outputsData[name];
-            const mode = (output.modes && output.current_mode >= 0) ? output.modes[output.current_mode] : null;
-            const enabled = !!mode;
+            let mode = (output.modes && output.current_mode >= 0) ? output.modes[output.current_mode] : null;
+            if (!mode && output.enabled !== false && output.modes && output.modes.length > 0) {
+                mode = output.modes.find(m => m.preferred || m.is_preferred) || output.modes[0];
+            }
+            const enabled = output.enabled !== false && !!mode;
             const head = {
                 "name": name,
                 "enabled": enabled

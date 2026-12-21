@@ -11,6 +11,7 @@ DPopout {
     fullHeightSurface: true
     resizeCurve: Theme.expressiveCurves.standard
     resizeDuration: CcMetrics.transitionDuration
+    animationDuration: Math.min(Theme.popoutAnimationDuration, 150)
     resizeMotion: true
     resizing: contentLoader.item?.panelResizing ?? false
     surfacePadding: CcMetrics.editOverflow

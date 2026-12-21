@@ -8,17 +8,27 @@ Item {
     property string source: ""
     property int glyphSize: Theme.iconSizeSmall
     property bool badgeVisible: true
+    property bool showRepoBadge: false
 
     readonly property var sourceAsset: ({
             "flatpak": "../../assets/package-sources/flatpak.svg",
             "snap": "../../assets/package-sources/snap.svg",
             "appimage": "../../assets/package-sources/appimage.svg",
-            "nix": "../../assets/package-sources/nix.svg"
+            "nix": "../../assets/package-sources/nix.svg",
+            "waydroid": "../../assets/package-sources/waydroid.svg",
+            "pacman-local": "../../assets/package-sources/pacman-local.svg",
+            "custom": "../../assets/package-sources/custom.svg"
         })
 
-    readonly property string assetPath: sourceAsset[source] || ""
+    readonly property string assetPath: {
+        if (showRepoBadge && source === "pacman-repo")
+            return "../../assets/package-sources/pacman-repo.svg";
+        if (showRepoBadge && source === "aur")
+            return "../../assets/package-sources/aur.svg";
+        return sourceAsset[source] || "";
+    }
 
-    visible: badgeVisible && SettingsData.dankLauncherV2ShowSourceBadges && assetPath.length > 0
+    visible: badgeVisible && (showRepoBadge || SettingsData.dankLauncherV2ShowSourceBadges) && assetPath.length > 0
     implicitWidth: glyphSize
     implicitHeight: glyphSize
 

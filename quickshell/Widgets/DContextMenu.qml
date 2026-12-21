@@ -316,10 +316,23 @@ Item {
                 }
                 width: root.effectiveMenuWidth
                 height: root.effectiveMenuHeight
-                color: Theme.readableSurface
-                radius: Theme.windowRadius
-                border.color: BlurService.borderColor
-                border.width: BlurService.borderWidth
+                // [patch lokal] paper mode (labwc)
+                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.readableSurface
+                radius: (SettingsData.paperModeEnabled ?? false) ? 0 : Theme.windowRadius
+                border.color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : BlurService.borderColor
+                border.width: (SettingsData.paperModeEnabled ?? false) ? 0 : BlurService.borderWidth
+
+                PaperSurface {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    visible: SettingsData.paperModeEnabled ?? false
+                    seed: 83.6
+                    roughness: Math.min(4.5, SettingsData.paperTearRoughness ?? 5.0)
+                    grainStrength: SettingsData.paperGrain ?? 0.04
+                    showTape: SettingsData.paperShowTape ?? true
+                    tapeCorner: "topRight"
+                    z: -1
+                }
                 opacity: root.openState ? 1 : 0
                 transform: Scale {
                     id: openScaleTransform
@@ -369,6 +382,15 @@ Item {
                     targetRadius: parent.radius
                     targetColor: "transparent"
                     shadowEnabled: Theme.elevationEnabled
+                }
+
+                // [patch lokal] snow glass (labwc)
+                SnowSurface {
+                    anchors.fill: parent
+                    z: 100
+                    visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && root.renderActive
+                    cornerRadius: Theme.windowRadius
+                    seed: 88.9
                 }
 
                 DFlickable {

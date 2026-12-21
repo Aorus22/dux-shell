@@ -259,8 +259,9 @@ Column {
         SettingsRow {
             settingKey: "colorMode"
             tags: ["light", "dark", "mode", "theme", "color", "palette"]
-            paddingH: SettingsMetrics.heroPadding
-            paddingV: SettingsMetrics.heroPadding
+            property bool transparentSlot: Theme.macTahoeActive
+            paddingH: Theme.macTahoeActive ? 0 : SettingsMetrics.heroPadding
+            paddingV: Theme.macTahoeActive ? 0 : SettingsMetrics.heroPadding
             body: Flow {
                 id: hero
 

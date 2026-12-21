@@ -299,7 +299,8 @@ BasePill {
                 width: root.isVertical ? Math.min(root.widgetThickness, Math.max(root.widgetThickness * root.compactRatio, overviewContent.implicitWidth + Theme.spacingS)) : (overviewContent.implicitWidth + Theme.spacingS * 2)
                 height: root.isVertical ? Math.max(root.widgetThickness * root.slimRatio, overviewContent.implicitHeight + Theme.spacingXS) : Math.min(root.widgetThickness, Math.max(root.widgetThickness * root.slimRatio, overviewContent.implicitHeight + Theme.spacingXS))
                 radius: BarMetrics.pillRadius(Math.min(width, height), BarMetrics.widgetStyle(root.barConfig))
-                color: Theme.withAlpha(Theme.primary, root.overviewTintAlpha)
+                // [patch lokal] paper mode: no bar pill backgrounds
+                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(Theme.primary, root.overviewTintAlpha)
 
                 Row {
                     id: overviewContent
@@ -449,7 +450,7 @@ BasePill {
 
                 readonly property real lineThickness: Math.max(Theme.spacingXXS, root.widgetThickness * (isActive ? root.activeSlimRatio : root.slimRatio))
                 // a label scales the whole shape with the bar font, up to the widget thickness, so every style keeps its proportions
-                readonly property bool labeled: !root.linesStyle && !root.opt("showWorkspaceApps") && (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon)
+                readonly property bool labeled: (!root.linesStyle || (SettingsData.paperModeEnabled ?? false)) && !root.opt("showWorkspaceApps") && (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || (SettingsData.paperModeEnabled ?? false))
                 readonly property real slimBase: widgetThickness * (isActive ? root.activeSlimRatio : root.slimRatio)
                 readonly property real labelScale: labeled ? Math.min(root.widgetThickness / slimBase, Math.max(BarMetrics.indicatorLabelScale, Math.max(root.labelSize, BarMetrics.indicatorLabelMin) / BarMetrics.indicatorLabelRatio / slimBase)) : 1
                 readonly property real crossBase: root.opt("showWorkspaceApps") ? Math.max(widgetThickness * root.compactRatio, root.appIconSize + Theme.spacingXS * 2) : slimBase * labelScale
@@ -461,7 +462,7 @@ BasePill {
                 readonly property real contentImplicitHeight: appIconsLoader.item?.contentHeight ?? 0
 
                 // lines can't hold content, so it sits beside the line as an M3 tab underline facing the screen
-                readonly property bool underline: root.linesStyle && contentImplicitWidth > 0 && contentImplicitHeight > 0
+                readonly property bool underline: root.linesStyle && !(SettingsData.paperModeEnabled ?? false) && contentImplicitWidth > 0 && contentImplicitHeight > 0
                 readonly property bool lineAfterContent: root.axis?.edge !== "bottom" && root.axis?.edge !== "right"
                 readonly property real underlineContentShift: underline ? (lineThickness + Theme.spacingXXS) / 2 * (lineAfterContent ? -1 : 1) : 0
                 readonly property real underlineLineShift: underline ? ((root.isVertical ? contentImplicitWidth : contentImplicitHeight) + Theme.spacingXXS) / 2 * (lineAfterContent ? 1 : -1) : 0
@@ -620,7 +621,7 @@ BasePill {
                 }
                 readonly property color contentInk: {
                     // lines and inactive cards draw no fill, so their label sits on the bar
-                    if (root.linesStyle || (root.cardsStyle && !isActive))
+                    if (root.linesStyle || (root.cardsStyle && !isActive) || (SettingsData.paperModeEnabled ?? false))
                         return isActive ? activeColor : isUrgent ? urgentColor : isPlaceholder ? Theme.surfaceTextAlpha : Theme.surfaceTextMedium;
                     if (isPlaceholder && !isActive && !isUrgent)
                         return Theme.surfaceTextAlpha;
@@ -810,6 +811,7 @@ BasePill {
 
                 Rectangle {
                     id: focusedBorderRing
+                    visible: !(SettingsData.paperModeEnabled ?? false)
                     x: root.isVertical ? (root.widgetThickness - width) / 2 + delegateRoot.underlineLineShift : (parent.width - width) / 2
                     y: root.isVertical ? (parent.height - height) / 2 : (root.widgetThickness - height) / 2 + delegateRoot.underlineLineShift
                     width: {
@@ -877,17 +879,17 @@ BasePill {
                     joinedStart: root.segmented && index > 0 && !isActive
                     joinedEnd: root.segmented && index < workspaceRepeater.count - 1 && !isActive
                     pressed: mouseArea.pressed
-                    color: root.cardsStyle && !isActive ? "transparent" : delegateRoot.displayColor
+                    color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : (root.cardsStyle && !isActive ? "transparent" : delegateRoot.displayColor)
                     radiusOverride: BarMetrics.indicatorRadius(root.indicatorStyle, thickness, root.roundness)
                     opacity: dragHandler.dragging ? root.dragOpacity : 1.0
 
-                    border.width: root.cardsStyle && !isActive ? Math.max(Theme.outlineWidth, delegateRoot.outlineWidth) : delegateRoot.outlineWidth
+                    border.width: (SettingsData.paperModeEnabled ?? false) ? 0 : (root.cardsStyle && !isActive ? Math.max(Theme.outlineWidth, delegateRoot.outlineWidth) : delegateRoot.outlineWidth)
                     border.color: delegateRoot.outlineWidth > 0 ? delegateRoot.outlineColor : delegateRoot.displayColor
 
                     // an empty frame is an empty desktop; a window block marks it occupied
                     Rectangle {
                         anchors.centerIn: parent
-                        visible: root.cardsStyle && isOccupied && !isActive && !appIconsLoader.active
+                        visible: !(SettingsData.paperModeEnabled ?? false) && root.cardsStyle && isOccupied && !isActive && !appIconsLoader.active
                         width: Math.round(parent.width * root.cardWindowRatio)
                         height: Math.round(parent.height * root.cardWindowRatio)
                         radius: Math.min(Theme.cornerRadiusXXS, height / 2)
@@ -948,7 +950,7 @@ BasePill {
                 Loader {
                     id: appIconsLoader
                     anchors.fill: parent
-                    active: root.opt("showWorkspaceApps") || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon
+                    active: root.opt("showWorkspaceApps") || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || (SettingsData.paperModeEnabled ?? false)
                     opacity: visualContent.opacity
                     transform: Translate {
                         x: root.isVertical ? 0 : (dragHandler.dragging ? dragHandler.dragAxisOffset : 0)
@@ -972,7 +974,7 @@ BasePill {
                             id: rowLayout
                             Row {
                                 spacing: Theme.spacingXS
-                                visible: loadedIcons.length > 0 || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon
+                                visible: loadedIcons.length > 0 || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || (SettingsData.paperModeEnabled ?? false)
 
                                 Item {
                                     visible: loadedHasIcon && loadedIconData?.type === "icon"
@@ -1013,7 +1015,7 @@ BasePill {
                                 }
 
                                 Item {
-                                    visible: ((root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName")) && !loadedHasIcon) || (loadedHasIcon && root.opt("showWorkspaceName") && hasWorkspaceName)
+                                    visible: ((root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || ((SettingsData.paperModeEnabled ?? false) && loadedIcons.length === 0)) && !loadedHasIcon) || (loadedHasIcon && root.opt("showWorkspaceName") && hasWorkspaceName)
                                     width: Math.max(wsIndexText.implicitWidth, Math.ceil(wsIndexTextMetrics.advanceWidth))
                                     height: root.appIconSize
 
@@ -1175,7 +1177,7 @@ BasePill {
                                 }
 
                                 StyledText {
-                                    visible: (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName")) && !loadedHasIcon
+                                    visible: (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || ((SettingsData.paperModeEnabled ?? false) && loadedIcons.length === 0)) && !loadedHasIcon
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: root.getWorkspaceIndex(record, index)
                                     color: contentInk

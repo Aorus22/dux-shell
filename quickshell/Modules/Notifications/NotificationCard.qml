@@ -28,7 +28,8 @@ Rectangle {
     property bool animateHeight: true
     property bool groupExpanded: false
     property int groupCount: 1
-    property real outerRadius: Theme.groupedListOuterRadius
+    // [patch lokal] macos tahoe ui mode
+    property real outerRadius: Theme.macTahoeActive ? 16 : Theme.groupedListOuterRadius
     property bool firstInGroup: true
     property bool lastInGroup: true
     property real topRoundness: 0
@@ -73,14 +74,14 @@ Rectangle {
 
     implicitHeight: targetHeight
     height: targetHeight
-    radius: Theme.groupedListInnerRadius
+    radius: Theme.macTahoeActive ? 10 : Theme.groupedListInnerRadius
     topLeftRadius: radius + (outerRadius - radius) * (firstInGroup ? 1 : topRoundness)
     topRightRadius: topLeftRadius
     bottomLeftRadius: radius + (outerRadius - radius) * (lastInGroup ? 1 : bottomRoundness)
     bottomRightRadius: bottomLeftRadius
-    color: keyboardSelected ? Theme.selectedContainer : surfaceColor
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    color: Theme.macTahoeActive ? (keyboardSelected ? Theme.macGlassControlFillStrong : Theme.macGlassControlFill) : (keyboardSelected ? Theme.selectedContainer : surfaceColor)
+    border.width: Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth
+    border.color: Theme.macTahoeActive ? (keyboardSelected ? Theme.macGlassBorderStrong : Theme.macGlassBorderColor) : Theme.outlineMedium
     clip: true
     LayoutMirroring.enabled: I18n.isRtl
     LayoutMirroring.childrenInherit: true

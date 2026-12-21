@@ -811,7 +811,7 @@ Item {
     readonly property real shadowFallbackOffset: Theme.spacingXS
     readonly property real shadowRenderPadding: (Theme.elevationEnabled && SettingsData.popoutElevationEnabled) ? Theme.elevationRenderPadding(shadowLevel, effectiveShadowDirection, shadowFallbackOffset, 8, 16) : 0
     readonly property real shadowMotionPadding: directionalRevealActive ? 0 : Math.max(0, animationOffset)
-    readonly property real shadowBuffer: Theme.snap(Math.max(popoutHandle.surfacePadding, shadowRenderPadding + shadowMotionPadding), dpr)
+    readonly property real shadowBuffer: Theme.snap(Math.max(popoutHandle.surfacePadding, shadowRenderPadding + shadowMotionPadding, (SettingsData.snowGlassEnabled ?? false) && (SettingsData.snowCapEnabled ?? true) && !(SettingsData.paperModeEnabled ?? false) ? 20 : 0), dpr)
     readonly property real alignedWidth: Theme.px(popupWidth, dpr)
     readonly property real alignedHeight: Theme.pxCeil(popupHeight, dpr)
     readonly property real surfaceBodyWidth: Math.max(alignedWidth, Theme.px(Math.min(minimumSurfaceWidth, screenWidth), dpr))
@@ -2015,6 +2015,17 @@ Item {
                             }
                         }
 
+                        // [patch lokal] snow glass (labwc)
+                        SnowSurface {
+                            y: -root.topOverflow
+                            width: parent.width
+                            height: parent.height + root.topOverflow + root.bottomOverflow
+                            z: 100
+                            visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && root._contentRenderActive && contentWindow.visible
+                            cornerRadius: chrome.surfaceRadius
+                            seed: 53.7
+                        }
+
                         Item {
                             anchors.fill: parent
                             clip: false
@@ -2029,9 +2040,22 @@ Item {
                                 topRightRadius: chrome.surfaceTopRightRadius
                                 bottomLeftRadius: chrome.surfaceBottomLeftRadius
                                 bottomRightRadius: chrome.surfaceBottomRightRadius
-                                color: chrome.surfaceColor
-                                border.color: chrome.surfaceBorderColor
-                                border.width: chrome.surfaceBorderWidth
+                                // [patch lokal] paper mode (labwc)
+                                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : chrome.surfaceColor
+                                border.color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : chrome.surfaceBorderColor
+                                border.width: (SettingsData.paperModeEnabled ?? false) ? 0 : chrome.surfaceBorderWidth
+
+                                PaperSurface {
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    visible: SettingsData.paperModeEnabled ?? false
+                                    seed: 63.1
+                                    roughness: SettingsData.paperTearRoughness ?? 5.0
+                                    grainStrength: SettingsData.paperGrain ?? 0.04
+                                    showTape: SettingsData.paperShowTape ?? true
+                                    tapeCorner: "topRight"
+                                    z: -1
+                                }
                             }
                         }
                     }
@@ -2182,8 +2206,21 @@ Item {
                         width: parent.width
                         height: parent.height + root.topOverflow + root.bottomOverflow
                         visible: !root._fluidMotionActive
-                        radius: Theme.windowRadius
-                        color: Theme.readableSurface
+                        // [patch lokal] paper mode (labwc)
+                        radius: (SettingsData.paperModeEnabled ?? false) ? 0 : Theme.windowRadius
+                        color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.readableSurface
+
+                        PaperSurface {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            visible: SettingsData.paperModeEnabled ?? false
+                            seed: 67.4
+                            roughness: SettingsData.paperTearRoughness ?? 5.0
+                            grainStrength: SettingsData.paperGrain ?? 0.04
+                            showTape: SettingsData.paperShowTape ?? true
+                            tapeCorner: "topLeft"
+                            z: -1
+                        }
                     }
                 }
 
@@ -2201,6 +2238,14 @@ Item {
                     border.color: BlurService.borderColor
                     border.width: BlurService.borderWidth
                     z: 100
+
+                    // [patch lokal] snow glass (labwc)
+                    SnowSurface {
+                        anchors.fill: parent
+                        visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && contentWindow.visible
+                        cornerRadius: Theme.windowRadius
+                        seed: 71.3
+                    }
                 }
             }
         }

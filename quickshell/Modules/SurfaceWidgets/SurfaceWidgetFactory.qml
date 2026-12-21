@@ -163,6 +163,8 @@ Item {
             notepadButtonComponent,
             colorPickerComponent,
             systemUpdateComponent,
+            screenRecordComponent,
+            screenCastComponent,
             powerMenuButtonComponent,
             islandComponent
         });
@@ -255,7 +257,8 @@ Item {
 
         LauncherButton {
             id: launcherButton
-            isActive: false
+            // [patch lokal] topbar launcher memakai unified App Grid
+            isActive: LabwcOverviewService.available ? LabwcOverviewService.appGridOpen : false
             widgetThickness: surfaceContext.widgetThickness
             barThickness: surfaceContext.thickness
             section: root.getWidgetSection(parent)
@@ -275,30 +278,50 @@ Item {
             }
 
             function openWithMode(mode) {
+                if (LabwcOverviewService.available) {
+                    LabwcOverviewService.openDirectAppGridWith(mode, "");
+                    return;
+                }
                 if (!_preparePopout())
                     return;
                 PopoutService.appDrawerLoader.item.openWithMode(mode);
             }
 
             function toggleWithMode(mode) {
+                if (LabwcOverviewService.available) {
+                    LabwcOverviewService.toggleDirectAppGridWith(mode, "");
+                    return;
+                }
                 if (!_preparePopout())
                     return;
                 PopoutService.appDrawerLoader.item.toggleWithMode(mode);
             }
 
             function openWithQuery(query) {
+                if (LabwcOverviewService.available) {
+                    LabwcOverviewService.openDirectAppGridWith("", query);
+                    return;
+                }
                 if (!_preparePopout())
                     return;
                 PopoutService.appDrawerLoader.item.openWithQuery(query);
             }
 
             function toggleWithQuery(query) {
+                if (LabwcOverviewService.available) {
+                    LabwcOverviewService.toggleDirectAppGridWith("", query);
+                    return;
+                }
                 if (!_preparePopout())
                     return;
                 PopoutService.appDrawerLoader.item.toggleWithQuery(query);
             }
 
             onClicked: {
+                if (LabwcOverviewService.available) {
+                    LabwcOverviewService.toggleLauncherFast();
+                    return;
+                }
                 root.openWidgetPopout({
                     loader: PopoutService.appDrawerLoader,
                     widgetItem: launcherButton,
@@ -983,6 +1006,32 @@ Item {
                     visualItem: systemUpdateWidget
                 });
             }
+        }
+    }
+
+    Component {
+        id: screenCastComponent
+
+        ScreenCastIndicator {
+            axis: surfaceContext.axis
+            widgetThickness: surfaceContext.widgetThickness
+            barThickness: surfaceContext.thickness
+            barConfig: root.surfaceContext.config
+            section: root.getWidgetSection(parent) || "right"
+            parentScreen: surfaceContext.screen
+        }
+    }
+
+    Component {
+        id: screenRecordComponent
+
+        ScreenRecordIndicator {
+            axis: surfaceContext.axis
+            widgetThickness: surfaceContext.widgetThickness
+            barThickness: surfaceContext.thickness
+            barConfig: root.surfaceContext.config
+            section: root.getWidgetSection(parent) || "right"
+            parentScreen: surfaceContext.screen
         }
     }
 }

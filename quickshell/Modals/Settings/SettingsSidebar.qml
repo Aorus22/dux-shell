@@ -216,7 +216,7 @@ Item {
     DSearchField {
         id: searchField
 
-        property real sideInset: root.searchActive ? Theme.spacingS : SettingsMetrics.paneMargin
+        property real sideInset: Theme.macTahoeActive ? 10 : (root.searchActive ? Theme.spacingS : SettingsMetrics.paneMargin)
 
         Behavior on sideInset {
             enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
@@ -230,6 +230,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+        anchors.topMargin: Theme.macTahoeActive ? 6 : 0
         anchors.leftMargin: sideInset
         anchors.rightMargin: sideInset
         placeholderText: I18n.tr("Search settings", "settings search field placeholder")
@@ -319,7 +320,7 @@ Item {
             anchors.rightMargin: (searchField.height - buttonSize) / 2
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.searchActive
-            buttonSize: Theme.avatarSize
+            buttonSize: Theme.macTahoeActive ? 24 : Theme.avatarSize
             radius: Theme.buttonRadius(width, height, buttonSize, false, circular)
             focusPolicy: Qt.TabFocus
             tooltipText: I18n.tr("Users & accounts", "settings sidebar category")
@@ -347,17 +348,17 @@ Item {
         anchors.right: parent.right
         anchors.top: searchField.bottom
         anchors.bottom: parent.bottom
-        anchors.topMargin: SettingsMetrics.searchBarGap
+        anchors.topMargin: Theme.macTahoeActive ? 10 : SettingsMetrics.searchBarGap
         clip: true
         contentHeight: sidebarColumn.height
-        fadeSideInset: SettingsMetrics.paneMargin
+        fadeSideInset: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
 
         Column {
             id: sidebarColumn
             width: parent.width
-            leftPadding: SettingsMetrics.paneMargin
-            rightPadding: SettingsMetrics.paneMargin
-            bottomPadding: SettingsMetrics.paneMargin
+            leftPadding: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
+            rightPadding: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
+            bottomPadding: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
             spacing: SettingsMetrics.sidebarGroupGap
 
             Item {
@@ -411,13 +412,14 @@ Item {
                     }
                 }
 
+                // [patch lokal] macos tahoe ui mode
                 Rectangle {
                     anchors.fill: searchResultsColumn
                     radius: Theme.groupedListOuterRadius
                     color: "transparent"
                     border.width: SettingsMetrics.groupFrameWidth
                     border.color: Theme.outlineMedium
-                    visible: border.width > 0
+                    visible: !Theme.macTahoeActive && border.width > 0
                 }
             }
 
@@ -439,7 +441,7 @@ Item {
                         Column {
                             id: groupColumn
                             width: parent.width
-                            spacing: SettingsMetrics.groupGap
+                            spacing: Theme.macTahoeActive ? 2 : SettingsMetrics.groupGap
 
                             readonly property var visibleIds: {
                                 const ids = [];
@@ -492,7 +494,7 @@ Item {
                             color: "transparent"
                             border.width: SettingsMetrics.groupFrameWidth
                             border.color: Theme.outlineMedium
-                            visible: border.width > 0
+                            visible: !Theme.macTahoeActive && border.width > 0
                         }
                     }
                 }

@@ -55,11 +55,14 @@ Rectangle {
             }
         ];
     }
-    readonly property color foreground: isCurrent ? Theme.onPrimaryContainer : Theme.surfaceText
-    readonly property color muted: isCurrent ? Theme.withAlpha(Theme.onPrimaryContainer, DashMetrics.mutedAlpha) : Theme.onSurfaceVariant
+    // [patch lokal] macos tahoe ui mode
+    readonly property color foreground: Theme.macTahoeActive ? Theme.macGlassTextColor : (isCurrent ? Theme.onPrimaryContainer : Theme.surfaceText)
+    readonly property color muted: Theme.macTahoeActive ? Theme.onSurfaceVariant : (isCurrent ? Theme.withAlpha(Theme.onPrimaryContainer, DashMetrics.mutedAlpha) : Theme.onSurfaceVariant)
 
-    radius: Theme.cornerRadiusL
-    color: isCurrent ? Theme.foregroundColor(Theme.primaryContainer, false) : DashMetrics.chipColor
+    radius: Theme.macTahoeActive ? 14 : Theme.cornerRadiusL
+    color: Theme.macTahoeActive ? (isCurrent ? Theme.macGlassControlFillStrong : Theme.macGlassControlFill) : (isCurrent ? Theme.foregroundColor(Theme.primaryContainer, false) : DashMetrics.chipColor)
+    border.width: Theme.macTahoeActive ? 1 : 0
+    border.color: Theme.macTahoeActive ? (isCurrent ? Theme.macGlassBorderStrong : Theme.macGlassBorderColor) : "transparent"
 
     Column {
         anchors.centerIn: parent

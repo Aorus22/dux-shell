@@ -45,13 +45,22 @@ Item {
     width: parent?.width ?? 0
     height: CcMetrics.sliderRowHeight
 
+    // [patch lokal] paper mode: torn-paper buttons
+    PaperCutout {
+        anchors.fill: parent
+        visible: root.tall && (SettingsData.paperModeEnabled ?? false)
+        fillColor: CcMetrics.tileInactiveColor
+        seed: 23
+        z: -1
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: root.bodyRadius
         color: CcMetrics.tileInactiveColor
         border.width: Theme.layerOutlineWidth
         border.color: Theme.outlineMedium
-        visible: root.tall
+        visible: root.tall && !(SettingsData.paperModeEnabled ?? false)
     }
 
     Item {
@@ -62,6 +71,7 @@ Item {
         DActionButton {
             id: action
             objectName: "sliderAction"
+            visible: root.tall || !Theme.macTahoeActive
             x: root.vertical ? (parent.width - width) / 2 : root.LayoutMirroring.enabled ? parent.width - width : 0
             y: root.vertical ? parent.height - height : root.tall ? 0 : (parent.height - height) / 2
             buttonSize: root.actionSize
@@ -110,7 +120,7 @@ Item {
             id: trackArea
             objectName: "sliderTrackArea"
             anchors.left: parent.left
-            anchors.leftMargin: root.tall ? 0 : action.width + Theme.spacingS
+            anchors.leftMargin: (root.tall || Theme.macTahoeActive) ? 0 : action.width + Theme.spacingS
             anchors.right: parent.right
             y: root.vertical ? (root.showNumber ? labels.height + Theme.spacingS : 0) : root.tall ? action.height + Theme.spacingM : 0
             height: Math.max(0, (root.vertical ? action.y - Theme.spacingS : parent.height) - y)
@@ -137,17 +147,22 @@ Item {
                 }
                 Accessible.name: root.sliderLabel
                 showValue: !root.vertical
+                insetIcon: (Theme.macTahoeActive && !root.tall) ? root.iconName : ""
+                insetIconClickable: Theme.macTahoeActive && !root.tall
+                insetIconTooltip: root.iconTooltip || root.iconLabel
+                insetIconLabel: root.iconLabel
+                onInsetIconClicked: root.iconClicked()
                 onSliderValueChanged: newValue => root.sliderValueChanged(newValue)
 
                 Binding on trackHeight {
                     when: !root.tall && !root.small
-                    value: CcMetrics.stripTrackHeight
+                    value: Theme.macTahoeActive ? 28 : CcMetrics.stripTrackHeight
                     restoreMode: Binding.RestoreBinding
                 }
 
                 Binding on handleHeight {
                     when: !root.tall && !root.small
-                    value: CcMetrics.stripHandleHeight
+                    value: Theme.macTahoeActive ? 28 : CcMetrics.stripHandleHeight
                     restoreMode: Binding.RestoreBinding
                 }
             }

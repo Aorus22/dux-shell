@@ -342,6 +342,24 @@ Singleton {
     }
 
     function _resolveActivePlayer(): void {
+        // [patch lokal] true lock: selama player yang di-lock masih ada di availablePlayers,
+        // player lain (mis. video di browser) tidak boleh merebut activePlayer walau sedang pause.
+        if (pinnedIdentity !== "") {
+            const pinLower = pinnedIdentity.toLowerCase();
+            const exact = availablePlayers.filter(p => p.identity === pinnedIdentity);
+            const matches = exact.length > 0 ? exact : availablePlayers.filter(p => (p.identity || "").toLowerCase().includes(pinLower));
+            const locked = matches.find(p => p.isPlaying && p.canControl)
+                ?? matches.find(p => p.isPlaying)
+                ?? matches.find(p => p.canControl)
+                ?? matches[0];
+            if (locked) {
+                if (activePlayer !== locked) {
+                    activePlayer = locked;
+                    _persistIdentity(locked.identity);
+                }
+                return;
+            }
+        }
         const playing = _bestPlayingPlayer();
         if (playing) {
             if (activePlayer !== playing) {
@@ -372,7 +390,28 @@ Singleton {
             _persistIdentity(activePlayer.identity);
     }
 
+    function isPinned(player: MprisPlayer): bool {
+        if (!player || pinnedIdentity === "")
+            return false;
+        return player.identity === pinnedIdentity
+            || (player.identity || "").toLowerCase().includes(pinnedIdentity.toLowerCase());
+    }
+
+    function togglePinned(player: MprisPlayer): void {
+        if (!player || !player.identity) {
+            setPinned("");
+            return;
+        }
+        if (isPinned(player)) {
+            setPinned("");
+        } else {
+            setPinned(player.identity);
+        }
+    }
+
     function setActivePlayer(player: MprisPlayer): void {
+        if (pinnedIdentity !== "" && (!player || !isPinned(player)))
+            SessionData.set("pinnedPlayerIdentity", "");
         activePlayer = player;
         if (player)
             _persistIdentity(player.identity);

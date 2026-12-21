@@ -105,7 +105,10 @@ Singleton {
     }
 
     function widgetFill(barConfig) {
+        // [patch lokal] clear-glass-surface v4
         const transparency = SettingsData.barWidgetTransparency(barConfig);
+        if (Theme.clearGlassSurfaceActive)
+            return Theme.withAlpha(Theme.clearGlassBaseColor, transparency);
         return Theme.widgetBackgroundHasAlpha ? Theme.blendAlpha(Theme.widgetBaseBackgroundColor, transparency) : Theme.withAlpha(Theme.widgetBaseBackgroundColor, transparency);
     }
 

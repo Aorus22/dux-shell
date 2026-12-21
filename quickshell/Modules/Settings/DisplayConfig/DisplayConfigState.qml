@@ -249,10 +249,27 @@ Singleton {
         callback(monitorsCache);
     }
 
+    // [patch lokal] labwc kanshi display sync
+    property string _pendingKanshiProfileId: ""
+
+    function syncKanshiConfig(preferredId) {
+        if (!CompositorService.isLabwc)
+            return;
+        const id = preferredId || _pendingKanshiProfileId || SessionData.getActiveDisplayProfile("labwc") || "";
+        _pendingKanshiProfileId = "";
+        const script = Paths.strip(Paths.home) + "/.local/bin/aorus-dms-kanshi-sync";
+        const args = id ? [script, id] : [script];
+        Proc.runCommand("aorus-dms-kanshi-sync", args, (out, code) => {
+            if (code !== 0)
+                log.warn("aorus-dms-kanshi-sync failed:", code, out);
+        });
+    }
+
     function writeMonitorsJson(data, callback) {
         monitorsCache = data;
         _monitorsSelfWrite = true;
         monitorsFile.setText(JSON.stringify(data, null, 2));
+        syncKanshiConfig(_pendingKanshiProfileId);
         if (callback)
             callback(true);
     }
@@ -458,6 +475,7 @@ Singleton {
         const onWriteSuccess = () => {
             SessionData.setActiveDisplayProfile(CompositorService.compositor, configId);
             publishActiveProfileModes();
+            syncKanshiConfig(configId);
             if (isManual) {
                 profilesLoading = false;
                 profileActivated(configId, profileName);
@@ -1241,6 +1259,13 @@ Singleton {
                 result[outputName].vrr_enabled = changes.vrr;
             if (changes.mirror !== undefined)
                 result[outputName].mirror = changes.mirror;
+            if (changes.disabled !== undefined) {
+                result[outputName].enabled = !changes.disabled;
+                if (!changes.disabled && (result[outputName].current_mode === undefined || result[outputName].current_mode < 0) && result[outputName].modes && result[outputName].modes.length > 0) {
+                    const prefIdx = result[outputName].modes.findIndex(m => m.preferred || m.is_preferred);
+                    result[outputName].current_mode = prefIdx >= 0 ? prefIdx : 0;
+                }
+            }
         }
         return normalizeOutputPositions(result);
     }
@@ -1420,19 +1445,14 @@ Singleton {
     // Prevents disabling all outputs and prevents disabling the only output
     // in a single-display configuration.
     function canDisableOutput() {
-        if (!CompositorService.isNiri && !CompositorService.isHyprland)
+        if (!CompositorService.isNiri && !CompositorService.isHyprland && !CompositorService.isLabwc)
             return false;
         const totalOutputs = Object.keys(outputs).length;
         if (totalOutputs <= 1)
             return false;
         let enabledCount = 0;
         for (const name in outputs) {
-            let disabled = false;
-            if (CompositorService.isNiri)
-                disabled = getNiriSetting(outputs[name], name, "disabled", false);
-            else if (CompositorService.isHyprland)
-                disabled = getHyprlandSetting(outputs[name], name, "disabled", false);
-            if (!disabled)
+            if (!isOutputDisabled(name))
                 enabledCount++;
         }
         return enabledCount >= 2;
@@ -1487,6 +1507,8 @@ Singleton {
                 changeDescriptions.push(outputName + ": " + I18n.tr("Transform") + " → " + getTransformLabel(changes.transform));
             if (changes.vrr !== undefined)
                 changeDescriptions.push(outputName + ": " + "VRR" + " → " + (changes.vrr ? I18n.tr("Enabled") : I18n.tr("Disabled")));
+            if (changes.disabled !== undefined)
+                changeDescriptions.push(outputName + ": " + (changes.disabled ? I18n.tr("Disabled") : I18n.tr("Enabled")));
         }
 
         for (const outputId in pendingNiriChanges) {
@@ -1682,22 +1704,42 @@ Singleton {
 
         readMonitorsJson(data => {
             const match = profileId ? findConfigEntryById(data, profileId) : findConfigEntryByFingerprint(data, currentOutputSet, true);
-            if (!match)
-                return;
-            data.configurations[match.index] = {
-                "id": match.entry.id,
-                "name": match.entry.name || "",
-                "outputs": outputConfigs
-            };
+            let targetId = "";
+            let targetName = "";
+            if (match) {
+                targetId = match.entry.id;
+                targetName = match.entry.name || "";
+                data.configurations[match.index] = {
+                    "id": targetId,
+                    "name": targetName,
+                    "outputs": outputConfigs
+                };
+            } else {
+                targetId = profileId || generateAutoProfileId(currentOutputSet);
+                const existingIdx = data.configurations.findIndex(c => c.id === targetId);
+                const entry = {
+                    "id": targetId,
+                    "name": "",
+                    "outputs": outputConfigs
+                };
+                if (existingIdx >= 0)
+                    data.configurations[existingIdx] = entry;
+                else
+                    data.configurations.push(entry);
+            }
+            _pendingKanshiProfileId = targetId;
+            SessionData.setActiveDisplayProfile(CompositorService.compositor, targetId);
             writeMonitorsJson(data, success => {
-                if (!success || !profileId)
+                if (!success)
                     return;
                 const updated = JSON.parse(JSON.stringify(validatedProfiles));
-                if (updated[profileId]) {
-                    updated[profileId].outputs = outputConfigs;
-                    validatedProfiles = updated;
-                    publishActiveProfileModes();
-                }
+                updated[targetId] = {
+                    id: targetId,
+                    name: targetName,
+                    outputs: outputConfigs
+                };
+                validatedProfiles = updated;
+                publishActiveProfileModes();
             });
         });
 
@@ -1757,6 +1799,7 @@ Singleton {
         return OutputModel.logicalSize(output, CompositorService.compositor);
     }
 
+    // [patch lokal] labwc display modes
     function isOutputDisabled(outputName) {
         if (!outputs[outputName])
             return false;
@@ -1764,7 +1807,186 @@ Singleton {
             return getHyprlandSetting(outputs[outputName], outputName, "disabled", false);
         if (CompositorService.isNiri)
             return getNiriSetting(outputs[outputName], outputName, "disabled", false);
-        return false;
+        const pendingDisabled = getPendingValue(outputName, "disabled");
+        if (pendingDisabled !== undefined)
+            return pendingDisabled;
+        return outputs[outputName]?.enabled === false;
+    }
+
+    function getOrderedConnectedOutputs() {
+        const names = Object.keys(outputs || {}).filter(k => outputs[k]?.connected !== false);
+        const isInternal = name => /^(eDP|LVDS|DSI)/i.test(name);
+        names.sort((a, b) => {
+            const ai = isInternal(a) ? 0 : 1;
+            const bi = isInternal(b) ? 0 : 1;
+            if (ai !== bi)
+                return ai - bi;
+            return a.localeCompare(b);
+        });
+        return names;
+    }
+
+    function _pickPreferredModeIndex(od) {
+        if (!od?.modes || od.modes.length === 0)
+            return -1;
+        if (od.current_mode !== undefined && od.current_mode >= 0 && od.current_mode < od.modes.length)
+            return od.current_mode;
+        const prefIdx = od.modes.findIndex(m => m.preferred || m.is_preferred);
+        return prefIdx >= 0 ? prefIdx : 0;
+    }
+
+    function _getEffectiveMode(name, od) {
+        const pendingMode = getPendingValue(name, "mode");
+        if (pendingMode && od?.modes) {
+            const found = od.modes.find(m => formatMode(m) === pendingMode);
+            if (found)
+                return found;
+        }
+        const idx = _pickPreferredModeIndex(od);
+        return idx >= 0 ? od.modes[idx] : null;
+    }
+
+    function _getEffectiveScale(name, od) {
+        const pendingScale = getPendingValue(name, "scale");
+        if (pendingScale !== undefined && pendingScale > 0)
+            return pendingScale;
+        return (od?.logical?.scale && od.logical.scale > 0) ? od.logical.scale : 1.0;
+    }
+
+    function _getEffectivePos(name, od) {
+        const pendingPos = getPendingValue(name, "position");
+        if (pendingPos)
+            return pendingPos;
+        return {
+            "x": od?.logical?.x ?? 0,
+            "y": od?.logical?.y ?? 0
+        };
+    }
+
+    function _getLogicalDims(name, od) {
+        const mode = _getEffectiveMode(name, od);
+        const scale = _getEffectiveScale(name, od);
+        const w = mode ? mode.width : (od?.logical?.width ? od.logical.width * scale : 1920);
+        const h = mode ? mode.height : (od?.logical?.height ? od.logical.height * scale : 1080);
+        const tr = String(getEffectiveValue(name, "transform", od?.logical?.transform ?? "Normal"));
+        const rotated = tr === "90" || tr === "270" || tr === "Flipped90" || tr === "Flipped270";
+        return {
+            "w": Math.round((rotated ? h : w) / scale),
+            "h": Math.round((rotated ? w : h) / scale)
+        };
+    }
+
+    function getCurrentDisplayMode() {
+        const names = getOrderedConnectedOutputs();
+        if (names.length < 2)
+            return "extend";
+        const enabledNames = names.filter(n => !isOutputDisabled(n));
+        if (enabledNames.length === 1) {
+            return enabledNames[0] === names[0] ? "primary" : "secondary";
+        }
+        if (enabledNames.length >= 2) {
+            const p0 = _getEffectivePos(enabledNames[0], outputs[enabledNames[0]]);
+            const allSamePos = enabledNames.every(n => {
+                const p = _getEffectivePos(n, outputs[n]);
+                return Math.abs((p.x ?? 0) - (p0.x ?? 0)) <= 2 && Math.abs((p.y ?? 0) - (p0.y ?? 0)) <= 2;
+            });
+            if (allSamePos)
+                return "mirror";
+        }
+        return "extend";
+    }
+
+    function applyDisplayModePreset(modeId) {
+        if (!CompositorService.isLabwc)
+            return;
+        const names = getOrderedConnectedOutputs();
+        if (names.length < 2)
+            return;
+
+        initOriginalOutputs();
+        const newPending = JSON.parse(JSON.stringify(pendingChanges));
+        const ensureEntry = n => {
+            if (!newPending[n])
+                newPending[n] = {};
+            return newPending[n];
+        };
+
+        const primary = names[0];
+        const primaryOd = outputs[primary];
+        const primaryMode = _getEffectiveMode(primary, primaryOd);
+        const primaryScale = _getEffectiveScale(primary, primaryOd);
+        const primaryLogical = _getLogicalDims(primary, primaryOd);
+
+        if (modeId === "primary") {
+            const pEntry = ensureEntry(primary);
+            pEntry.disabled = false;
+            pEntry.position = { "x": 0, "y": 0 };
+            if (primaryMode)
+                pEntry.mode = formatMode(primaryMode);
+            for (let i = 1; i < names.length; i++) {
+                ensureEntry(names[i]).disabled = true;
+            }
+        } else if (modeId === "secondary") {
+            ensureEntry(primary).disabled = true;
+            let runX = 0;
+            for (let i = 1; i < names.length; i++) {
+                const n = names[i];
+                const od = outputs[n];
+                const entry = ensureEntry(n);
+                entry.disabled = false;
+                const m = _getEffectiveMode(n, od);
+                if (m)
+                    entry.mode = formatMode(m);
+                entry.position = { "x": runX, "y": 0 };
+                runX += _getLogicalDims(n, od).w;
+            }
+        } else if (modeId === "mirror") {
+            const pEntry = ensureEntry(primary);
+            pEntry.disabled = false;
+            pEntry.position = { "x": 0, "y": 0 };
+            if (primaryMode)
+                pEntry.mode = formatMode(primaryMode);
+
+            for (let i = 1; i < names.length; i++) {
+                const n = names[i];
+                const od = outputs[n];
+                const entry = ensureEntry(n);
+                entry.disabled = false;
+                entry.position = { "x": 0, "y": 0 };
+
+                if (od?.modes && od.modes.length > 0 && primaryMode) {
+                    const sameRes = od.modes.filter(m => m.width === primaryMode.width && m.height === primaryMode.height);
+                    if (sameRes.length > 0) {
+                        sameRes.sort((a, b) => (b.refresh_rate || 0) - (a.refresh_rate || 0));
+                        entry.mode = formatMode(sameRes[0]);
+                        entry.scale = primaryScale;
+                    } else {
+                        const m = _getEffectiveMode(n, od) || od.modes[0];
+                        entry.mode = formatMode(m);
+                        if (primaryLogical.w > 0 && m.width > 0) {
+                            const targetScale = Math.max(0.5, Math.min(3.0, Math.round((m.width / primaryLogical.w) * 100) / 100));
+                            entry.scale = targetScale;
+                        }
+                    }
+                }
+            }
+        } else {
+            let runX = 0;
+            for (let i = 0; i < names.length; i++) {
+                const n = names[i];
+                const od = outputs[n];
+                const entry = ensureEntry(n);
+                entry.disabled = false;
+                const m = _getEffectiveMode(n, od);
+                if (m)
+                    entry.mode = formatMode(m);
+                entry.position = { "x": runX, "y": 0 };
+                runX += _getLogicalDims(n, od).w;
+            }
+        }
+
+        pendingChanges = newPending;
+        applyChanges();
     }
 
     function canvasLayout() {

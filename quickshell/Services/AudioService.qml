@@ -121,7 +121,10 @@ Singleton {
     readonly property var criticalNotificationSound: soundsLoader.item?.criticalNotificationSound ?? null
     readonly property var loginSound: soundsLoader.item?.loginSound ?? null
     readonly property var mediaDevices: soundsLoader.item?.mediaDevices ?? null
-    property real notificationsVolume: 1.0
+    // [patch lokal] volume sistem disimpan: binding ke cache, jadi nilai
+    // pulih begitu CacheData selesai dimuat. Slider yang mengubah properti ini
+    // juga menulis ke CacheData (lihat kartu Per-app volume di AudioTab).
+    property real notificationsVolume: CacheData.systemSoundVolume
     property bool notificationsAudioMuted: false
 
     Loader {
@@ -248,6 +251,8 @@ Singleton {
         if (freebsdAudio)
             return setFreeBsdDefaultDevice(node);
         root.pipewireBackend.setDefaultSink(node);
+        // [patch lokal] aorus-audio-output: pindahkan stream yang sudah jalan
+        Quickshell.execDetached(["sh", "-lc", 'aorus-audio-output "$1"', "sh", node.name]);
         return true;
     }
 

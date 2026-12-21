@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
@@ -16,12 +17,172 @@ DockContextMenuBase {
 
     layerNamespace: "dms:dock-context-menu"
 
+    // [patch lokal] dock: force close
+    function forceCloseApp() {
+        if (!root.appData) {
+            root.close();
+            return;
+        }
+        const toplevels = [];
+        if (root.appData.type === "window" && root.appData.toplevel) {
+            toplevels.push(root.appData.toplevel);
+        } else if (root.appData.type === "grouped" && root.appData.allWindows) {
+            for (const w of root.appData.allWindows) {
+                if (w?.toplevel)
+                    toplevels.push(w.toplevel);
+            }
+        }
+        const pids = [];
+        for (const t of toplevels) {
+            const p = CompositorService.windowPid(t);
+            if (p > 0 && pids.indexOf(p) === -1)
+                pids.push(p);
+        }
+        if (pids.length > 0 && !CompositorService.isLabwc) {
+            Quickshell.execDetached(["kill", "-9", ...pids.map(String)]);
+            root.close();
+            return;
+        }
+        const helper = (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-force-close";
+        const args = [helper];
+        if (root.appData.appId)
+            args.push("--app-id", root.appData.appId);
+        if (root.appData.type === "grouped")
+            args.push("--all");
+        for (const t of toplevels) {
+            if (t?.title)
+                args.push("--title", t.title);
+        }
+        const execHint = root.desktopEntry?.execString || "";
+        if (execHint)
+            args.push("--exec", execHint);
+        for (const p of pids)
+            args.push("--pid", String(p));
+        Quickshell.execDetached(args);
+        root.close();
+    }
+
+    // [patch lokal] dock: window actions
+    readonly property bool hasRunningWindow: !!(root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0)))
+    property bool isAlwaysOnTop: false
+    property string lockSnap: "none"
+    property int _labwcStateGeneration: 0
+    property string _pendingLabwcAction: ""
+    readonly property string labwcActionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus-labwc-action"
+
+    readonly property Timer pendingLabwcActionTimer: Timer {
+        interval: 80
+        repeat: false
+        onTriggered: {
+            if (root._pendingLabwcAction) {
+                const act = root._pendingLabwcAction;
+                root._pendingLabwcAction = "";
+                Quickshell.execDetached([root.labwcActionHelper, act]);
+            }
+        }
+    }
+
+    function targetToplevel() {
+        if (!root.appData)
+            return null;
+        if (root.appData.type === "window")
+            return root.appData.toplevel || null;
+        if (root.appData.type === "grouped" && root.appData.allWindows && root.appData.allWindows.length > 0) {
+            for (const w of root.appData.allWindows) {
+                if (w?.toplevel?.activated)
+                    return w.toplevel;
+            }
+            for (const w of root.appData.allWindows) {
+                if (w?.toplevel)
+                    return w.toplevel;
+            }
+        }
+        return null;
+    }
+
+    function refreshLabwcWindowState() {
+        const gen = ++_labwcStateGeneration;
+        root.isAlwaysOnTop = false;
+        root.lockSnap = "none";
+        if (!CompositorService.isLabwc)
+            return;
+        const tl = root.targetToplevel();
+        if (!tl || !tl.activated)
+            return;
+        Proc.runCommand("labwc-dockmenu-state", [root.labwcActionHelper, "?active-window"], (output, exitCode) => {
+            if (gen !== root._labwcStateGeneration || exitCode !== 0 || !output)
+                return;
+            try {
+                const info = JSON.parse(String(output).trim());
+                root.isAlwaysOnTop = !!info.alwaysOnTop;
+                root.lockSnap = String(info.lockSnap || "none");
+            } catch (e) {}
+        }, 0, 1000, root);
+    }
+
+    function runLabwcWindowAction(actionName) {
+        const tl = root.targetToplevel();
+        if (!tl) {
+            root.close();
+            return;
+        }
+        if (tl.activated) {
+            root._pendingLabwcAction = "";
+            pendingLabwcActionTimer.stop();
+            Quickshell.execDetached([root.labwcActionHelper, actionName]);
+        } else {
+            CompositorService.activateToplevel(tl);
+            root._pendingLabwcAction = actionName;
+            pendingLabwcActionTimer.restart();
+        }
+        root.close();
+    }
+
+    function toggleWindowMinimize() {
+        const tl = root.targetToplevel();
+        if (!tl) {
+            root.close();
+            return;
+        }
+        if (tl.minimized) {
+            CompositorService.activateToplevel(tl);
+        } else {
+            tl.minimized = true;
+        }
+        root.close();
+    }
+
+    function toggleWindowMaximize() {
+        const tl = root.targetToplevel();
+        if (!tl) {
+            root.close();
+            return;
+        }
+        if (tl.minimized)
+            CompositorService.activateToplevel(tl);
+        tl.maximized = !tl.maximized;
+        root.close();
+    }
+
+    function toggleWindowFullscreen() {
+        const tl = root.targetToplevel();
+        if (!tl) {
+            root.close();
+            return;
+        }
+        if (tl.minimized)
+            CompositorService.activateToplevel(tl);
+        tl.fullscreen = !tl.fullscreen;
+        root.close();
+    }
+
     function showForButton(button, data, dockHeight, hidePinOption, entry, dockScreen, parentDockApps) {
         appData = Qt.binding(() => button?.appData ?? null);
         hidePin = hidePinOption || false;
         desktopEntry = entry || null;
         dockApps = parentDockApps || null;
         options = dockApps?.options ?? ({});
+        refreshLabwcWindowState();
         show(button, dockHeight, dockScreen);
     }
 
@@ -422,6 +583,356 @@ DockContextMenuBase {
     }
 
     Rectangle {
+        visible: root.hasRunningWindow && CompositorService.isLabwc
+        implicitWidth: Theme.spacingS * 2 + aotIcon.width + Theme.spacingXS + aotLabel.implicitWidth + (aotCheck.visible ? Theme.spacingS + aotCheck.width : 0)
+        width: parent.width
+        height: 28
+        radius: Theme.cornerRadius
+        color: aotArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+
+        DIcon {
+            id: aotIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "push_pin"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.7
+        }
+
+        StyledText {
+            id: aotLabel
+            anchors.left: aotIcon.right
+            anchors.leftMargin: Theme.spacingXS
+            anchors.right: aotCheck.visible ? aotCheck.left : parent.right
+            anchors.rightMargin: aotCheck.visible ? Theme.spacingXS : Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Always on Top")
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceText
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+
+        DIcon {
+            id: aotCheck
+            visible: root.isAlwaysOnTop
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "check"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.85
+        }
+
+        DRipple {
+            id: aotRipple
+            rippleColor: Theme.surfaceText
+            cornerRadius: Theme.cornerRadius
+        }
+
+        MouseArea {
+            id: aotArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => aotRipple.trigger(mouse.x, mouse.y)
+            onClicked: root.runLabwcWindowAction("ToggleAlwaysOnTop")
+        }
+    }
+
+    Rectangle {
+        visible: root.hasRunningWindow && CompositorService.isLabwc
+        implicitWidth: Theme.spacingS * 2 + snapLeftIcon.width + Theme.spacingXS + snapLeftLabel.implicitWidth + (snapLeftCheck.visible ? Theme.spacingS + snapLeftCheck.width : 0)
+        width: parent.width
+        height: 28
+        radius: Theme.cornerRadius
+        color: snapLeftArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+
+        DIcon {
+            id: snapLeftIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "align_horizontal_left"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.7
+        }
+
+        StyledText {
+            id: snapLeftLabel
+            anchors.left: snapLeftIcon.right
+            anchors.leftMargin: Theme.spacingXS
+            anchors.right: snapLeftCheck.visible ? snapLeftCheck.left : parent.right
+            anchors.rightMargin: snapLeftCheck.visible ? Theme.spacingXS : Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Lock Snap Left")
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceText
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+
+        DIcon {
+            id: snapLeftCheck
+            visible: root.lockSnap === "left"
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "check"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.85
+        }
+
+        DRipple {
+            id: snapLeftRipple
+            rippleColor: Theme.surfaceText
+            cornerRadius: Theme.cornerRadius
+        }
+
+        MouseArea {
+            id: snapLeftArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => snapLeftRipple.trigger(mouse.x, mouse.y)
+            onClicked: root.runLabwcWindowAction("ToggleLockSnapLeft")
+        }
+    }
+
+    Rectangle {
+        visible: root.hasRunningWindow && CompositorService.isLabwc
+        implicitWidth: Theme.spacingS * 2 + snapRightIcon.width + Theme.spacingXS + snapRightLabel.implicitWidth + (snapRightCheck.visible ? Theme.spacingS + snapRightCheck.width : 0)
+        width: parent.width
+        height: 28
+        radius: Theme.cornerRadius
+        color: snapRightArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+
+        DIcon {
+            id: snapRightIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "align_horizontal_right"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.7
+        }
+
+        StyledText {
+            id: snapRightLabel
+            anchors.left: snapRightIcon.right
+            anchors.leftMargin: Theme.spacingXS
+            anchors.right: snapRightCheck.visible ? snapRightCheck.left : parent.right
+            anchors.rightMargin: snapRightCheck.visible ? Theme.spacingXS : Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Lock Snap Right")
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceText
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+
+        DIcon {
+            id: snapRightCheck
+            visible: root.lockSnap === "right"
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "check"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.85
+        }
+
+        DRipple {
+            id: snapRightRipple
+            rippleColor: Theme.surfaceText
+            cornerRadius: Theme.cornerRadius
+        }
+
+        MouseArea {
+            id: snapRightArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => snapRightRipple.trigger(mouse.x, mouse.y)
+            onClicked: root.runLabwcWindowAction("ToggleLockSnapRight")
+        }
+    }
+
+    Rectangle {
+        visible: root.hasRunningWindow && CompositorService.isLabwc
+        width: parent.width
+        height: 1
+        color: Theme.outlineHeavy
+    }
+
+    Rectangle {
+        visible: root.hasRunningWindow
+        implicitWidth: Theme.spacingS * 2 + winMinIcon.width + Theme.spacingXS + winMinLabel.implicitWidth
+        width: parent.width
+        height: 28
+        radius: Theme.cornerRadius
+        color: winMinArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+
+        DIcon {
+            id: winMinIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "remove"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.7
+        }
+
+        StyledText {
+            id: winMinLabel
+            anchors.left: winMinIcon.right
+            anchors.leftMargin: Theme.spacingXS
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Minimize")
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceText
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+
+        DRipple {
+            id: winMinRipple
+            rippleColor: Theme.surfaceText
+            cornerRadius: Theme.cornerRadius
+        }
+
+        MouseArea {
+            id: winMinArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => winMinRipple.trigger(mouse.x, mouse.y)
+            onClicked: root.toggleWindowMinimize()
+        }
+    }
+
+    Rectangle {
+        visible: root.hasRunningWindow
+        implicitWidth: Theme.spacingS * 2 + winMaxIcon.width + Theme.spacingXS + winMaxLabel.implicitWidth
+        width: parent.width
+        height: 28
+        radius: Theme.cornerRadius
+        color: winMaxArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+
+        DIcon {
+            id: winMaxIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "crop_square"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.7
+        }
+
+        StyledText {
+            id: winMaxLabel
+            anchors.left: winMaxIcon.right
+            anchors.leftMargin: Theme.spacingXS
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Maximize")
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceText
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+
+        DRipple {
+            id: winMaxRipple
+            rippleColor: Theme.surfaceText
+            cornerRadius: Theme.cornerRadius
+        }
+
+        MouseArea {
+            id: winMaxArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => winMaxRipple.trigger(mouse.x, mouse.y)
+            onClicked: root.toggleWindowMaximize()
+        }
+    }
+
+    Rectangle {
+        visible: root.hasRunningWindow
+        implicitWidth: Theme.spacingS * 2 + winFsIcon.width + Theme.spacingXS + winFsLabel.implicitWidth
+        width: parent.width
+        height: 28
+        radius: Theme.cornerRadius
+        color: winFsArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+
+        DIcon {
+            id: winFsIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "fullscreen"
+            size: 14
+            color: Theme.surfaceText
+            opacity: 0.7
+        }
+
+        StyledText {
+            id: winFsLabel
+            anchors.left: winFsIcon.right
+            anchors.leftMargin: Theme.spacingXS
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Fullscreen")
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceText
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+
+        DRipple {
+            id: winFsRipple
+            rippleColor: Theme.surfaceText
+            cornerRadius: Theme.cornerRadius
+        }
+
+        MouseArea {
+            id: winFsArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => winFsRipple.trigger(mouse.x, mouse.y)
+            onClicked: root.toggleWindowFullscreen()
+        }
+    }
+
+    Rectangle {
+        visible: root.hasRunningWindow
+        width: parent.width
+        height: 1
+        color: Theme.outlineHeavy
+    }
+
+    Rectangle {
         visible: root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0))
         implicitWidth: Theme.spacingS * 2 + closeIcon.width + Theme.spacingXS + closeLabel.implicitWidth
         width: parent.width
@@ -475,6 +986,55 @@ DockContextMenuBase {
                 }
                 root.close();
             }
+        }
+    }
+    Rectangle {
+        visible: root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0))
+        implicitWidth: Theme.spacingS * 2 + forceCloseIcon.width + Theme.spacingXS + forceCloseLabel.implicitWidth
+        width: parent.width
+        height: 28
+        radius: Theme.cornerRadius
+        color: forceCloseArea.containsMouse ? Theme.errorHover : Theme.withAlpha(Theme.errorHover, 0)
+
+        DIcon {
+            id: forceCloseIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            name: "dangerous"
+            size: 14
+            color: forceCloseArea.containsMouse ? Theme.error : Theme.surfaceText
+            opacity: 0.7
+        }
+
+        StyledText {
+            id: forceCloseLabel
+            anchors.left: forceCloseIcon.right
+            anchors.leftMargin: Theme.spacingXS
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Force Close")
+            font.pixelSize: Theme.fontSizeSmall
+            color: forceCloseArea.containsMouse ? Theme.error : Theme.surfaceText
+            font.weight: Theme.fontWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+
+        DRipple {
+            id: forceCloseRipple
+            rippleColor: Theme.error
+            cornerRadius: Theme.cornerRadius
+        }
+
+        MouseArea {
+            id: forceCloseArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => forceCloseRipple.trigger(mouse.x, mouse.y)
+            onClicked: root.forceCloseApp()
         }
     }
     DockTrashMenuItem {

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.Common
+import qs.DCommon.Widgets
 import qs.Modules.DIsland
 import qs.Services
 import qs.Widgets
@@ -23,7 +24,25 @@ Item {
 
     readonly property bool barRevealed: inputMask.showing
     readonly property bool autoHideActive: topBarCore.autoHide
-    readonly property bool fullscreenAutoHide: !barWindow.isIsland && !usesFrameBarChrome && (barConfig?.hideOnFullscreen ?? false) && hostWindow?.dBarLayer === WlrLayer.Overlay && CompositorService.isNiri && !CompositorService.overviewActiveOnScreen(screenName) && CompositorService.visibleNiriFullscreenToplevelOnScreen(screen)
+    // [patch lokal] fullscreen: labwc pakai toplevel manager
+    readonly property bool fullscreenAutoHide: !barWindow.isIsland && !usesFrameBarChrome && (barConfig?.hideOnFullscreen ?? false) && hostWindow?.dBarLayer === WlrLayer.Overlay && (CompositorService.isNiri ? !CompositorService.overviewActiveOnScreen(screenName) && CompositorService.visibleNiriFullscreenToplevelOnScreen(screen) : CompositorService.fullscreenToplevelOnScreen(screen))
+
+
+    // [patch lokal] paper mode (labwc)
+    PaperSurface {
+        anchors.fill: parent
+        anchors.bottomMargin: -4
+        visible: SettingsData.paperModeEnabled ?? false
+        seed: 11.4
+        roughness: Math.min(4.0, SettingsData.paperTearRoughness ?? 5.0)
+        grainStrength: SettingsData.paperGrain ?? 0.04
+        tearTop: true
+        tearLeft: true
+        tearRight: true
+        tearBottom: true
+        showTape: false
+        z: -10
+    }
 
     readonly property bool isIsland: barConfig?.island === true
     // Resolver-owned so the body, the frame and the dismiss window agree during the frame latch.
@@ -653,7 +672,8 @@ Item {
     readonly property color _hostSurface: SettingsData.barSurfaceColor(barConfig)
     readonly property string _barId: barConfig?.id ?? "default"
     readonly property real _backgroundAlpha: SettingsData.barTransparency(barConfig)
-    readonly property color _bgColor: (FrameTransitionState.effectiveFrameEnabled && usesFrameBarChrome) ? Theme.frameSurfaceColor : Theme.withAlpha(_hostSurface, _backgroundAlpha)
+    // [patch lokal] clear-glass-surface v4
+    readonly property color _bgColor: (FrameTransitionState.effectiveFrameEnabled && usesFrameBarChrome) ? Theme.frameSurfaceColor : Theme.withAlpha((_backgroundAlpha > 0 && Theme.clearGlassSurfaceActive) ? Theme.clearGlassBaseColor : _hostSurface, _backgroundAlpha)
     readonly property real _dpr: CompositorService.getScreenScale(barWindow.screen)
 
     property string screenName: modelData?.name ?? ""
@@ -1085,7 +1105,19 @@ Item {
 
         onTrayActiveMenusChanged: updateActivePopoutState()
 
+        // [patch lokal] animasi reveal saat startup bar & dock
+        property bool startupRevealDone: SettingsData.reduceMotion
+
+        Timer {
+            id: startupRevealTimer
+            interval: 120
+            running: !topBarCore.startupRevealDone
+            onTriggered: topBarCore.startupRevealDone = true
+        }
+
         property bool reveal: {
+            if (!startupRevealDone)
+                return false;
             const inOverviewWithShow = CompositorService.overviewActiveOnScreen(barWindow.screenName) && barWindow.effectiveOpenOnOverview;
             if (inOverviewWithShow)
                 return true;
@@ -1172,6 +1204,15 @@ Item {
             Item {
                 id: topBarContainer
                 anchors.fill: parent
+                opacity: topBarCore.startupRevealDone ? 1 : 0
+
+                Behavior on opacity {
+                    enabled: !SettingsData.reduceMotion
+                    NumberAnimation {
+                        duration: Theme.shortDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 transform: Translate {
                     id: topBarSlide

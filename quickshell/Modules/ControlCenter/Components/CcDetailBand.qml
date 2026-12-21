@@ -45,7 +45,9 @@ FocusScope {
     // The band's extent includes the gap above and below its card, so they grow and shrink with it.
     readonly property real chromeHeight: CcMetrics.gridGap * 2 + CcMetrics.detailHeaderHeight + CcMetrics.detailDialogPadding * 2
     readonly property real contentCap: Math.max(CcMetrics.detailHeightFloor(shownSection, pageItem?.preferredHeight ?? 0), maximumHeight - chromeHeight)
-    readonly property real targetHeight: section === "" || pageHeight <= 0 ? 0 : chromeHeight + Math.min(pageHeight, contentCap)
+    // [patch lokal] detail audio: tanpa cap tinggi
+    readonly property bool growWithoutCap: shownSection === "audioOutput" || shownSection === "audioInput"
+    readonly property real targetHeight: section === "" || pageHeight <= 0 ? 0 : chromeHeight + (growWithoutCap ? pageHeight : Math.min(pageHeight, contentCap))
     readonly property bool transitioning: heightAnimation.running
     // Only IPC can ask for a plugin section whose tile is not placed, so there is nothing to show.
     readonly property bool pageEmpty: pageItem?.empty === true

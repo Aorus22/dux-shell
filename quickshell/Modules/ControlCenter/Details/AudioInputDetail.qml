@@ -33,10 +33,9 @@ Item {
         return name.includes("bluez") || name.includes("usb") ? "headset" : "mic";
     }
 
-    DFlickable {
+    // [patch lokal] tanpa flickable dalam: roda mouse diteruskan ke scroll terluar
+    Item {
         anchors.fill: parent
-        contentHeight: column.height
-        clip: true
 
         Column {
             id: column

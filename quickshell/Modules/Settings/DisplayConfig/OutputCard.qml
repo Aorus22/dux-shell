@@ -17,16 +17,14 @@ Column {
     required property string outputName
     required property var outputData
     readonly property bool isConnected: outputData?.connected ?? false
+    // [patch lokal] labwc display modes
     readonly property bool isDisabled: {
+        void (DisplayConfigState.pendingChanges);
         void (DisplayConfigState.pendingHyprlandChanges);
         void (DisplayConfigState.pendingNiriChanges);
         if (!root.isConnected)
             return false;
-        if (CompositorService.isHyprland)
-            return DisplayConfigState.getHyprlandSetting(root.outputData, root.outputName, "disabled", false);
-        if (CompositorService.isNiri)
-            return DisplayConfigState.getNiriSetting(root.outputData, root.outputName, "disabled", false);
-        return false;
+        return DisplayConfigState.isOutputDisabled(root.outputName);
     }
     readonly property bool isActive: isConnected && !isDisabled
     readonly property bool vrrSupported: DisplayConfigState.outputs[outputName]?.vrr_supported ?? false
@@ -69,6 +67,14 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 onClicked: DisplayConfigState.deleteDisconnectedOutput(root.outputName)
             }
+        }
+
+        SettingsToggleRow {
+            visible: CompositorService.isLabwc && root.isConnected && (Object.keys(DisplayConfigState.outputs || {}).length > 1 || root.isDisabled)
+            text: I18n.tr("Enabled")
+            enabled: root.isDisabled || DisplayConfigState.canDisableOutput()
+            checked: !root.isDisabled
+            onToggled: checked => DisplayConfigState.setPendingChange(root.outputName, "disabled", !checked)
         }
 
         SettingsDropdownRow {

@@ -37,10 +37,10 @@ RowLayout {
         id: playButton
         mediaAction: "play"
         size: "m"
-        weight: DashMetrics.mediaPlayWidthRatio
-        iconSize: Math.round(root.buttonSize * Theme.iconSizeLarge / Theme.buttonHeightM)
-        containerColor: MediaAccentService.accentSecondaryContainer
-        contentColor: MediaAccentService.onAccentSecondaryContainer
+        weight: Theme.macTahoeActive ? 1 : DashMetrics.mediaPlayWidthRatio
+        iconSize: Math.round(root.buttonSize * (Theme.macTahoeActive ? 32 : Theme.iconSizeLarge) / Theme.buttonHeightM)
+        containerColor: Theme.macTahoeActive ? "transparent" : MediaAccentService.accentSecondaryContainer
+        contentColor: Theme.macTahoeActive ? Theme.macGlassTextColor : MediaAccentService.onAccentSecondaryContainer
     }
 
     TransportButton {
@@ -67,15 +67,15 @@ RowLayout {
         iconSize: Math.round(root.buttonSize * Theme.iconSize / Theme.buttonHeightM)
         iconFilled: true
         radius: Theme.buttonRadius(width, height, buttonSize, pressed, true)
-        variant: "tonal"
-        containerColor: MediaAccentService.accentSecondaryContainer
-        contentColor: MediaAccentService.onAccentSecondaryContainer
+        variant: Theme.macTahoeActive ? "standard" : "tonal"
+        containerColor: Theme.macTahoeActive ? "transparent" : MediaAccentService.accentSecondaryContainer
+        contentColor: Theme.macTahoeActive ? Theme.macGlassTextColor : MediaAccentService.onAccentSecondaryContainer
 
         onTargetWeightChanged: widthSpring.retarget(targetWeight)
 
         SpringMotion {
             id: widthSpring
-            enabled: root.visible && root.player.live && !Theme.springMotionDisabled
+            enabled: !Theme.macTahoeActive && root.visible && root.player.live && !Theme.springMotionDisabled
             stiffness: root.pressSpring.stiffness
             damping: root.pressSpring.damping
             Component.onCompleted: snapTo(button.targetWeight)

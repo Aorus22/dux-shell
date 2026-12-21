@@ -25,13 +25,15 @@ Item {
     property Item lyricsOpener: null
     readonly property var presentation: mediaPresentation.current
     readonly property bool idle: !presentation
-    property bool wallpaperEnabled: MediaOptions.albumArtBackdrop
+    // [local patch] Disable blurred album wallpaper behind the media card.
+    property bool wallpaperEnabled: false
     property string panel: ""
     property Item panelOpener: null
     property Item contentViewport: null
     readonly property bool blocksTabNavigation: panel !== ""
     property bool isSeeking: false
     property real previousVolume: 0.0
+    readonly property int selectablePlayerCount: selectablePlayers().length
 
     readonly property color accent: MediaAccentService.accent
 
@@ -153,7 +155,7 @@ Item {
     }
 
     function selectablePlayers() {
-        return (allPlayers || []).filter(p => p && (p === activePlayer || !MprisController.isIdle(p)));
+        return (allPlayers || []).filter(p => p && (p === activePlayer || !MprisController.isIdle(p) || (p.trackTitle || "") !== ""));
     }
 
     function outputStatus(node) {

@@ -10,6 +10,8 @@ import "../../Common/WallpaperFormats.js" as WallpaperFormats
 
 DFloatingWindow {
     id: settingsModal
+    // [patch lokal] macos-glass-apps v5
+    surfaceColor: SettingsData.blurEnabled ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(Theme.floatingWindowSurface, SettingsData.glassWindowOpacity ?? 0.80)) : Theme.floatingWindowSurface
 
     property var profileBrowser: profileBrowserLoader.item
     property var wallpaperBrowser: wallpaperBrowserLoader.item
@@ -432,15 +434,16 @@ DFloatingWindow {
                         const flip = I18n.isRtl ? -1 : 1;
                         if (settingsModal.isCompactMode)
                             return (settingsModal.menuVisible ? body.width * flip : 0) + body.paneInset;
-                        const slack = (body.paneSpace - width) / 2;
+                        const slack = Theme.macTahoeActive ? 0 : (body.paneSpace - width) / 2;
                         return (I18n.isRtl ? body.paneInset : sidebar.width) + slack;
                     }
-                    width: settingsModal.isCompactMode ? body.width - body.paneInset * 2 : Math.min(body.paneSpace, SettingsMetrics.paneMaxWidth)
+                    width: settingsModal.isCompactMode ? body.width - body.paneInset * 2 : (Theme.macTahoeActive ? body.paneSpace : Math.min(body.paneSpace, SettingsMetrics.paneMaxWidth))
                     height: body.height - body.paneInset
                     radius: SettingsMetrics.paneRadius
-                    color: SettingsMetrics.paneColor
-                    border.width: Theme.layerOutlineWidth
-                    border.color: Theme.outlineMedium
+                    // [patch lokal] macos tahoe ui mode
+                    color: Theme.macTahoeSidebarVibrancy ? Theme.macGlassContentPaneColor : (SettingsData.blurEnabled ? "transparent" : SettingsMetrics.paneColor)
+                    border.width: Theme.macTahoeActive ? 0 : (Theme.macTahoeSidebarVibrancy ? 1 : (SettingsData.blurEnabled ? 0 : Theme.layerOutlineWidth))
+                    border.color: Theme.macTahoeSidebarVibrancy ? Theme.macGlassBorderColor : Theme.outlineMedium
                     clip: true
 
                     Behavior on x {

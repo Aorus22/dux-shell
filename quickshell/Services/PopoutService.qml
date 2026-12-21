@@ -285,6 +285,10 @@ Singleton {
     }
 
     function openAppDrawer(x, y, width, section, screen) {
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.openDirectAppGrid();
+            return;
+        }
         if (appDrawerPopout) {
             setPosition(appDrawerPopout, x, y, width, section, screen);
             appDrawerPopout.open();
@@ -292,6 +296,9 @@ Singleton {
     }
 
     function closeAppDrawer() {
+        if (LabwcOverviewService.available && LabwcOverviewService.appGridOpen
+                && !LabwcOverviewService.overviewOpen)
+            LabwcOverviewService.closeAppGrid();
         appDrawerPopout?.close();
     }
 
@@ -300,6 +307,10 @@ Singleton {
     }
 
     function toggleAppDrawer(x, y, width, section, screen) {
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.toggleLauncherFast();
+            return;
+        }
         if (appDrawerPopout) {
             setPosition(appDrawerPopout, x, y, width, section, screen);
             appDrawerPopout.toggle();
@@ -792,6 +803,11 @@ Singleton {
     }
 
     function openDankLauncherV2(triggerUsesOverlayLayer, edgeHoverManaged) {
+        // [patch lokal] unified launcher via LabwcOverviewService v2
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.openDirectAppGrid();
+            return;
+        }
         if (_routeSharedLauncher("", "", false))
             return;
         _setDankLauncherV2TriggerUsesOverlayLayer(triggerUsesOverlayLayer);
@@ -806,6 +822,10 @@ Singleton {
     }
 
     function openDankLauncherV2WithQuery(query: string, triggerUsesOverlayLayer) {
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.openDirectAppGridWith("", query);
+            return;
+        }
         if (_routeSharedLauncher(query, "", false))
             return;
         _setDankLauncherV2TriggerUsesOverlayLayer(triggerUsesOverlayLayer);
@@ -820,6 +840,10 @@ Singleton {
     }
 
     function openDankLauncherV2WithMode(mode: string, triggerUsesOverlayLayer) {
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.openDirectAppGridWith(mode, "");
+            return;
+        }
         if (_routeSharedLauncher("", mode, false))
             return;
         _setDankLauncherV2TriggerUsesOverlayLayer(triggerUsesOverlayLayer);
@@ -834,6 +858,9 @@ Singleton {
     }
 
     function closeDankLauncherV2() {
+        if (LabwcOverviewService.available && LabwcOverviewService.appGridOpen
+                && !LabwcOverviewService.overviewOpen)
+            LabwcOverviewService.closeAppGrid();
         closeIslandActivity("launcher");
         dankLauncherV2Modal?.hide();
     }
@@ -846,6 +873,10 @@ Singleton {
     }
 
     function toggleDankLauncherV2(triggerUsesOverlayLayer) {
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.toggleLauncherFast();
+            return;
+        }
         if (_routeSharedLauncher("", "", true))
             return;
         _setDankLauncherV2TriggerUsesOverlayLayer(triggerUsesOverlayLayer);
@@ -859,6 +890,10 @@ Singleton {
     }
 
     function toggleDankLauncherV2WithMode(mode: string, triggerUsesOverlayLayer) {
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.toggleDirectAppGridWith(mode, "");
+            return;
+        }
         if (_routeSharedLauncher("", mode, true))
             return;
         _setDankLauncherV2TriggerUsesOverlayLayer(triggerUsesOverlayLayer);
@@ -873,6 +908,10 @@ Singleton {
     }
 
     function toggleDankLauncherV2WithQuery(query: string, triggerUsesOverlayLayer) {
+        if (LabwcOverviewService.available) {
+            LabwcOverviewService.toggleDirectAppGridWith("", query);
+            return;
+        }
         if (_routeSharedLauncher(query, "", true))
             return;
         _setDankLauncherV2TriggerUsesOverlayLayer(triggerUsesOverlayLayer);

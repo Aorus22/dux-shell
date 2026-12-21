@@ -51,10 +51,11 @@ Rectangle {
     readonly property int rows: Math.max(1, Math.min(2, Math.floor((height - Theme.spacingL * 2) / cellHeight)))
     readonly property int columns: Math.ceil(readings.length / rows)
 
-    radius: Theme.cornerRadiusXL
+    // [patch lokal] macos tahoe ui mode
+    radius: Theme.macTahoeActive ? 18 : Theme.cornerRadiusXL
     color: toneColors.surfaceColor
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    border.width: Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth
+    border.color: Theme.macTahoeActive ? Theme.macGlassBorderColor : Theme.outlineMedium
     Accessible.role: Accessible.StaticText
     Accessible.name: readings.map(reading => reading.label + " " + (reading.value ?? I18n.tr("Not available"))).join(", ")
 

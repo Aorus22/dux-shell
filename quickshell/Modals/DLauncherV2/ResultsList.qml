@@ -137,7 +137,7 @@ Item {
                 if (mode === "grid" && gridSpace > 0) {
                     // Never aim below what the icon and label need
                     var target = Math.max(cellHeight * LauncherMetrics.gridDensityScale, Math.min(cellHeight, LauncherMetrics.tileMinHeight));
-                    cellHeight = gridSpace / Math.max(1, Math.round(gridSpace / target));
+                    cellHeight = Math.min(150, gridSpace / Math.max(1, Math.round(gridSpace / target)));
                 }
                 var numRows = Math.ceil(items.length / cols);
 
@@ -179,11 +179,24 @@ Item {
     }
 
     property string _pendingSectionId: ""
+    property bool _needsRebuildWhenVisible: false
+
+    onVisibleChanged: {
+        if (visible && _needsRebuildWhenVisible) {
+            _needsRebuildWhenVisible = false;
+            rebuildTimer.restart();
+        }
+    }
 
     Timer {
         id: rebuildTimer
         interval: 0
         onTriggered: {
+            if (!root.visible) {
+                root._needsRebuildWhenVisible = true;
+                return;
+            }
+            root._needsRebuildWhenVisible = false;
             root._rebuildVisualModel();
             selectionTimer.restart();
         }
@@ -343,6 +356,7 @@ Item {
             height: parent.height + listClip.anchors.topMargin
             fadeTopInset: listClip.anchors.topMargin
             fadeLength: LauncherMetrics.fadeLength
+            fadeBottomEdge: false
             clip: true
             scrollBarTopMargin: (root.controller?.sections?.length > 0) ? LauncherMetrics.sectionBand : 0
 
@@ -361,11 +375,24 @@ Item {
                 lastInGroup: gridRow || (row?.lastInGroup ?? true)
                 readonly property real cellWidth: gridRow ? Math.floor(mainListView.width / row.cols) : mainListView.width
                 readonly property int column: gridRow ? row.items.findIndex(entry => entry.flatIndex === root.controller?.selectedFlatIndex) : 0
-                x: gridRow ? (I18n.isRtl ? mainListView.width - (column + 1) * cellWidth : column * cellWidth) + LauncherMetrics.tileGap / 2 : 0
-                y: (mainListView.currentItem?.y ?? 0) + (gridRow ? LauncherMetrics.tileGap / 2 : 0)
-                width: cellWidth - (gridRow ? LauncherMetrics.tileGap : 0)
-                height: Math.max(0, (row?.height ?? 0) - (gridRow ? LauncherMetrics.tileGap : LauncherMetrics.rowGap))
+                readonly property real gridInsetX: gridRow ? Math.round(cellWidth * 0.10) : 0
+                readonly property real gridInsetY: gridRow ? Math.round((row?.height ?? 0) * 0.14) : 0
+                x: gridRow ? (I18n.isRtl ? mainListView.width - (column + 1) * cellWidth : column * cellWidth) + gridInsetX : 0
+                y: (mainListView.currentItem?.y ?? 0) + gridInsetY
+                width: cellWidth - (gridRow ? gridInsetX * 2 : 0)
+                height: Math.max(0, (row?.height ?? 0) - (gridRow ? gridInsetY * 2 : LauncherMetrics.rowGap))
                 visible: row?.type === "list_item" || gridRow && column >= 0
+
+                // [patch lokal] Paper Mode torn-paper highlight for search results
+                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.selectedContainer
+                PaperSurface {
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    visible: SettingsData.paperModeEnabled ?? false
+                    paperColor: "#FAF5E8"
+                    showTape: SettingsData.paperShowTape ?? true
+                    tapeCorner: "topRight"
+                }
             }
 
             delegate: Item {
@@ -483,9 +510,9 @@ Item {
                                     z: -1
                                     visible: delegateRoot.visible
                                     opacity: delegateRoot.opacity
-                                    color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-                                    border.width: Theme.layerOutlineWidth
-                                    border.color: Theme.outlineMedium
+                                    color: "transparent"
+                                    border.width: 0
+                                    border.color: "transparent"
                                     radius: Theme.cornerRadiusL
                                 }
 

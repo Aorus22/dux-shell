@@ -19,6 +19,12 @@ Singleton {
     // Grid cells follow the list pitch so every density fits the same whole rows
     readonly property real gridDensityScale: (rowHeight + rowGap) / (Theme.listItemHeight + Theme.groupedListGap)
     readonly property real pillHeight: Theme.fieldHeightLarge
+    // Search bar dibuat kecil (komposisi GNOME/COSMIC), tidak full-width
+    readonly property real searchHeight: 40
+    readonly property real searchWidth: 640
+    // GNOME-like fullscreen: konten tidak menempel ke tepi, dan turun di bawah bar
+    readonly property real contentMaxWidth: 1200
+    readonly property real topInset: 64
     readonly property real sectionHeight: Math.max(Theme.buttonHeightXXS, Theme.buttonHeightXS + Theme.densityStepS)
     readonly property real resultsGap: Theme.spacingXS
     readonly property real sectionBand: sectionHeight + resultsGap
@@ -29,7 +35,7 @@ Singleton {
     readonly property real previewWidth: Theme.listItemHeight
     readonly property real previewHeight: Theme.avatarSize
     readonly property real footerHeight: Math.max(Theme.buttonHeightXXS, Theme.buttonHeightXS + Theme.densityStepS)
-    readonly property real chromeHeight: Theme.spacingM + pillHeight + resultsGap
+    readonly property real chromeHeight: Theme.spacingM + searchHeight + resultsGap
     readonly property real modeChipHeight: Theme.buttonHeightXS - Theme.spacingXS * 2
     readonly property int maxVisibleRows: Theme.launcherMaxVisibleRows
     // Reserved so the bottom fade never lands on a row
@@ -37,7 +43,7 @@ Singleton {
     readonly property real maxResultsHeight: maxVisibleRows * (rowHeight + rowGap) + sectionBand + fadeLength
     readonly property real minSearchWidth: Theme.fieldDefaultWidth
     readonly property int selectionDuration: Theme.shorterDuration
-    readonly property real screenMargin: Theme.launcherScreenMargin
+    readonly property real screenMargin: 0
     readonly property real spotlightWidth: Theme.launcherWidthWide
     readonly property real spotlightTopFraction: 0.33
     readonly property real spotlightInset: Theme.spacingM
@@ -59,6 +65,9 @@ Singleton {
             return Theme.launcherWidthWide;
         case "large":
             return Theme.launcherWidthLarge;
+        case "compact":
+            // landscape ala COSMIC
+            return 4000;
         default:
             return Theme.launcherWidthDefault;
         }
@@ -72,6 +81,8 @@ Singleton {
             return 10;
         case "large":
             return 13;
+        case "compact":
+            return 20;
         default:
             return 8;
         }

@@ -9,6 +9,8 @@ Rectangle {
 
     property bool pinned: false
     property bool iconOnly: true
+    // [patch lokal] paper mode: torn-paper buttons
+    readonly property bool paperActive: SettingsData.paperModeEnabled ?? false
 
     signal toggled
 
@@ -18,9 +20,21 @@ Rectangle {
     height: Theme.buttonHeightXS
     width: iconOnly ? height : content.implicitWidth + Theme.spacingM * 2
     radius: layer.pressed && Theme.shapeMorph ? Math.min(Theme.cornerRadiusS, height / 2) : restRadius
-    color: pinned ? Theme.secondaryContainer : "transparent"
-    border.width: pinned ? 0 : Theme.outlineWidth
+    color: paperActive ? "transparent" : (pinned ? Theme.secondaryContainer : "transparent")
+    border.width: (pinned || paperActive) ? 0 : Theme.outlineWidth
     border.color: Theme.outlineVariant
+
+    PaperCutout {
+        anchors.fill: parent
+        visible: root.paperActive
+        circular: root.iconOnly
+        fillColor: root.pinned ? Theme.secondaryContainer : "transparent"
+        outlined: !root.pinned
+        stateColor: root.contentColor
+        stateAlpha: layer.stateAlpha
+        seed: 11
+        z: -1
+    }
     activeFocusOnTab: enabled
     Accessible.role: Accessible.CheckBox
     Accessible.name: pinned ? I18n.tr("Pinned") : I18n.tr("Pin", "verb, keep an item pinned in place")
@@ -83,6 +97,7 @@ Rectangle {
 
     StateLayer {
         id: layer
+        paperMode: root.paperActive
         disabled: !root.enabled
         stateColor: root.contentColor
         cornerRadius: root.radius

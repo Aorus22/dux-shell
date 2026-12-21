@@ -14,6 +14,8 @@ import qs.Modules
 import qs.Modules.AppDrawer
 import qs.Modules.DDash
 import qs.Modules.ControlCenter
+import qs.Modules.Screenshot
+import qs.Modules.Snow
 import qs.Modules.Dock
 import qs.Modules.Lock
 import qs.Modules.Notepad
@@ -262,6 +264,18 @@ Item {
         WallpaperCyclingService.cyclingActive;
         ThemeAutoService.active;
         WellbeingService.tracking;
+        // [patch lokal] window switcher (labwc)
+        LabwcSwitcherService.active;
+        // [patch lokal] snow glass (labwc)
+        SnowGlassService.active;
+        // [patch lokal] rain glass (labwc)
+        RainGlassService.active;
+        // [patch lokal] paper mode (labwc)
+        PaperModeService.active;
+        // [patch lokal] liquid glass (labwc)
+        LiquidGlassService.active;
+        // [patch lokal] window animations (labwc)
+        LabwcAnimService.active;
     }
 
     Loader {
@@ -387,6 +401,64 @@ Item {
         }
     }
 
+    // [patch lokal] per-app update modal
+    LazyLoader {
+        id: appUpdateModalLoader
+        active: false
+        readonly property AppUpdateModal loadedModal: item as AppUpdateModal
+
+        AppUpdateModal {
+            id: appUpdateModal
+        }
+    }
+
+    // [patch lokal] per-app properties modal
+    LazyLoader {
+        id: appPropertiesModalLoader
+        active: false
+        readonly property AppPropertiesModal loadedModal: item as AppPropertiesModal
+
+        AppPropertiesModal {
+            id: appPropertiesModal
+        }
+    }
+
+    Connections {
+        target: AppSearchService
+
+        function onAppPropertiesRequested(appId, appName, source, targetId) {
+            appPropertiesModalLoader.active = true;
+            const openProps = () => {
+                if (appPropertiesModalLoader.loadedModal) {
+                    const iconName = DesktopEntries.heuristicLookup(appId)?.icon || DesktopEntries.heuristicLookup(targetId)?.icon || "";
+                    appPropertiesModalLoader.loadedModal.showForApp(appId, appName, iconName, source, targetId);
+                }
+            };
+            if (appPropertiesModalLoader.loadedModal)
+                openProps();
+            else
+                Qt.callLater(openProps);
+        }
+    }
+
+    Connections {
+        target: AppSearchService
+
+        function onCheckAppUpdateRequested(appId, appName, source, targetId) {
+            appUpdateModalLoader.active = true;
+            const openUpdater = () => {
+                if (appUpdateModalLoader.loadedModal) {
+                    const iconName = DesktopEntries.heuristicLookup(appId)?.icon || DesktopEntries.heuristicLookup(targetId)?.icon || "";
+                    appUpdateModalLoader.loadedModal.showForApp(appId, appName, iconName, source, targetId);
+                }
+            };
+            if (appUpdateModalLoader.loadedModal)
+                openUpdater();
+            else
+                Qt.callLater(openUpdater);
+        }
+    }
+
     Connections {
         target: AppSearchService
         function onUninstallAppConfirmRequested(appId, appName, flatpakId) {
@@ -394,11 +466,16 @@ Item {
             const showDialog = () => {
                 if (uninstallAppConfirmLoader.loadedModal) {
                     uninstallAppConfirmLoader.loadedModal.showWithOptions({
+                        // [patch lokal] uninstall multi-source + polkit handoff + pacman-local + appimage
+                        icon: (DesktopEntries.heuristicLookup(appId)?.icon || DesktopEntries.heuristicLookup(flatpakId)?.icon || ""),
                         title: I18n.tr("Uninstall %1?", "modal title for app uninstallation").arg(appName),
                         message: I18n.tr("%1 will be removed from your system.", "modal confirmation text for uninstalling an app").arg(appName),
                         confirmText: I18n.tr("Uninstall", "confirm button label to proceed with uninstallation"),
                         cancelText: I18n.tr("Cancel"),
                         danger: true,
+                        stayOpenOnConfirm: true,
+                        busyTitle: I18n.tr("Uninstalling %1…", "modal title while uninstalling an app").arg(appName),
+                        busyMessage: I18n.tr("Removing application from your system.", "modal message while uninstalling an app"),
                         onConfirm: () => AppSearchService.uninstallFlatpak(appId, appName, flatpakId)
                     });
                 }
@@ -407,6 +484,66 @@ Item {
                 showDialog();
             else
                 Qt.callLater(showDialog);
+        }
+
+        function onUninstallAppConfirmWithSourceRequested(appId, appName, source, targetId) {
+            uninstallAppConfirmLoader.active = true;
+            const showDialog = () => {
+                if (uninstallAppConfirmLoader.loadedModal) {
+                    const needsPolkit = (source === "pacman-repo" || source === "aur" || source === "pacman-local");
+                    let msg = I18n.tr("%1 will be removed from your system.", "modal confirmation text for uninstalling an app").arg(appName);
+                    if (source === "pacman-repo")
+                        msg = I18n.tr("Package %1 (Pacman Repo) will be removed from your system.", "modal confirmation text for pacman repo app").arg(targetId);
+                    else if (source === "aur")
+                        msg = I18n.tr("Package %1 (AUR) will be removed from your system.", "modal confirmation text for AUR app").arg(targetId);
+                    else if (source === "pacman-local")
+                        msg = I18n.tr("Package %1 (Pacman Local) will be removed from your system.", "modal confirmation text for pacman local app").arg(targetId);
+                    else if (source === "waydroid")
+                        msg = I18n.tr("Android app %1 (Waydroid) will be removed.", "modal confirmation text for Waydroid app").arg(targetId);
+                    else if (source === "appimage") {
+                        const baseName = String(targetId || "").split("/").pop() || appName;
+                        msg = I18n.tr("AppImage %1 and its launcher entry will be removed.", "modal confirmation text for AppImage app").arg(baseName);
+                    }
+
+                    const busyMsg = needsPolkit
+                        ? I18n.tr("Removing package %1…", "modal message while uninstalling pacman package").arg(targetId)
+                        : (source === "appimage"
+                            ? I18n.tr("Removing AppImage and desktop entry…", "modal message while uninstalling AppImage")
+                            : I18n.tr("Removing application from your system.", "modal message while uninstalling an app"));
+
+                    uninstallAppConfirmLoader.loadedModal.showWithOptions({
+                        icon: (DesktopEntries.heuristicLookup(appId)?.icon || DesktopEntries.heuristicLookup(targetId)?.icon || ""),
+                        title: I18n.tr("Uninstall %1?", "modal title for app uninstallation").arg(appName),
+                        message: msg,
+                        confirmText: I18n.tr("Uninstall", "confirm button label to proceed with uninstallation"),
+                        cancelText: I18n.tr("Cancel"),
+                        danger: true,
+                        stayOpenOnConfirm: true,
+                        waitForPolkit: needsPolkit,
+                        busyTitle: I18n.tr("Uninstalling %1…", "modal title while uninstalling an app").arg(appName),
+                        busyMessage: busyMsg,
+                        onConfirm: () => AppSearchService.uninstallApp(appId, appName, source, targetId)
+                    });
+                }
+            };
+            if (uninstallAppConfirmLoader.loadedModal)
+                showDialog();
+            else
+                Qt.callLater(showDialog);
+        }
+
+        function onUninstallAppFinished(appId, appName, success, errorMessage) {
+            if (uninstallAppConfirmLoader.loadedModal && uninstallAppConfirmLoader.loadedModal.busy) {
+                uninstallAppConfirmLoader.loadedModal.finishBusy(
+                    success,
+                    success
+                        ? I18n.tr("Uninstalled %1", "modal title after uninstalling an app").arg(appName)
+                        : I18n.tr("Uninstall failed", "modal title when uninstall fails"),
+                    success
+                        ? I18n.tr("%1 has been removed.", "modal message after uninstalling an app").arg(appName)
+                        : (errorMessage || I18n.tr("Could not remove %1.", "modal message when uninstall fails").arg(appName))
+                );
+            }
         }
     }
 
@@ -1360,6 +1497,36 @@ Item {
         component: NiriOverviewOverlay {
             id: niriOverviewOverlay
         }
+    }
+
+    LazyLoader {
+        id: labwcOverviewLoader
+        active: LabwcOverviewService.available
+        component: LabwcOverview {}
+    }
+
+    LazyLoader {
+        id: screenshotOverlayLoader
+        active: ScreenshotService.available
+        component: ScreenshotOverlay {}
+    }
+
+    LazyLoader {
+        id: snowOverlayLoader
+        active: SnowGlassService.available && SnowGlassService.overlayEnabled
+        component: SnowOverlay {}
+    }
+
+    LazyLoader {
+        id: labwcWorkspaceSwitcherLoader
+        active: LabwcOverviewService.available
+        component: WorkspaceSwitcher {}
+    }
+
+    LazyLoader {
+        id: labwcSwitcherLoader
+        active: LabwcSwitcherService.available
+        component: LabwcSwitcher {}
     }
 
     Loader {

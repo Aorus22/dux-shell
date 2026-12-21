@@ -20,6 +20,11 @@ Item {
     readonly property bool overviewActive: CompositorService.isNiri && NiriService.inOverview
     readonly property bool clickThrough: instanceData?.config?.clickThrough ?? false
 
+    // [patch lokal] desktop widget blur (labwc)
+    // Kartu widget jadi kaca kalau blur aktif (saklar yang sama dengan bar/dock).
+    readonly property bool blurRegionWanted: BlurService.enabled && contentShowing
+    // [/patch lokal] desktop widget blur (labwc)
+
     // Unmapping with the widget still in the last buffer leaves a stale image in
     // Hyprland's blur cache behind transparent tiled windows (#2955), so hide the
     // content, present a transparent frame, then unmap.
@@ -58,6 +63,29 @@ Item {
         visible: root.contentShowing || root.surfaceLingering
         color: "transparent"
 
+        // [patch lokal] desktop widget blur (labwc)
+        BackgroundEffect.blurRegion: root.blurRegionWanted ? widgetBlurRegion : null
+
+        /*
+         * Seluas window widget. Compositor memakai alpha kartu sebagai bentuk
+         * kaca, jadi region tidak perlu mengikuti radius kartu.
+         */
+        Region {
+            id: widgetBlurRegion
+            width: widgetWindow.width
+            height: widgetWindow.height
+        }
+
+        onWidthChanged: {
+            if (root.blurRegionWanted)
+                widgetBlurRegion.changed();
+        }
+        onHeightChanged: {
+            if (root.blurRegionWanted)
+                widgetBlurRegion.changed();
+        }
+        // [/patch lokal] desktop widget blur (labwc)
+
         Region {
             id: emptyMask
         }
@@ -86,16 +114,20 @@ Item {
             top: true
         }
 
+        // [patch lokal] snow glass (labwc) — headroom atas agar gundukan salju (y < 0) tidak terpotong batas window
+        readonly property real snowTopPad: ((SettingsData.snowGlassEnabled ?? false) && (SettingsData.snowCapEnabled ?? true) && !(SettingsData.paperModeEnabled ?? false)) ? Math.ceil(Math.max(6.0, Math.min(18.0, (SettingsData.snowCapHeight ?? 8.0) * 1.15))) + 2 : 0
+
         WlrLayershell.margins {
             left: geometry.widgetX
-            top: geometry.widgetY
+            top: Math.max(0, geometry.widgetY - widgetWindow.snowTopPad)
         }
 
         implicitWidth: geometry.widgetWidth
-        implicitHeight: geometry.widgetHeight
+        implicitHeight: geometry.widgetHeight + widgetWindow.snowTopPad
 
         MouseArea {
             anchors.fill: parent
+            anchors.topMargin: widgetWindow.snowTopPad
             enabled: CompositorService.desktopContextMenuEnabled
             acceptedButtons: Qt.RightButton
             onClicked: mouse => PopoutService.desktopContextMenu?.openForWidget(root.screen, geometry.widgetX + mouse.x, geometry.widgetY + mouse.y, root.instanceId)
@@ -104,6 +136,7 @@ Item {
         DesktopWidgetContent {
             id: content
             anchors.fill: parent
+            anchors.topMargin: widgetWindow.snowTopPad
             active: root.widgetEnabled
             visible: root.contentShowing
             pluginId: root.pluginId

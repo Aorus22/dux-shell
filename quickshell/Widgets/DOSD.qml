@@ -152,7 +152,8 @@ PanelWindow {
 
     WindowBlur {
         targetWindow: root
-        surfaceColor: Theme.withAlpha(root.surfaceColor, osdContainer.popupSurfaceAlpha)
+        // [patch lokal] clear-glass-surface v4
+        surfaceColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : root.surfaceColor, osdContainer.popupSurfaceAlpha)
         blurX: shadowBuffer
         blurY: shadowBuffer
         blurWidth: presented ? alignedWidth : 0
@@ -347,7 +348,7 @@ PanelWindow {
             level: Theme.elevationLevel2
             fallbackOffset: Theme.spacingXS
             targetRadius: root.surfaceRadius
-            targetColor: Theme.withAlpha(root.surfaceColor, osdContainer.popupSurfaceAlpha)
+            targetColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : root.surfaceColor, osdContainer.popupSurfaceAlpha)
             borderColor: Theme.outlineVariant
             borderWidth: 0
             shadowEnabled: Theme.elevationEnabled && SettingsData.popoutElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"

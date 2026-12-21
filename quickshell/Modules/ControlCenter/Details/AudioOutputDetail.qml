@@ -35,10 +35,9 @@ Item {
         CacheData.set("audioOutputDevicePins", QmlUtils.togglePinEntry(CacheData.audioOutputDevicePins, "preferredOutput", name, CcMetrics.maxPins));
     }
 
-    DFlickable {
+    // [patch lokal] tanpa flickable dalam: roda mouse diteruskan ke scroll terluar
+    Item {
         anchors.fill: parent
-        contentHeight: column.height
-        clip: true
 
         Column {
             id: column

@@ -654,7 +654,8 @@ function outputNeutralConfig(outputName, outputData, niriSettings, hyprlandSetti
         "scale": outputData.logical?.scale || 1.0,
         "transform": outputData.logical?.transform ?? "Normal",
         "vrr": outputData.vrr_enabled ?? false,
-        "disabled": false
+        // [patch lokal] labwc display modes
+        "disabled": outputData.enabled === false
     };
     switch (compositor) {
     case "niri":
@@ -717,6 +718,7 @@ function outputsDataFromConfigEntry(configEntry, outputs, displayNameMode, compo
             "serial": liveOutput?.serial || "",
             "modes": liveModes,
             "current_mode": currentMode,
+            "enabled": !(cfg.disabled ?? false),
             "vrr_supported": liveOutput?.vrr_supported ?? false,
             "vrr_enabled": cfg.vrr ?? false,
             "logical": {

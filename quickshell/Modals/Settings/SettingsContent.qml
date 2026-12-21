@@ -545,6 +545,8 @@ FocusScope {
             "desktop_widget": "DesktopWidgetTab.qml",
             "audio": "AudioTab.qml",
             "locale": "LocaleTab.qml",
+            // [patch lokal] waydroid settings tab
+            "waydroid": "WaydroidTab.qml",
             "multiplexers": "MuxTab.qml",
             "users": "UsersTab.qml",
             "user_create": "CreateUserTab.qml",

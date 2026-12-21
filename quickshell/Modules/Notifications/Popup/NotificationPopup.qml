@@ -356,7 +356,7 @@ PanelWindow {
     readonly property real maxPopupShadowOffsetXPx: Math.max(Math.abs(Theme.elevationOffsetX(Theme.elevationLevel3)), Math.abs(Theme.elevationOffsetX(Theme.elevationLevel4)))
     readonly property real maxPopupShadowOffsetYPx: Math.max(Math.abs(Theme.elevationOffsetY(Theme.elevationLevel3, 6)), Math.abs(Theme.elevationOffsetY(Theme.elevationLevel4, 8)))
     readonly property bool popupWindowShadowActive: Theme.elevationEnabled && SettingsData.notificationPopupShadowEnabled && !connectedFrameMode
-    readonly property real windowShadowPad: popupWindowShadowActive ? Theme.snap(Math.max(16, maxPopupShadowBlurPx + Math.max(maxPopupShadowOffsetXPx, maxPopupShadowOffsetYPx) + 8), dpr) : 0
+    readonly property real windowShadowPad: popupWindowShadowActive ? Theme.snap(Math.max(16, maxPopupShadowBlurPx + Math.max(maxPopupShadowOffsetXPx, maxPopupShadowOffsetYPx) + 8), dpr) : (((SettingsData.snowGlassEnabled ?? false) && (SettingsData.snowCapEnabled ?? true) && !(SettingsData.paperModeEnabled ?? false) && !connectedFrameMode) ? Theme.snap(16, dpr) : 0)
     readonly property bool bleedsLeft: _frameEdgeSwipeDirection() < 0
     readonly property real edgeBleed: {
         if (isCenterPosition || !CompositorService.frameWindowVisibleForScreen(screen))
@@ -648,7 +648,8 @@ PanelWindow {
             sourceWidth: Math.max(0, content.width - (content.cardInset * 2))
             sourceHeight: Math.max(0, content.height - (content.cardInset * 2))
             targetRadius: win.connectedFrameMode ? Theme.connectedSurfaceRadius : NotificationMetrics.popupRadius
-            targetColor: Theme.notificationFloatingSurface
+            // [patch lokal] paper mode (labwc)
+            targetColor: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.notificationFloatingSurface
             borderColor: win.notificationData && win.notificationData.urgency === NotificationUrgency.Critical ? Theme.withAlpha(Theme.primary, Theme.stateLayerPressed) : Theme.outlineVariant
             borderWidth: win.notificationData && win.notificationData.urgency === NotificationUrgency.Critical ? Theme.outlineWidthFocused : 0
         }
@@ -661,6 +662,14 @@ PanelWindow {
             border.color: win.connectedFrameMode ? Theme.withAlpha(BlurService.borderColor, 0) : BlurService.borderColor
             border.width: win.connectedFrameMode ? 0 : BlurService.borderWidth
             z: 100
+
+            // [patch lokal] snow glass (labwc)
+            SnowSurface {
+                anchors.fill: parent
+                visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && win.cardShown
+                cornerRadius: parent.radius
+                seed: 97.1
+            }
         }
 
         Rectangle {
@@ -669,6 +678,19 @@ PanelWindow {
             anchors.margins: content.cardInset
             radius: win.connectedFrameMode ? Theme.connectedSurfaceRadius : NotificationMetrics.popupRadius
             color: "transparent"
+
+            // [patch lokal] paper mode (labwc)
+            PaperSurface {
+                anchors.fill: parent
+                anchors.margins: -3
+                visible: SettingsData.paperModeEnabled ?? false
+                seed: 91.3
+                roughness: Math.min(4.5, SettingsData.paperTearRoughness ?? 5.0)
+                grainStrength: SettingsData.paperGrain ?? 0.04
+                showTape: SettingsData.paperShowTape ?? true
+                tapeCorner: "topRight"
+                z: -1
+            }
 
             HoverHandler {
                 id: cardHoverHandler

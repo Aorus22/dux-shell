@@ -6,6 +6,7 @@ import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import qs.Common
 import qs.Modules.DDash
+import qs.Modals
 import qs.Services
 import qs.Modules.Settings.DisplayConfig
 
@@ -307,6 +308,83 @@ Item {
         }
 
         target: "control-center"
+    }
+
+    // [patch lokal] overlay screenshot sendiri (GNOME-like)
+    IpcHandler {
+        function open(): string {
+            return ScreenshotService.open("selection")
+                ? "SCREENSHOT_OPEN_SUCCESS" : "SCREENSHOT_OPEN_FAILED";
+        }
+
+        function openMode(mode: string): string {
+            return ScreenshotService.open(mode)
+                ? "SCREENSHOT_OPEN_SUCCESS: " + mode : "SCREENSHOT_OPEN_FAILED";
+        }
+
+        function select(x: string, y: string, w: string, h: string): string {
+            ScreenshotService.setSelection(Number(x), Number(y),
+                Number(w), Number(h));
+            return "SCREENSHOT_SELECT_SUCCESS";
+        }
+
+        function capture(): string {
+            return ScreenshotService.capture()
+                ? "SCREENSHOT_CAPTURE_SUCCESS" : "SCREENSHOT_CAPTURE_FAILED";
+        }
+
+        function cancel(): string {
+            ScreenshotService.cancel();
+            return "SCREENSHOT_CANCEL_SUCCESS";
+        }
+
+        function setCaptureMode(mode: string): string {
+            ScreenshotService.setCaptureMode(mode);
+            return "SCREENSHOT_CAPTURE_MODE: " + ScreenshotService.captureMode;
+        }
+
+        function toggleCursor(): string {
+            ScreenshotService.toggleCursor();
+            return ScreenshotService.includeCursor
+                ? "SCREENSHOT_CURSOR_ON" : "SCREENSHOT_CURSOR_OFF";
+        }
+
+        function setCursor(on: string): string {
+            ScreenshotService.includeCursor = on === "1" || on === "true" || on === "on";
+            return ScreenshotService.includeCursor
+                ? "SCREENSHOT_CURSOR_ON" : "SCREENSHOT_CURSOR_OFF";
+        }
+
+        function record(): string {
+            return ScreenshotService.startRecording()
+                ? "SCREENSHOT_RECORD_SUCCESS" : "SCREENSHOT_RECORD_FAILED";
+        }
+
+        function stop(): string {
+            return ScreenshotService.stopRecording()
+                ? "SCREENSHOT_STOP_SUCCESS" : "SCREENSHOT_STOP_IDLE";
+        }
+
+        function status(): string {
+            return JSON.stringify({
+                active: ScreenshotService.active,
+                visible: ScreenshotService.uiVisible,
+                mode: ScreenshotService.mode,
+                recording: ScreenshotService.recording,
+                chromeHidden: ScreenshotService.chromeHidden,
+                cursor: ScreenshotService.includeCursor,
+                captureMode: ScreenshotService.captureMode,
+                saved: ScreenshotService.lastSavedPath,
+                windows: ScreenshotService.windows.length,
+                hover: ScreenshotService.hoverWindow?.title ?? "",
+                sel: ScreenshotService.selection.x + "," + ScreenshotService.selection.y
+                    + " " + ScreenshotService.selection.w + "x" + ScreenshotService.selection.h
+                    + (ScreenshotService.selectionValid ? "" : " (kosong)"),
+                error: ScreenshotService.lastError
+            });
+        }
+
+        target: "screenshotui"
     }
 
     IpcHandler {
@@ -783,6 +861,133 @@ Item {
         }
 
         target: "hypr"
+    }
+
+
+    IpcHandler {
+        function next(): string {
+            if (!LabwcSwitcherService.available)
+                return "LABWC_SWITCHER_NOT_AVAILABLE";
+            LabwcSwitcherService.next();
+            return "LABWC_SWITCHER_NEXT";
+        }
+
+        function prev(): string {
+            if (!LabwcSwitcherService.available)
+                return "LABWC_SWITCHER_NOT_AVAILABLE";
+            LabwcSwitcherService.prev();
+            return "LABWC_SWITCHER_PREV";
+        }
+
+        function commit(): string {
+            LabwcSwitcherService.commit();
+            return "LABWC_SWITCHER_COMMIT";
+        }
+
+        function cancel(): string {
+            LabwcSwitcherService.cancel();
+            return "LABWC_SWITCHER_CANCEL";
+        }
+
+        target: "labwcSwitcher"
+    }
+
+
+    IpcHandler {
+        function toggle(): string {
+            if (!LabwcOverviewService.available)
+                return "LABWC_OVERVIEW_NOT_AVAILABLE";
+            LabwcOverviewService.toggle();
+            return LabwcOverviewService.overviewOpen
+                ? "LABWC_OVERVIEW_OPEN_SUCCESS"
+                : "LABWC_OVERVIEW_CLOSE_SUCCESS";
+        }
+
+        function close(): string {
+            LabwcOverviewService.close();
+            return "LABWC_OVERVIEW_CLOSE_SUCCESS";
+        }
+
+        function showWorkspace(): string {
+            if (!LabwcOverviewService.available)
+                return "LABWC_OVERVIEW_NOT_AVAILABLE";
+            LabwcOverviewService.showWorkspace();
+            if (LabwcOverviewService.appGridOpen)
+                return "LABWC_OVERVIEW_APPGRID_OPEN";
+            return LabwcOverviewService.overviewOpen && !LabwcOverviewService.closing
+                ? "LABWC_OVERVIEW_OPEN_SUCCESS"
+                : "LABWC_OVERVIEW_CLOSE_SUCCESS";
+        }
+
+        function debug(): string {
+            return LabwcOverviewService.debugState();
+        }
+
+        function closeAppGrid(): string {
+            LabwcOverviewService.closeAppGrid();
+            return LabwcOverviewService.launcherOpen
+                ? "LABWC_OVERVIEW_APPGRID_STILL_OPEN"
+                : "LABWC_OVERVIEW_APPGRID_CLOSED";
+        }
+
+        function progress(value: string): string {
+            LabwcOverviewService.setDebugProgress(Number(value));
+            return "LABWC_OVERVIEW_PROGRESS " + String(LabwcOverviewService.revealProgress);
+        }
+
+        function gestureBeginDebug(): string {
+            LabwcOverviewService.gestureBegin();
+            return "LABWC_OVERVIEW_GESTURE_BEGIN";
+        }
+
+        function gestureMoveDebug(dx: string, dy: string): string {
+            LabwcOverviewService.gestureUpdate(Number(dx), Number(dy));
+            return "LABWC_OVERVIEW_GESTURE " + String(LabwcOverviewService.revealProgress);
+        }
+
+        function gestureEndDebug(): string {
+            LabwcOverviewService.gestureEnd(false);
+            return "LABWC_OVERVIEW_GESTURE_END " + String(LabwcOverviewService.revealProgress);
+        }
+
+        function pageDebug(step: string): string {
+            AppGridPageService.request(Number(step));
+            return "LABWC_OVERVIEW_PAGE " + String(step);
+        }
+
+        function workspaceSwipeDebug(offset: string): string {
+            LabwcOverviewService.setWorkspaceSwipeDebug(Number(offset));
+            return "LABWC_WORKSPACE_SWIPE "
+                + String(LabwcOverviewService.workspaceSwipeIndexOffset);
+        }
+
+        function workspaceSwipeEndDebug(): string {
+            LabwcOverviewService.workspaceSwipeFinish();
+            return "LABWC_WORKSPACE_SWIPE_END";
+        }
+
+        function swipeUp(): string {
+            if (!LabwcOverviewService.available)
+                return "LABWC_OVERVIEW_NOT_AVAILABLE";
+            LabwcOverviewService.swipeUp();
+            if (LabwcOverviewService.appGridOpen)
+                return "LABWC_OVERVIEW_APPGRID_SUCCESS";
+            return LabwcOverviewService.overviewOpen && !LabwcOverviewService.closing
+                ? "LABWC_OVERVIEW_OPEN_SUCCESS"
+                : "LABWC_OVERVIEW_CLOSE_SUCCESS";
+        }
+
+        function swipeDown(): string {
+            if (!LabwcOverviewService.available)
+                return "LABWC_OVERVIEW_NOT_AVAILABLE";
+            const wasLauncher = LabwcOverviewService.launcherOpen;
+            LabwcOverviewService.swipeDown();
+            if (wasLauncher)
+                return "LABWC_OVERVIEW_APPGRID_CLOSED";
+            return "LABWC_OVERVIEW_CLOSE_SUCCESS";
+        }
+
+        target: "labwcOverview"
     }
 
     // ! TODO - remove for v1.6
@@ -2225,5 +2430,24 @@ Item {
         }
 
         target: "powerprofile"
+    }
+
+
+    WindowMenu {
+        id: windowMenu
+    }
+
+    IpcHandler {
+        function open(x: string, y: string, screen: string): string {
+            windowMenu.openAt(parseFloat(x), parseFloat(y), screen);
+            return "WINDOWMENU_OPEN_SUCCESS";
+        }
+
+        function close(): string {
+            windowMenu.hide();
+            return "WINDOWMENU_CLOSE_SUCCESS";
+        }
+
+        target: "windowmenu"
     }
 }

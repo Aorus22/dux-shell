@@ -10,6 +10,8 @@ import "../Modules/ProcessList/ProcessColumns.js" as ProcessColumns
 
 DFloatingWindow {
     id: processListModal
+    // [patch lokal] macos-glass-apps v5
+    surfaceColor: SettingsData.blurEnabled ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(Theme.floatingWindowSurface, SettingsData.glassWindowOpacity ?? 0.80)) : Theme.floatingWindowSurface
     readonly property var log: Log.scoped("ProcessListModal")
 
     property int currentTab: 0
