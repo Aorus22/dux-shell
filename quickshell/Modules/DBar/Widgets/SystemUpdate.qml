@@ -3,6 +3,7 @@ import qs.Common
 import qs.Modules.DBar
 import qs.Modules.Plugins
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 BasePill {
@@ -93,7 +94,7 @@ BasePill {
             Rectangle {
                 width: BarMetrics.badgeSize
                 height: BarMetrics.badgeSize
-                radius: Theme.cornerRadiusFull
+                radius: DesignSystem.badgeRadius >= 999 ? Theme.cornerRadiusFull : DesignSystem.badgeRadius
                 color: Theme.error
                 anchors.right: parent.right
                 anchors.top: parent.top

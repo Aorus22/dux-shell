@@ -3,6 +3,7 @@ import QtQuick.Shapes
 import qs.Common
 import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Widgets
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -27,6 +28,17 @@ Item {
     readonly property real leftRadius: above ? cornerRadii.x : cornerRadii.w
     readonly property real rightRadius: above ? cornerRadii.y : cornerRadii.z
     readonly property color trashColor: overTrash ? Theme.errorContainer : Theme.withAlpha(Theme.error, Theme.stateLayerDrag)
+    readonly property int actionHeight: CcMetrics.isTahoe || CcMetrics.isAdwaita ? Theme.buttonHeightXS + Theme.spacingXXS : Theme.iconButtonSize
+    readonly property bool wideBar: width >= CcMetrics.columnWidth * 6
+    readonly property bool showFinishLabel: wideBar && CcMetrics.isAdwaita
+    readonly property color seamColor: {
+        if (CcMetrics.isTahoe)
+            return Theme.macGlassBorderColor;
+        if (CcMetrics.isPaper)
+            return DesignSystem.borderStrong;
+        return DesignSystem.borderColor;
+    }
+    readonly property real seamY: above ? height - 1 : 0
     // `above` flips y, which also reverses every arc's sweep.
     readonly property string outline: {
         const w = width;
@@ -68,10 +80,37 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeWidth: -1
+            strokeWidth: root.joined ? -1 : CcMetrics.surfaceBorderWidth
+            strokeColor: root.joined ? "transparent" : CcMetrics.surfaceBorderColor
             fillColor: root.backgroundColor
             PathSvg {
                 path: root.outline
+            }
+        }
+    }
+
+    // Crisp style-native joined separator (flat hairline for Adwaita/Tahoe, dashed ink rule for Paper).
+    Shape {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: CcMetrics.sheetPadding
+        anchors.rightMargin: CcMetrics.sheetPadding
+        y: root.seamY
+        height: 1
+        visible: root.joined && !root.trashShown && !CcMetrics.isMaterial
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: root.seamColor
+            strokeWidth: CcMetrics.isPaper ? 1.2 : 1
+            strokeStyle: CcMetrics.isPaper ? ShapePath.DashLine : ShapePath.SolidLine
+            dashPattern: [5, 4]
+            fillColor: "transparent"
+            startX: 0
+            startY: 0.5
+            PathLine {
+                x: Math.max(0, root.width - CcMetrics.sheetPadding * 2)
+                y: 0.5
             }
         }
     }
@@ -113,34 +152,42 @@ Item {
     }
 
     Row {
+        id: startRow
+
         anchors.left: parent.left
         anchors.leftMargin: CcMetrics.sheetPadding
         y: root.actionsY(height)
-        spacing: Theme.spacingS
+        spacing: CcMetrics.isAdwaita ? Theme.spacingXS : Theme.spacingS
         visible: !root.trashShown
 
         DButton {
-            buttonHeight: Theme.iconButtonSize
+            buttonHeight: root.actionHeight
             iconName: "add"
             text: I18n.tr("Add widget")
-            variant: "tonal"
+            variant: CcMetrics.isPaper ? "outlined" : "tonal"
+            maximumWidth: Math.max(Theme.iconButtonSize, root.width - endRow.width - moreButton.width - CcMetrics.sheetPadding * 2 - startRow.spacing - Theme.spacingS * 2)
             onClicked: root.addWidgetRequested()
         }
 
         DActionButton {
             id: moreButton
 
-            buttonSize: Theme.iconButtonSize
+            buttonSize: root.actionHeight
+            circular: !CcMetrics.isAdwaita && !CcMetrics.isPaper
             iconName: "more_horiz"
-            iconSize: CcMetrics.iconBoxIconSize
-            iconColor: Theme.onSecondaryContainer
-            backgroundColor: Theme.secondaryContainer
+            iconSize: CcMetrics.isTahoe ? Math.max(Theme.iconSizeSmall, CcMetrics.iconBoxIconSize - 1) : CcMetrics.iconBoxIconSize
+            iconColor: CcMetrics.isMaterial ? Theme.onSecondaryContainer : CcMetrics.tileInactiveContent
+            backgroundColor: CcMetrics.isMaterial ? Theme.secondaryContainer : (CcMetrics.isTahoe ? Theme.macGlassControlFill : CcMetrics.iconBoxInactiveColor)
+            border.width: CcMetrics.isMaterial ? 0 : (CcMetrics.isPaper ? DesignSystem.borderWidth : (CcMetrics.isTahoe ? 1 : CcMetrics.surfaceBorderWidth))
+            border.color: CcMetrics.isTahoe ? Theme.macGlassBorderColor : (CcMetrics.isPaper ? DesignSystem.borderStrong : CcMetrics.iconBoxInactiveBorderColor)
             tooltipText: I18n.tr("More")
             onClicked: editMenu.openAt(moreButton)
         }
     }
 
     Row {
+        id: endRow
+
         anchors.right: parent.right
         anchors.rightMargin: CcMetrics.sheetPadding
         y: root.actionsY(height)
@@ -148,35 +195,98 @@ Item {
         visible: !root.trashShown
 
         DActionButton {
-            buttonSize: Theme.iconButtonSize
+            buttonSize: root.actionHeight
+            circular: !CcMetrics.isAdwaita && !CcMetrics.isPaper
             iconName: "close"
-            iconSize: CcMetrics.iconBoxIconSize
-            iconColor: Theme.onSurface
-            backgroundColor: Theme.chipSurface
+            iconSize: CcMetrics.isTahoe ? Math.max(Theme.iconSizeSmall, CcMetrics.iconBoxIconSize - 1) : CcMetrics.iconBoxIconSize
+            iconColor: CcMetrics.tileInactiveContent
+            backgroundColor: CcMetrics.isMaterial ? Theme.chipSurface : (CcMetrics.isTahoe ? "transparent" : (CcMetrics.isPaper ? "transparent" : CcMetrics.iconBoxInactiveColor))
+            border.width: CcMetrics.isMaterial ? 0 : (CcMetrics.isPaper ? DesignSystem.borderWidth : (CcMetrics.isTahoe ? 1 : CcMetrics.surfaceBorderWidth))
+            border.color: CcMetrics.isTahoe ? Theme.macGlassBorderColor : (CcMetrics.isPaper ? DesignSystem.borderStrong : CcMetrics.iconBoxInactiveBorderColor)
             tooltipText: I18n.tr("Discard")
             onClicked: root.cancelRequested()
         }
 
-        DActionButton {
-            buttonSize: Theme.iconButtonSize
+        DButton {
+            visible: root.showFinishLabel
+            buttonHeight: root.actionHeight
             iconName: "check"
-            iconSize: CcMetrics.iconBoxIconSize
-            iconColor: Theme.onPrimary
-            backgroundColor: Theme.primary
+            text: I18n.tr("Finish")
+            variant: "filled"
+            onClicked: root.finishRequested()
+        }
+
+        DActionButton {
+            visible: !root.showFinishLabel
+            buttonSize: root.actionHeight
+            circular: !CcMetrics.isPaper
+            iconName: "check"
+            iconSize: CcMetrics.isTahoe ? Math.max(Theme.iconSizeSmall, CcMetrics.iconBoxIconSize - 1) : CcMetrics.iconBoxIconSize
+            iconColor: CcMetrics.isTahoe && CcMetrics.tahoeSemantic ? Theme.primary : Theme.onPrimary
+            backgroundColor: CcMetrics.isTahoe && CcMetrics.tahoeSemantic ? CcMetrics.iconBoxActiveColor : Theme.primary
+            border.width: CcMetrics.isTahoe && CcMetrics.tahoeSemantic ? 1 : (CcMetrics.isPaper ? DesignSystem.borderWidth : 0)
+            border.color: CcMetrics.isPaper ? DesignSystem.borderStrong : CcMetrics.iconBoxActiveBorderColor
             tooltipText: I18n.tr("Finish")
             onClicked: root.finishRequested()
         }
     }
 
-    DIcon {
-        anchors.centerIn: parent
-        name: "delete"
-        size: CcMetrics.iconBoxIconSize
-        filled: root.overTrash
-        color: Theme.error
+    Rectangle {
+        id: trashBadge
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.actionsY(height)
+        width: trashRow.implicitWidth + Theme.spacingM * 2
+        height: root.actionHeight
+        radius: CcMetrics.isPaper ? Math.min(DesignSystem.controlRadius, height / 2) : Theme.fullRadius(width, height)
+        color: CcMetrics.isPaper ? "transparent" : (root.overTrash ? Theme.error : Theme.withAlpha(Theme.errorContainer, 0.92))
+        border.width: !CcMetrics.isPaper && CcMetrics.isTahoe ? 1 : 0
+        border.color: Theme.withAlpha(Theme.error, 0.40)
+        scale: root.overTrash ? 1.04 : 1.0
         visible: root.trashShown
-        Accessible.role: Accessible.Graphic
-        Accessible.name: I18n.tr("Remove")
+
+        PaperCutout {
+            anchors.fill: parent
+            visible: CcMetrics.isPaper
+            fillColor: root.overTrash ? Theme.error : Theme.errorContainer
+            outlined: true
+            seed: 23
+            z: -1
+        }
+
+        Behavior on scale {
+            enabled: CcMetrics.animationsEnabled
+            NumberAnimation {
+                duration: Theme.shortDuration
+                easing.type: Theme.standardEasing
+            }
+        }
+
+        Row {
+            id: trashRow
+
+            anchors.centerIn: parent
+            spacing: Theme.spacingXS
+
+            DIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "delete"
+                size: CcMetrics.iconBoxIconSize
+                filled: root.overTrash
+                color: root.overTrash ? Theme.onError : Theme.onErrorContainer
+                Accessible.role: Accessible.Graphic
+                Accessible.name: I18n.tr("Remove")
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Remove")
+                font.pixelSize: Theme.fontSizeMedium
+                font.weight: CcMetrics.controlFontWeight
+                color: root.overTrash ? Theme.onError : Theme.onErrorContainer
+                Accessible.ignored: true
+            }
+        }
     }
 
     CcMenu {

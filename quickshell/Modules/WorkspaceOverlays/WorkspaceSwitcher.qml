@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
@@ -154,10 +155,10 @@ Scope {
                 y: shadowBuffer + (switcherWindow.shown ? 0 : -6 * switcherWindow.unit)
                 width: switcherWindow.contentWidth
                 height: switcherWindow.contentHeight
-                radius: 10 * switcherWindow.unit
-                color: Theme.withAlpha("#141922", 0.84)
+                radius: PopoutMetrics.surfaceRadius * switcherWindow.unit
+                color: PopoutMetrics.solidSurfaceColor
                 border.width: 1
-                border.color: Theme.withAlpha("#ffffff", 0.14)
+                border.color: PopoutMetrics.solidBorderColor
                 visible: opacity > 0.005
                 opacity: switcherWindow.shown ? 1 : 0
                 scale: switcherWindow.shown ? 1 : 0.94
@@ -196,7 +197,7 @@ Scope {
                         id: cardMask
                         width: switcherWindow.cardWidth
                         height: switcherWindow.cardHeight
-                        radius: 5 * switcherWindow.unit
+                        radius: DesignSystem.chipRadius * switcherWindow.unit
                         visible: false
                         layer.enabled: strip.visible
                     }
@@ -219,10 +220,10 @@ Scope {
                                 readonly property bool isActive: modelData.active
                                 width: switcherWindow.cardWidth
                                 height: switcherWindow.cardHeight
-                                radius: 5 * switcherWindow.unit
-                                color: "#17202d"
+                                radius: DesignSystem.chipRadius * switcherWindow.unit
+                                color: DesignSystem.cardBg
                                 border.width: 1
-                                border.color: Theme.withAlpha("#ffffff", 0.12)
+                                border.color: DesignSystem.borderColor
                                 clip: true
 
                                 Image {
@@ -261,10 +262,10 @@ Scope {
                                         height: Math.max(2, Math.round(rh * card.height))
                                         radius: 1.5
                                         color: modelData.focused
-                                            ? Theme.withAlpha("#ffffff", 0.85)
-                                            : Theme.withAlpha("#d8e3f3", 0.52)
+                                            ? DesignSystem.textColor
+                                            : DesignSystem.textMuted
                                         border.width: 0.5
-                                        border.color: Theme.withAlpha("#0c1118", 0.65)
+                                        border.color: DesignSystem.borderStrong
                                     }
                                 }
                             }
@@ -278,7 +279,7 @@ Scope {
                         y: -1
                         width: switcherWindow.cardWidth
                         height: switcherWindow.cardHeight + 2
-                        radius: 6 * switcherWindow.unit
+                        radius: DesignSystem.chipRadius * switcherWindow.unit
                         color: Theme.withAlpha(Theme.primary, 0.16)
                         border.width: 2 * switcherWindow.unit
                         border.color: Theme.primary

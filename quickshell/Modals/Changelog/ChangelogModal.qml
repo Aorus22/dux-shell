@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -23,6 +24,7 @@ DFloatingWindow {
     }
 
     objectName: "changelogModal"
+    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: I18n.tr("What's New", "changelog window title")
     implicitWidth: modalWidth
     implicitHeight: modalHeight
@@ -117,7 +119,7 @@ DFloatingWindow {
                 Loader {
                     anchors.fill: parent
                     z: -1
-                    active: Theme.elevationEnabled
+                    active: DesignSystem.elevationEnabled && Theme.elevationEnabled
                     sourceComponent: ElevationShadow {
                         level: Theme.elevationLevel3
                         targetColor: notesButton.color

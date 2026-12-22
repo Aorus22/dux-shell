@@ -5,6 +5,7 @@ import Quickshell.Widgets
 import Quickshell.Wayland
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2.Components
 
@@ -63,10 +64,10 @@ LauncherTile {
         ClippingRectangle {
             id: imageContainer
             anchors.fill: parent
-            radius: Theme.cornerRadiusM
-            color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-            border.width: Theme.layerOutlineWidth
-            border.color: Theme.outlineMedium
+            radius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.cardRadius
+            color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+            border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+            border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
 
             ScreencopyView {
                 id: screencopyView
@@ -96,7 +97,7 @@ LauncherTile {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: labelText.implicitHeight + Theme.spacingS * 2
-                color: root.isSelected ? Theme.selectedContainer : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
+                color: root.isSelected ? (DesignSystem.material ? Theme.selectedContainer : DesignSystem.selectedFill) : (DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg)
                 visible: root.item?.name?.length > 0
 
                 StyledText {
@@ -139,8 +140,8 @@ LauncherTile {
                 anchors.margins: Theme.spacingXS
                 width: root.hasScreencopy ? Theme.buttonHeightXS : Theme.buttonHeightS
                 height: root.hasScreencopy ? Theme.buttonHeightXS : Theme.iconSizeSmall
-                radius: root.hasScreencopy ? Theme.fullRadius(width, height) : Theme.cornerRadiusXS
-                color: root.hasScreencopy ? Theme.chipSurface : Theme.withAlpha(Theme.chipSurface, 0)
+                radius: root.hasScreencopy ? Theme.fullRadius(width, height) : DesignSystem.chipRadius
+                color: root.hasScreencopy ? DesignSystem.controlFill : "transparent"
                 visible: attributionImage.status === Image.Ready
 
                 Image {

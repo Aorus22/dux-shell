@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.DCommon.Design
 import Quickshell
 import qs.Common
 import qs.DCommon.Widgets
@@ -466,7 +467,7 @@ FocusScope {
                 Rectangle {
                     anchors.fill: parent
                     color: "transparent"
-                    radius: Theme.cornerRadiusS
+                    radius: DesignSystem.chipRadius
                     border.width: slot.activeFocus ? Theme.focusRingWidth : 0
                     border.color: Theme.focusRingColor
                 }
@@ -524,7 +525,7 @@ FocusScope {
                 width: bounds.width
                 height: bounds.height
                 color: "transparent"
-                radius: Theme.cornerRadiusS
+                radius: DesignSystem.chipRadius
                 border.width: Theme.dividerWidth
                 border.color: root.draggingUnit === modelData ? Theme.primary : Theme.outline
             }

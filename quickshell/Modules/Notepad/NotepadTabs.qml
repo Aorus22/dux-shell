@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Column {
@@ -139,10 +140,18 @@ Column {
                             Rectangle {
                                 id: tabRect
                                 anchors.fill: parent
-                                radius: Theme.cornerRadius
-                                color: isActive ? Theme.selectedContainer : isHovered ? Theme.primaryHoverLight : Theme.withAlpha(Theme.primaryPressed, 0)
-                                border.width: isActive || dragging ? 0 : 1
-                                border.color: dragging ? Theme.primary : Theme.outlineMedium
+                                radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.tabRadius
+                                color: isActive ? (DesignSystem.material ? Theme.selectedContainer : DesignSystem.selectedFill) : isHovered ? (DesignSystem.material ? Theme.primaryHoverLight : DesignSystem.controlFillHover) : (DesignSystem.material ? Theme.withAlpha(Theme.primaryPressed, 0) : "transparent")
+                                border.width: {
+                                    if (dragging)
+                                        return DesignSystem.borderWidth;
+                                    if (DesignSystem.paper)
+                                        return DesignSystem.borderWidth;
+                                    if (DesignSystem.tahoe)
+                                        return isActive ? DesignSystem.borderWidth : 0;
+                                    return isActive ? 0 : DesignSystem.borderWidth;
+                                }
+                                border.color: dragging ? DesignSystem.accentColor : (DesignSystem.paper ? (isActive ? DesignSystem.accentColor : DesignSystem.borderStrong) : (DesignSystem.material ? Theme.outlineMedium : DesignSystem.borderColor))
                                 clip: true
 
                                 Row {
@@ -164,8 +173,8 @@ Column {
                                             return prefix + (modelData.title || "Untitled");
                                         }
                                         font.pixelSize: Theme.fontSizeSmall
-                                        color: isActive ? Theme.onSelectedContainer : Theme.surfaceText
-                                        font.weight: Theme.fontWeightMedium
+                                        color: isActive ? (DesignSystem.material ? Theme.onSelectedContainer : DesignSystem.textColor) : DesignSystem.textColor
+                                        font.weight: DesignSystem.material ? Theme.fontWeightMedium : (isActive ? DesignSystem.controlFontWeight : DesignSystem.bodyFontWeight)
                                         elide: Text.ElideMiddle
                                         maximumLineCount: 1
                                         wrapMode: Text.NoWrap
@@ -226,15 +235,15 @@ Column {
                                         Accessible.name: I18n.tr("Close")
                                         width: 20
                                         height: 20
-                                        radius: Theme.cornerRadius
-                                        color: closeMouseArea.containsMouse ? Theme.surfaceTextHover : Theme.withAlpha(Theme.surfaceTextHover, 0)
+                                        radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                                        color: closeMouseArea.containsMouse ? (DesignSystem.material ? Theme.surfaceTextHover : DesignSystem.hoverFill) : Theme.withAlpha(Theme.surfaceTextHover, 0)
                                         visible: NotepadStorageService.tabs.length > 1 && !delegateItem.editing
                                         anchors.verticalCenter: parent.verticalCenter
 
                                         DIcon {
                                             name: "close"
                                             size: 14
-                                            color: Theme.surfaceTextMedium
+                                            color: DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted
                                             anchors.centerIn: parent
                                         }
 

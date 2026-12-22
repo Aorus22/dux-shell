@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 import "Wellbeing.js" as Wellbeing
@@ -33,11 +34,11 @@ DCard {
     readonly property real peak: Math.max(limitSeconds, ...week.map(day => day.active))
     readonly property var axis: Wellbeing.axis(peak)
     readonly property real columnWidth: pager.width / Wellbeing.weekLength
-    readonly property real barWidth: columnWidth * WellbeingMetrics.barWidthRatio
+    readonly property real barWidth: columnWidth * (DesignSystem.tahoe ? 0.44 : WellbeingMetrics.barWidthRatio)
     readonly property real dayLabelHeight: Theme.fontSizeSmall + Theme.spacingXS
-    readonly property color pastColor: Theme.primaryContainer
-    readonly property color todayColor: Theme.primary
-    readonly property color overColor: Theme.error
+    readonly property color pastColor: DesignSystem.tahoe ? (DesignSystem.tahoeSemantic ? Qt.rgba(0.039, 0.518, 1.0, 0.42) : Theme.macGlassControlFillStrong) : Theme.primaryContainer
+    readonly property color todayColor: DesignSystem.tahoe ? (DesignSystem.tahoeSemantic ? "#0a84ff" : DesignSystem.accentColor) : Theme.primary
+    readonly property color overColor: DesignSystem.tahoe && DesignSystem.tahoeSemantic ? "#ff453a" : Theme.error
     readonly property string rangeText: week.length > 0 ? rangeDate(week[0].date) + " – " + rangeDate(week[week.length - 1].date) : ""
 
     function rangeDate(key) {
@@ -76,7 +77,10 @@ DCard {
 
     onPageCountChanged: showCurrentWeek()
 
-    restRadius: DashMetrics.cardRadius
+    restRadius: DashMetrics.surfaceRadius
+    color: DesignSystem.tahoe ? DashMetrics.panelCardColor : (DesignSystem.material ? surfaceColor : (tinted ? surfaceColor : DesignSystem.cardBg))
+    border.width: DesignSystem.tahoe ? DashMetrics.cardBorderWidth : (DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth)
+    border.color: DesignSystem.tahoe ? DashMetrics.cardBorderColor : (DesignSystem.material ? Theme.outlineMedium : DesignSystem.borderColor)
     pad: Theme.spacingL
     Accessible.role: Accessible.Chart
     Accessible.name: I18n.tr("Weekly screen time", "chart title, screen time per day over the week")
@@ -106,10 +110,11 @@ DCard {
         StyledText {
             width: parent.width
             visible: root.showTitle
-            text: I18n.tr("Weekly screen time", "chart title, screen time per day over the week")
-            font.pixelSize: Theme.fontSizeLarge
-            font.weight: Theme.fontWeightMedium
-            color: root.contentColor
+            text: DesignSystem.tahoe ? I18n.tr("Weekly screen time", "chart title, screen time per day over the week").toUpperCase() : I18n.tr("Weekly screen time", "chart title, screen time per day over the week")
+            font.pixelSize: DesignSystem.tahoe ? Math.max(10, Theme.fontSizeSmall - 1) : Theme.fontSizeLarge
+            font.weight: DesignSystem.tahoe ? Font.DemiBold : Theme.fontWeightMedium
+            font.letterSpacing: DesignSystem.tahoe ? 0.6 : 0
+            color: DesignSystem.tahoe ? DesignSystem.textMuted : root.contentColor
             elide: Text.ElideRight
         }
 
@@ -121,27 +126,77 @@ DCard {
                 id: totalLabel
                 anchors.baseline: caption.baseline
                 text: WellbeingService.formatDuration(root.hoverDay ? root.hoverDay.active : root.total)
-                font.pixelSize: Theme.fontSizeXLarge
-                font.weight: Theme.fontWeightBold
-                color: root.accentColor
+                font.pixelSize: DesignSystem.tahoe ? Theme.fontSizeXLarge + 4 : Theme.fontSizeXLarge
+                font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightBold
+                color: DesignSystem.tahoe ? DesignSystem.textColor : root.accentColor
             }
 
             StyledText {
                 id: caption
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: Theme.spacingXXS
-                text: root.hoverDay ? root.dayLabel(root.hoverDay) : I18n.tr("Total")
+                text: root.hoverDay ? root.dayLabel(root.hoverDay) : (DesignSystem.tahoe ? I18n.tr("This week") : I18n.tr("Total"))
                 font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                font.capitalization: Font.AllUppercase
-                color: root.mutedColor
+                font.weight: DesignSystem.tahoe ? Font.Normal : Theme.fontWeightMedium
+                font.capitalization: DesignSystem.tahoe ? Font.MixedCase : Font.AllUppercase
+                color: DesignSystem.tahoe ? DesignSystem.textMuted : root.mutedColor
             }
 
             Item {
                 width: parent.width - x
                 height: totalLabel.height
 
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: DesignSystem.tahoe
+                    width: navRowTahoe.width + 8
+                    height: 26
+                    radius: height / 2
+                    color: Theme.macGlassControlFill
+                    border.width: 1
+                    border.color: Theme.macGlassBorderColor
+
+                    Row {
+                        id: navRowTahoe
+                        anchors.centerIn: parent
+                        spacing: 2
+
+                        DActionButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            buttonSize: 20
+                            iconName: "chevron_left"
+                            iconColor: DesignSystem.textMuted
+                            enabled: root.page > 0
+                            Accessible.name: I18n.tr("Previous")
+                            onClicked: root.snapTo(root.page - 1, true)
+                        }
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(88, WellbeingMetrics.rangeLabelWidth - 12)
+                            horizontalAlignment: Text.AlignHCenter
+                            text: root.rangeText
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: root.weekOffset === 0 ? Font.DemiBold : Font.Normal
+                            color: DesignSystem.textColor
+                            elide: Text.ElideRight
+                        }
+
+                        DActionButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            buttonSize: 20
+                            iconName: "chevron_right"
+                            iconColor: DesignSystem.textMuted
+                            enabled: root.weekOffset < 0
+                            Accessible.name: I18n.tr("Next")
+                            onClicked: root.snapTo(root.page + 1, true)
+                        }
+                    }
+                }
+
                 DActionButton {
+                    visible: !DesignSystem.tahoe
                     anchors.right: rangeLabel.left
                     anchors.verticalCenter: parent.verticalCenter
                     buttonSize: Theme.buttonHeightXS
@@ -154,6 +209,7 @@ DCard {
 
                 StyledText {
                     id: rangeLabel
+                    visible: !DesignSystem.tahoe
                     anchors.right: nextButton.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: WellbeingMetrics.rangeLabelWidth
@@ -167,6 +223,7 @@ DCard {
 
                 DActionButton {
                     id: nextButton
+                    visible: !DesignSystem.tahoe
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     buttonSize: Theme.buttonHeightXS
@@ -203,7 +260,7 @@ DCard {
                         width: plot.width
                         height: Theme.dividerWidth
                         y: root.yFor(modelData * Wellbeing.secondsPerHour) - height / 2
-                        color: Theme.outlineVariant
+                        color: DesignSystem.tahoe ? DesignSystem.dividerColor : Theme.outlineVariant
                     }
                 }
             }
@@ -264,8 +321,8 @@ DCard {
                                 width: root.barWidth
                                 height: Math.max(0, plot.height - root.yFor(modelData.active))
                                 visible: !modelData.future && modelData.active > 0
-                                topLeftRadius: Theme.cornerRadiusS
-                                topRightRadius: Theme.cornerRadiusS
+                                topLeftRadius: DesignSystem.tahoe ? Math.min(width / 2, 6) : (DesignSystem.material ? Theme.cornerRadiusS : (DesignSystem.paper ? 2 : DesignSystem.fieldRadius))
+                                topRightRadius: topLeftRadius
                                 color: root.barColor(modelData)
                                 opacity: root.hoverIndex === -1 || (root.hoverPage === page.index && root.hoverIndex === index) ? 1 : WellbeingMetrics.dimmedBarOpacity
 
@@ -295,8 +352,8 @@ DCard {
                                     horizontalAlignment: Text.AlignHCenter
                                     text: root.dayLabel(modelData)
                                     font.pixelSize: Theme.fontSizeSmall
-                                    font.weight: modelData.today ? Theme.fontWeightBold : Theme.fontWeightMedium
-                                    color: modelData.today ? root.accentColor : root.mutedColor
+                                    font.weight: modelData.today ? (DesignSystem.tahoe ? Font.DemiBold : Theme.fontWeightBold) : Theme.fontWeightMedium
+                                    color: modelData.today ? (DesignSystem.tahoe ? DesignSystem.textColor : root.accentColor) : (DesignSystem.tahoe ? DesignSystem.textMuted : root.mutedColor)
                                 }
                             }
                         }

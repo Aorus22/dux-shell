@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -9,6 +10,7 @@ DFloatingWindow {
     readonly property var log: Log.scoped("WorkspaceRenameModal")
 
     objectName: "workspaceRenameModal"
+    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: I18n.tr("Rename Workspace")
     minimumSize: Qt.size(400, renameDialog.implicitHeight)
     maximumSize: Qt.size(400, renameDialog.implicitHeight)

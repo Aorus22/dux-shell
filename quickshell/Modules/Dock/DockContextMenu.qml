@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import Quickshell
 import Quickshell.Widgets
 import qs.Common
@@ -211,9 +212,9 @@ DockContextMenuBase {
         Rectangle {
             implicitWidth: Theme.spacingS + windowTitle.implicitWidth + Theme.spacingXS + (minimizeButton.visible ? minimizeButton.width + 2 : 0) + closeButton.width + Theme.spacingXS
             width: parent.width
-            height: 28
-            radius: Theme.cornerRadius
-            color: windowArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+            height: PopoutMetrics.menuItemHeight
+            radius: PopoutMetrics.menuItemRadius
+            color: windowArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
             StyledText {
                 id: windowTitle
@@ -225,7 +226,7 @@ DockContextMenuBase {
                 text: (modelData && modelData.title) ? modelData.title : I18n.tr("(Unnamed)", "dock menu fallback for a window without a title")
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.surfaceText
-                font.weight: Theme.fontWeight
+                font.weight: PopoutMetrics.menuFontWeight
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
             }
@@ -240,8 +241,8 @@ DockContextMenuBase {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 20
                 height: 20
-                radius: Theme.cornerRadiusS
-                color: minimizeMouseArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : "transparent"
+                radius: DesignSystem.chipRadius
+                color: minimizeMouseArea.containsMouse ? DesignSystem.controlFillHover : "transparent"
 
                 DIcon {
                     anchors.centerIn: parent
@@ -275,7 +276,7 @@ DockContextMenuBase {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 20
                 height: 20
-                radius: Theme.cornerRadiusS
+                radius: DesignSystem.chipRadius
                 color: closeMouseArea.containsMouse ? Theme.errorPressed : Theme.withAlpha(Theme.errorPressed, 0)
 
                 DIcon {
@@ -302,7 +303,7 @@ DockContextMenuBase {
             DRipple {
                 id: windowRipple
                 rippleColor: Theme.surfaceText
-                cornerRadius: Theme.cornerRadius
+                cornerRadius: PopoutMetrics.menuItemRadius
             }
 
             MouseArea {
@@ -330,7 +331,7 @@ DockContextMenuBase {
         }
         width: parent.width
         height: 1
-        color: Theme.outlineHeavy
+        color: PopoutMetrics.menuSeparatorColor
     }
 
     Repeater {
@@ -339,9 +340,9 @@ DockContextMenuBase {
         Rectangle {
             implicitWidth: Theme.spacingS * 2 + (actionIcon.visible ? actionIcon.width + Theme.spacingXS : 0) + actionLabel.implicitWidth
             width: parent.width
-            height: 28
-            radius: Theme.cornerRadius
-            color: actionArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+            height: PopoutMetrics.menuItemHeight
+            radius: PopoutMetrics.menuItemRadius
+            color: actionArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
             Item {
                 id: actionIcon
@@ -371,7 +372,7 @@ DockContextMenuBase {
                 text: modelData.name || ""
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.surfaceText
-                font.weight: Theme.fontWeight
+                font.weight: PopoutMetrics.menuFontWeight
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
             }
@@ -379,7 +380,7 @@ DockContextMenuBase {
             DRipple {
                 id: actionRipple
                 rippleColor: Theme.surfaceText
-                cornerRadius: Theme.cornerRadius
+                cornerRadius: PopoutMetrics.menuItemRadius
             }
 
             MouseArea {
@@ -414,7 +415,7 @@ DockContextMenuBase {
                 visible: jumpGroup.index > 0
                 width: parent.width
                 height: 1
-                color: Theme.outlineHeavy
+                color: PopoutMetrics.menuSeparatorColor
             }
 
             Repeater {
@@ -439,7 +440,7 @@ DockContextMenuBase {
         visible: root.settingsJumpGroups.length > 0 && !root.hidePin
         width: parent.width
         height: 1
-        color: Theme.outlineHeavy
+        color: PopoutMetrics.menuSeparatorColor
     }
 
     Rectangle {
@@ -451,16 +452,16 @@ DockContextMenuBase {
         }
         width: parent.width
         height: 1
-        color: Theme.outlineHeavy
+        color: PopoutMetrics.menuSeparatorColor
     }
 
     Rectangle {
         visible: !root.hidePin
         implicitWidth: Theme.spacingS * 2 + pinIcon.width + Theme.spacingXS + pinLabel.implicitWidth
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: pinArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: pinArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: pinIcon
@@ -483,7 +484,7 @@ DockContextMenuBase {
             text: root.appData && root.appData.isPinned ? I18n.tr("Unpin from Dock") : I18n.tr("Pin to Dock")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -491,7 +492,7 @@ DockContextMenuBase {
         DRipple {
             id: pinRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -524,16 +525,16 @@ DockContextMenuBase {
         }
         width: parent.width
         height: 1
-        color: Theme.outlineHeavy
+        color: PopoutMetrics.menuSeparatorColor
     }
 
     Rectangle {
         visible: !root.isDmsWindow && root.desktopEntry && SessionService.nvidiaCommand
         implicitWidth: Theme.spacingS * 2 + nvidiaIcon.width + Theme.spacingXS + nvidiaLabel.implicitWidth
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: nvidiaArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: nvidiaArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: nvidiaIcon
@@ -556,7 +557,7 @@ DockContextMenuBase {
             text: I18n.tr("Launch on dGPU")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -564,7 +565,7 @@ DockContextMenuBase {
         DRipple {
             id: nvidiaRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -586,9 +587,9 @@ DockContextMenuBase {
         visible: root.hasRunningWindow && CompositorService.isLabwc
         implicitWidth: Theme.spacingS * 2 + aotIcon.width + Theme.spacingXS + aotLabel.implicitWidth + (aotCheck.visible ? Theme.spacingS + aotCheck.width : 0)
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: aotArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: aotArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: aotIcon
@@ -611,7 +612,7 @@ DockContextMenuBase {
             text: I18n.tr("Always on Top")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -631,7 +632,7 @@ DockContextMenuBase {
         DRipple {
             id: aotRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -648,9 +649,9 @@ DockContextMenuBase {
         visible: root.hasRunningWindow && CompositorService.isLabwc
         implicitWidth: Theme.spacingS * 2 + snapLeftIcon.width + Theme.spacingXS + snapLeftLabel.implicitWidth + (snapLeftCheck.visible ? Theme.spacingS + snapLeftCheck.width : 0)
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: snapLeftArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: snapLeftArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: snapLeftIcon
@@ -673,7 +674,7 @@ DockContextMenuBase {
             text: I18n.tr("Lock Snap Left")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -693,7 +694,7 @@ DockContextMenuBase {
         DRipple {
             id: snapLeftRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -710,9 +711,9 @@ DockContextMenuBase {
         visible: root.hasRunningWindow && CompositorService.isLabwc
         implicitWidth: Theme.spacingS * 2 + snapRightIcon.width + Theme.spacingXS + snapRightLabel.implicitWidth + (snapRightCheck.visible ? Theme.spacingS + snapRightCheck.width : 0)
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: snapRightArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: snapRightArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: snapRightIcon
@@ -735,7 +736,7 @@ DockContextMenuBase {
             text: I18n.tr("Lock Snap Right")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -755,7 +756,7 @@ DockContextMenuBase {
         DRipple {
             id: snapRightRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -772,16 +773,16 @@ DockContextMenuBase {
         visible: root.hasRunningWindow && CompositorService.isLabwc
         width: parent.width
         height: 1
-        color: Theme.outlineHeavy
+        color: PopoutMetrics.menuSeparatorColor
     }
 
     Rectangle {
         visible: root.hasRunningWindow
         implicitWidth: Theme.spacingS * 2 + winMinIcon.width + Theme.spacingXS + winMinLabel.implicitWidth
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: winMinArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: winMinArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: winMinIcon
@@ -804,7 +805,7 @@ DockContextMenuBase {
             text: I18n.tr("Minimize")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -812,7 +813,7 @@ DockContextMenuBase {
         DRipple {
             id: winMinRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -829,9 +830,9 @@ DockContextMenuBase {
         visible: root.hasRunningWindow
         implicitWidth: Theme.spacingS * 2 + winMaxIcon.width + Theme.spacingXS + winMaxLabel.implicitWidth
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: winMaxArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: winMaxArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: winMaxIcon
@@ -854,7 +855,7 @@ DockContextMenuBase {
             text: I18n.tr("Maximize")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -862,7 +863,7 @@ DockContextMenuBase {
         DRipple {
             id: winMaxRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -879,9 +880,9 @@ DockContextMenuBase {
         visible: root.hasRunningWindow
         implicitWidth: Theme.spacingS * 2 + winFsIcon.width + Theme.spacingXS + winFsLabel.implicitWidth
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
-        color: winFsArea.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(BlurService.hoverColor(Theme.widgetBaseHoverColor), 0)
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
+        color: winFsArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
 
         DIcon {
             id: winFsIcon
@@ -904,7 +905,7 @@ DockContextMenuBase {
             text: I18n.tr("Fullscreen")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -912,7 +913,7 @@ DockContextMenuBase {
         DRipple {
             id: winFsRipple
             rippleColor: Theme.surfaceText
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -929,15 +930,15 @@ DockContextMenuBase {
         visible: root.hasRunningWindow
         width: parent.width
         height: 1
-        color: Theme.outlineHeavy
+        color: PopoutMetrics.menuSeparatorColor
     }
 
     Rectangle {
         visible: root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0))
         implicitWidth: Theme.spacingS * 2 + closeIcon.width + Theme.spacingXS + closeLabel.implicitWidth
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
         color: closeArea.containsMouse ? Theme.errorHover : Theme.withAlpha(Theme.errorHover, 0)
 
         DIcon {
@@ -961,7 +962,7 @@ DockContextMenuBase {
             text: root.appData && root.appData.type === "grouped" ? I18n.tr("Close All Windows") : I18n.tr("Close Window")
             font.pixelSize: Theme.fontSizeSmall
             color: closeArea.containsMouse ? Theme.error : Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -969,7 +970,7 @@ DockContextMenuBase {
         DRipple {
             id: closeRipple
             rippleColor: Theme.error
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {
@@ -992,8 +993,8 @@ DockContextMenuBase {
         visible: root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0))
         implicitWidth: Theme.spacingS * 2 + forceCloseIcon.width + Theme.spacingXS + forceCloseLabel.implicitWidth
         width: parent.width
-        height: 28
-        radius: Theme.cornerRadius
+        height: PopoutMetrics.menuItemHeight
+        radius: PopoutMetrics.menuItemRadius
         color: forceCloseArea.containsMouse ? Theme.errorHover : Theme.withAlpha(Theme.errorHover, 0)
 
         DIcon {
@@ -1017,7 +1018,7 @@ DockContextMenuBase {
             text: I18n.tr("Force Close")
             font.pixelSize: Theme.fontSizeSmall
             color: forceCloseArea.containsMouse ? Theme.error : Theme.surfaceText
-            font.weight: Theme.fontWeight
+            font.weight: PopoutMetrics.menuFontWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -1025,7 +1026,7 @@ DockContextMenuBase {
         DRipple {
             id: forceCloseRipple
             rippleColor: Theme.error
-            cornerRadius: Theme.cornerRadius
+            cornerRadius: PopoutMetrics.menuItemRadius
         }
 
         MouseArea {

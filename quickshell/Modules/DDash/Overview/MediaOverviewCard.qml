@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell.Services.Mpris
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.DDash
@@ -110,17 +111,17 @@ Card {
 
             MediaArtwork {
                 anchors.fill: parent
-                cornerRadius: Theme.cornerRadius
+                cornerRadius: DashMetrics.cardRadius
                 placeholderIconSize: Theme.iconSizeMedium
                 artUrl: root.artUrl
             }
 
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.cornerRadius
+                radius: DashMetrics.cardRadius
                 color: "transparent"
-                border.width: Theme.layerOutlineWidth
-                border.color: Theme.outlineVariant
+                border.width: DashMetrics.cardBorderWidth
+                border.color: DashMetrics.cardBorderColor
             }
         }
 
@@ -130,7 +131,7 @@ Card {
             anchors.top: parent.top
             width: root.showArtwork ? Math.max(0, Math.min(DashMetrics.overviewArtHero, parent.width / 3, seekBlock.y - Theme.spacingM)) : 0
             height: width
-            artStyle: root.options.artStyle
+            artStyle: DesignSystem.tahoe ? "tahoe" : root.options.artStyle
             playing: root.playing
             live: root.live
             visible: root.showArtwork
@@ -139,6 +140,15 @@ Card {
                 anchors.fill: parent
                 cornerRadius: 0
                 artUrl: root.artUrl
+            }
+
+            Rectangle {
+                visible: DesignSystem.tahoe
+                anchors.fill: parent
+                radius: artwork.radius
+                color: "transparent"
+                border.width: 1
+                border.color: Theme.macGlassBorderColor
             }
         }
 
@@ -159,9 +169,9 @@ Card {
                 fontToken: root.options.titleFont ?? MediaOptions.defaultTitleFont
                 font.pixelSize: root.compact ? Theme.fontSizeMedium : Theme.fontSizeLarge
                 // The regular weight selects the variable font, so the title axes apply, see BentoChrome.
-                font.weight: root.bento ? Font.Normal : Theme.fontWeightMedium
-                font.variableAxes: root.bento ? DashMetrics.mediaTitleFontAxes : ({})
-                color: root.contentColor
+                font.weight: DesignSystem.tahoe ? Font.DemiBold : (root.bento ? Font.Normal : Theme.fontWeightMedium)
+                font.variableAxes: !DesignSystem.tahoe && root.bento ? DashMetrics.mediaTitleFontAxes : ({})
+                color: DesignSystem.tahoe ? DesignSystem.textColor : root.contentColor
                 elide: Text.ElideRight
                 maximumLineCount: root.showArtwork ? 2 : 1
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -195,13 +205,14 @@ Card {
                 id: seekbar
                 focusRingColor: MediaAccentService.focusRing
                 width: parent.width
-                height: root.bento ? DashMetrics.overviewSeekExpressiveHeight : DashMetrics.overviewSeekHeight
+                height: DesignSystem.tahoe ? 12 : (root.bento ? DashMetrics.overviewSeekExpressiveHeight : DashMetrics.overviewSeekHeight)
                 activePlayer: root.activePlayer
                 stableLength: MprisController.activePlayerStableLength
-                accentColor: root.accent
-                accentTrackColor: root.bento ? MediaAccentService.accentRail : MediaAccentService.accentTrack
-                accentSubtleColor: MediaAccentService.accentSubtle
-                showHandle: root.bento
+                forceFlat: DesignSystem.tahoe
+                accentColor: DesignSystem.tahoe ? DesignSystem.textColor : root.accent
+                accentTrackColor: DesignSystem.tahoe ? Theme.macGlassControlFillStrong : (root.bento ? MediaAccentService.accentRail : MediaAccentService.accentTrack)
+                accentSubtleColor: DesignSystem.tahoe ? Qt.rgba(DesignSystem.textColor.r, DesignSystem.textColor.g, DesignSystem.textColor.b, 0.5) : MediaAccentService.accentSubtle
+                showHandle: !DesignSystem.tahoe && root.bento
                 handleSize: DashMetrics.overviewSeekHandleSize
                 handleDragWidth: DashMetrics.overviewSeekHandleDragWidth
                 handleDragHeight: DashMetrics.overviewSeekHandleDragHeight
@@ -215,21 +226,21 @@ Card {
                 target: seekbar
                 property: "waveLineWidth"
                 value: DashMetrics.overviewSeekLineWidth
-                when: root.bento
+                when: root.bento && !DesignSystem.tahoe
             }
 
             Binding {
                 target: seekbar
                 property: "waveAmplitude"
                 value: DashMetrics.overviewSeekAmplitude
-                when: root.bento
+                when: root.bento && !DesignSystem.tahoe
             }
 
             Binding {
                 target: seekbar
                 property: "wavelength"
                 value: DashMetrics.overviewSeekWavelength
-                when: root.bento
+                when: root.bento && !DesignSystem.tahoe
             }
 
             MediaTimeLabel {
@@ -277,16 +288,16 @@ Card {
                         return DashMetrics.overviewPlayWidth;
                     return (parent.width - transport.spacing * 2) / 2;
                 }
-                variant: "filled"
+                variant: DesignSystem.tahoe ? "standard" : "filled"
                 checkable: true
                 checked: root.playing
-                iconFilled: root.bento
-                radius: Theme.buttonRadius(width, height, buttonSize, pressed, true)
+                iconFilled: root.bento || DesignSystem.tahoe
+                radius: DesignSystem.tahoe ? height / 2 : (DesignSystem.material ? Theme.buttonRadius(width, height, buttonSize, pressed, true) : DesignSystem.controlRadiusFor(height, DesignSystem.pillControls))
                 iconName: root.playing ? "pause" : "play_arrow"
                 Accessible.name: root.playing ? I18n.tr("Pause") : I18n.tr("Play")
                 enabled: !!root.activePlayer?.canTogglePlaying
-                contentColor: root.bento ? MediaAccentService.onAccentSecondaryContainer : MediaAccentService.onAccentContainer
-                containerColor: root.bento ? MediaAccentService.accentSecondaryContainer : MediaAccentService.accentContainer
+                contentColor: DesignSystem.material ? (root.bento ? MediaAccentService.onAccentSecondaryContainer : MediaAccentService.onAccentContainer) : (DesignSystem.tahoe ? DesignSystem.textColor : DesignSystem.onAccentColor)
+                containerColor: DesignSystem.material ? (root.bento ? MediaAccentService.accentSecondaryContainer : MediaAccentService.accentContainer) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.accentColor)
                 onClicked: root.activePlayer.togglePlaying()
             }
 
@@ -296,11 +307,11 @@ Card {
                 anchors.bottom: parent.bottom
                 size: transport.medium ? "m" : "s"
                 width: transport.stacked ? (parent.width - transport.spacing) / 2 : (parent.width - playButton.width - transport.spacing * 2) / 2
-                variant: root.bento ? "tonal" : "standard"
-                radius: Theme.buttonRadius(width, height, buttonSize, pressed, true)
-                containerColor: root.bento ? MediaAccentService.accentContainer : MediaAccentService.accentSecondaryContainer
-                contentColor: root.bento ? MediaAccentService.onAccentContainer : Theme.onSecondaryContainer
-                iconFilled: root.bento
+                variant: DesignSystem.tahoe ? "standard" : (root.bento ? "tonal" : "standard")
+                radius: DesignSystem.tahoe ? height / 2 : (DesignSystem.material ? Theme.buttonRadius(width, height, buttonSize, pressed, true) : DesignSystem.controlRadiusFor(height, DesignSystem.pillControls))
+                containerColor: DesignSystem.material ? (root.bento ? MediaAccentService.accentContainer : MediaAccentService.accentSecondaryContainer) : (DesignSystem.tahoe ? "transparent" : DesignSystem.controlFill)
+                contentColor: DesignSystem.material ? (root.bento ? MediaAccentService.onAccentContainer : Theme.onSecondaryContainer) : DesignSystem.textColor
+                iconFilled: root.bento || DesignSystem.tahoe
                 iconName: "skip_previous"
                 Accessible.name: I18n.tr("Previous")
                 enabled: !!root.activePlayer?.canGoPrevious || (!!root.activePlayer?.canSeek && root.activePlayer.position > 8)
@@ -316,7 +327,7 @@ Card {
                 width: previousButton.width
                 variant: previousButton.variant
                 round: previousButton.round
-                radius: Theme.buttonRadius(width, height, buttonSize, pressed, true)
+                radius: previousButton.radius
                 containerColor: previousButton.containerColor
                 contentColor: previousButton.contentColor
                 iconFilled: previousButton.iconFilled

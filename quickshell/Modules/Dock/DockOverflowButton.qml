@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets
 
@@ -22,7 +23,7 @@ Item {
         anchors.centerIn: parent
         width: actualIconSize
         height: actualIconSize
-        radius: Theme.cornerRadius
+        radius: DesignSystem.controlRadiusFor(height, false)
         color: Theme.withAlpha(Theme.primary, mouseArea.containsMouse ? 0.2 : 0.1)
 
         Behavior on color {
@@ -56,7 +57,7 @@ Item {
         anchors.topMargin: -4
         width: Math.max(18, badgeText.width + 8)
         height: 18
-        radius: 9
+        radius: DesignSystem.badgeRadius
         color: Theme.primary
         z: 10
 

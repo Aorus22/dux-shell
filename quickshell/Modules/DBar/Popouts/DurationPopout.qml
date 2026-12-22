@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modules.DBar.Widgets
 import qs.Modules.Notifications
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -57,7 +58,7 @@ DPopout {
                 Column {
                     id: optionList
                     width: parent.width
-                    spacing: Theme.groupedListGap
+                    spacing: DesignSystem.groupedListGap
 
                     Repeater {
                         id: optionRepeater
@@ -68,8 +69,10 @@ DPopout {
                             required property int index
 
                             width: optionList.width
+                            implicitHeight: DesignSystem.listItemHeight
                             firstInGroup: index === 0
                             lastInGroup: index === optionRepeater.count - 1 && !root.presets.active
+                            surfaceColor: DesignSystem.tahoe ? Theme.macGlassControlFill : Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
                             Accessible.name: modelData.label
                             onClicked: {
                                 root.presets.selectPreset(modelData);
@@ -93,10 +96,11 @@ DPopout {
                     DListItem {
                         id: turnOffRow
                         width: optionList.width
-                        implicitHeight: Theme.listItemTwoLineHeight
+                        implicitHeight: DesignSystem.listItemTwoLineHeight
                         visible: root.presets.active
                         firstInGroup: false
                         lastInGroup: true
+                        surfaceColor: DesignSystem.tahoe ? Theme.macGlassControlFill : Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
                         Accessible.name: I18n.tr("Turn off now")
                         onClicked: {
                             root.presets.turnOff();
@@ -128,7 +132,7 @@ DPopout {
                                 StyledText {
                                     text: I18n.tr("Turn off now")
                                     font.pixelSize: Theme.fontSizeMedium
-                                    font.weight: Theme.fontWeightMedium
+                                    font.weight: DesignSystem.controlFontWeight
                                     color: Theme.error
                                 }
 

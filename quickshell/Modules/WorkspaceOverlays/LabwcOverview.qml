@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
@@ -200,12 +201,12 @@ Scope {
                 ? Math.max(0.08, Math.min(0.32, Theme.popupTransparency))
                 : Math.max(0.28, Math.min(0.45, Theme.popupTransparency * 0.55))
             readonly property real gridGlassOpacity: (Theme.blurLayersActive
-                    && !(SettingsData.paperModeEnabled ?? false))
+                    && !overviewWindow.paperMode)
                 ? Math.max(0, Math.min(1, appPageProgress / 0.85))
                 : 0
             readonly property bool gridGlassActive: activeRender
                 && Theme.blurLayersActive
-                && !(SettingsData.paperModeEnabled ?? false)
+                && !overviewWindow.paperMode
                 && appPageProgress > 0.005
             onGridGlassActiveChanged: {
                 if (gridGlassActive) {
@@ -258,7 +259,7 @@ Scope {
             readonly property real cardAreaBottom: dockHeight + 24 * unit
             readonly property real cardTargetScale: Math.max(0.55, Math.min(0.74,
                 (height - cardAreaTop - cardAreaBottom) / Math.max(1, height)))
-            readonly property real cardTargetRadius: (22 * unit) / Math.max(0.2, cardTargetScale)
+            readonly property real cardTargetRadius: (DesignSystem.popupRadius * unit) / Math.max(0.2, cardTargetScale)
             readonly property real cardScale: 1 - (1 - cardTargetScale) * progress
             readonly property real cardWidth: width * cardScale
             readonly property real cardHeight: height * cardScale
@@ -423,7 +424,7 @@ Scope {
             onWallpaperFilePathChanged: _refreshWallpaperLuminance()
             Component.onCompleted: _refreshWallpaperLuminance()
             readonly property real effectiveAppListLuminance: {
-                if (SettingsData.paperModeEnabled ?? false)
+                if (overviewWindow.paperMode)
                     return Theme.isLightMode ? 0.85 : 0.05;
                 if (Theme.blurLayersActive) {
                     const a = gridGlassTintAlpha;
@@ -484,7 +485,7 @@ Scope {
             }
 
             // [local patch] Pre-baked GPU torn-paper mask & card textures (zero CPU Shapes/Canvas on swipe)
-            readonly property bool paperMode: SettingsData.paperModeEnabled ?? false
+            readonly property bool paperMode: DesignSystem.paper || (SettingsData.paperModeEnabled ?? false)
             readonly property var tilePaperMasks: [tilePaperMask0, tilePaperMask1, tilePaperMask2, tilePaperMask3]
 
             Image {
@@ -584,7 +585,7 @@ Scope {
                 // GNOME Overview backdrop (DMS theme in glass mode, warm kraft paper in Paper Mode).
                 Rectangle {
                     anchors.fill: parent
-                    color: (SettingsData.paperModeEnabled ?? false) ? (Theme.isLightMode ? "#E5DCC5" : "#171B21") : Theme.background
+                    color: overviewWindow.paperMode ? (Theme.isLightMode ? "#E5DCC5" : "#171B21") : Theme.background
                     opacity: Math.min(1, overviewWindow.progress * 1.4)
                         * (1 - overviewWindow.gridGlassOpacity)
                 }
@@ -593,15 +594,15 @@ Scope {
                 // so compositor blur stays full even at low popupTransparency.
                 Rectangle {
                     anchors.fill: parent
-                    visible: Theme.blurLayersActive && !(SettingsData.paperModeEnabled ?? false)
+                    visible: Theme.blurLayersActive && !overviewWindow.paperMode
                     color: Theme.withAlpha(overviewWindow.gridGlassBaseColor, overviewWindow.gridGlassTintAlpha)
                     opacity: overviewWindow.gridGlassOpacity
                 }
                 // Fallback when compositor blur is disabled or Paper Mode is active.
                 Rectangle {
                     anchors.fill: parent
-                    visible: !Theme.blurLayersActive || (SettingsData.paperModeEnabled ?? false)
-                    color: (SettingsData.paperModeEnabled ?? false)
+                    visible: !Theme.blurLayersActive || overviewWindow.paperMode
+                    color: overviewWindow.paperMode
                         ? Theme.withAlpha(Theme.isLightMode ? "#E8DFC8" : "#1E232A", 0.92)
                         : Theme.withAlpha(Theme.surfaceContainer, 0.72)
                     opacity: overviewWindow.appPageProgress
@@ -698,9 +699,9 @@ Scope {
                                     Rectangle {
                                         id: desktopCard
                                         anchors.fill: parent
-                                        radius: (SettingsData.paperModeEnabled ?? false) ? 0 : page.cardRadius
-                                        color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.surfaceContainerLowest
-                                        clip: !(SettingsData.paperModeEnabled ?? false)
+                                        radius: overviewWindow.paperMode ? 0 : page.cardRadius
+                                        color: overviewWindow.paperMode ? "transparent" : Theme.surfaceContainerLowest
+                                        clip: !overviewWindow.paperMode
 
                                         Image {
                                             anchors.fill: parent
@@ -721,13 +722,13 @@ Scope {
                                         }
                                         Rectangle {
                                             anchors.fill: parent
-                                            visible: !(SettingsData.paperModeEnabled ?? false)
+                                            visible: !overviewWindow.paperMode
                                             radius: page.cardRadius
                                             color: Theme.withAlpha("#000000", 0.22 * overviewWindow.progress)
                                         }
                                         Rectangle {
                                             anchors.fill: parent
-                                            visible: !(SettingsData.paperModeEnabled ?? false)
+                                            visible: !overviewWindow.paperMode
                                             radius: page.cardRadius
                                             color: "transparent"
                                             border.width: overviewWindow.progress > 0.05 ? 2 : 0
@@ -884,7 +885,7 @@ Scope {
                                                         id: preview
                                                         anchors.fill: parent
                                                         radius: overviewWindow.paperMode ? 0 : (10 * overviewWindow.unit * tile.morphT)
-                                                        color: overviewWindow.paperMode ? "transparent" : "#1b1f26"
+                                                        color: overviewWindow.paperMode ? "transparent" : DesignSystem.cardBg
                                                         border.width: overviewWindow.paperMode ? 0 : (windowData.focused || tile.hovered ? 2 : 1)
                                                         border.color: tile.hovered
                                                             ? Theme.withAlpha("#ffffff", 0.72 * tile.chromeAlpha)
@@ -951,12 +952,12 @@ Scope {
                                                         y: preview.height - 24 * overviewWindow.unit
                                                         width: 48 * overviewWindow.unit
                                                         height: width
-                                                        radius: 12 * overviewWindow.unit
-                                                        color: (SettingsData.paperModeEnabled ?? false)
+                                                        radius: DesignSystem.cardRadius * overviewWindow.unit
+                                                        color: overviewWindow.paperMode
                                                             ? (Theme.isLightMode ? "#F3ECDC" : "#272D35")
                                                             : Theme.withAlpha("#161b24", 0.92)
                                                         border.width: 1
-                                                        border.color: (SettingsData.paperModeEnabled ?? false)
+                                                        border.color: overviewWindow.paperMode
                                                             ? (Theme.isLightMode ? "#C5B9A0" : "#39414B")
                                                             : Theme.withAlpha("#ffffff", 0.22)
                                                         opacity: tile.chromeAlpha
@@ -983,9 +984,9 @@ Scope {
                                                         anchors.rightMargin: -10 * overviewWindow.unit
                                                         z: 10
                                                         color: closeMouse.containsMouse ? "#e5534b"
-                                                            : ((SettingsData.paperModeEnabled ?? false) ? (Theme.isLightMode ? "#E5DCC5" : "#272D35") : "#2b303a")
+                                                            : (overviewWindow.paperMode ? (Theme.isLightMode ? "#E5DCC5" : "#272D35") : "#2b303a")
                                                         border.width: 1
-                                                        border.color: (SettingsData.paperModeEnabled ?? false)
+                                                        border.color: overviewWindow.paperMode
                                                             ? (Theme.isLightMode ? "#B7A98E" : "#4A525C")
                                                             : Theme.withAlpha("#ffffff", 0.28)
                                                         visible: tile.hovered && !overviewWindow.dragActive
@@ -997,7 +998,7 @@ Scope {
                                                             size: 16 * overviewWindow.unit
                                                             color: closeMouse.containsMouse
                                                                 ? "white"
-                                                                : ((SettingsData.paperModeEnabled ?? false) ? "#2E2A25" : "white")
+                                                                : (PopoutMetrics.tooltipTextColor)
                                                         }
                                                         MouseArea {
                                                             id: closeMouse
@@ -1015,14 +1016,10 @@ Scope {
                                                         width: Math.min(tile.width + 60 * overviewWindow.unit,
                                                             titleLabel.implicitWidth + 28 * overviewWindow.unit)
                                                         height: 28 * overviewWindow.unit
-                                                        radius: height / 2
-                                                        color: (SettingsData.paperModeEnabled ?? false)
-                                                            ? "#F3ECDC"
-                                                            : Theme.withAlpha("#0e131b", 0.9)
+                                                        radius: PopoutMetrics.tooltipRadius
+                                                        color: PopoutMetrics.tooltipColor
                                                         border.width: 1
-                                                        border.color: (SettingsData.paperModeEnabled ?? false)
-                                                            ? "#C5B9A0"
-                                                            : Theme.withAlpha("#ffffff", 0.14)
+                                                        border.color: PopoutMetrics.tooltipBorderColor
                                                         visible: tile.hovered && !overviewWindow.dragActive
                                                             && overviewWindow.progress > 0.85
                                                         StyledText {
@@ -1030,7 +1027,7 @@ Scope {
                                                             anchors.centerIn: parent
                                                             width: parent.width - 20 * overviewWindow.unit
                                                             text: tile.windowData.title || tile.windowData.appId || "Window"
-                                                            color: (SettingsData.paperModeEnabled ?? false) ? "#2E2A25" : "white"
+                                                            color: PopoutMetrics.tooltipTextColor
                                                             font.pixelSize: Math.round(14.5 * overviewWindow.unit)
                                                             renderType: Text.CurveRendering
                                                             renderTypeQuality: Text.VeryHighRenderTypeQuality
@@ -1168,7 +1165,7 @@ Scope {
                         id: stripCardMask
                         width: workspaceStripHolder.cardWidth
                         height: workspaceStripHolder.cardHeight
-                        radius: 5 * overviewWindow.unit
+                        radius: DesignSystem.chipRadius * overviewWindow.unit
                         visible: false
                         layer.enabled: overviewWindow.activeRender
                     }
@@ -1198,8 +1195,8 @@ Scope {
                                 }
                                 width: workspaceStripHolder.cardWidth
                                 height: workspaceStripHolder.cardHeight
-                                radius: 5 * overviewWindow.unit
-                                color: "#17202d"
+                                radius: DesignSystem.chipRadius * overviewWindow.unit
+                                color: DesignSystem.cardBg
                                 border.width: ((staticActive && !root.service.workspaceSwipeVisible)
                                     || target ? 2 : 1) * overviewWindow.unit
                                 border.color: target ? "#ffffff"
@@ -1276,7 +1273,7 @@ Scope {
                         y: 0
                         width: workspaceStripHolder.cardWidth
                         height: workspaceStripHolder.cardHeight
-                        radius: 5 * overviewWindow.unit
+                        radius: DesignSystem.chipRadius * overviewWindow.unit
                         color: Theme.withAlpha(Theme.primary, 0.16)
                         border.width: 2 * overviewWindow.unit
                         border.color: Theme.primary
@@ -1594,7 +1591,7 @@ Scope {
                     Rectangle {
                         anchors.fill: parent
                         radius: 8 * overviewWindow.unit
-                        color: "#1b2029"
+                        color: DesignSystem.cardBg
                         border.width: 2
                         border.color: overviewWindow.hoverWorkspace > 0
                             ? Theme.primary : Theme.withAlpha("#ffffff", 0.5)

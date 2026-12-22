@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.DCommon.Design
 import qs.Modules.ControlCenter
 import qs.DCommon.Widgets
 
@@ -22,6 +23,7 @@ CcTile {
     readonly property string countText: toplevels.length === 1 ? I18n.tr("%1 window", "singular, %1 is 1, open windows in the control center").arg(1) : I18n.tr("%1 windows", "plural, %1 is a count of open windows in the control center").arg(toplevels.length)
 
     opensPage: true
+    accentRole: "primary"
     iconName: widgetDef?.icon ?? ""
     title: widgetDef?.text ?? ""
     subtitle: countText
@@ -94,8 +96,10 @@ CcTile {
 
                         width: body.iconBox
                         height: width
-                        radius: Theme.fullRadius(width, height)
+                        radius: CcMetrics.isPaper ? Math.min(DesignSystem.controlRadius, width / 2) : Theme.fullRadius(width, height)
                         color: CcMetrics.iconBoxInactiveColor
+                        border.width: CcMetrics.isPaper ? DesignSystem.borderWidth : (CcMetrics.isTahoe ? DesignSystem.borderWidth : 0)
+                        border.color: CcMetrics.isPaper ? DesignSystem.borderStrong : CcMetrics.iconBoxInactiveBorderColor
 
                         CcAppIcon {
                             anchors.centerIn: parent

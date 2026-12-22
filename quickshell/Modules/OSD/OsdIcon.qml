@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Loader {
@@ -7,8 +8,8 @@ Loader {
 
     property string iconName: ""
     property string label: ""
-    property color iconColor: Theme.onSecondaryContainer
-    property color backgroundColor: Theme.secondaryContainer
+    property color iconColor: DesignSystem.material ? Theme.onSecondaryContainer : DesignSystem.textColor
+    property color backgroundColor: DesignSystem.material ? Theme.secondaryContainer : DesignSystem.controlFill
     property bool filled: false
     property bool tonal: true
     property bool interactive: false
@@ -41,7 +42,7 @@ Loader {
         id: indicator
 
         Rectangle {
-            radius: Theme.fullRadius(width, height)
+            radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.controlRadiusFor(height, false)
             color: !root.tonal ? "transparent" : root.available ? root.backgroundColor : Theme.onSurface_12
 
             DIcon {

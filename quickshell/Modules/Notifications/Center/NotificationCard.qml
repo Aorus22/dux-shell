@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.Notifications
@@ -24,14 +25,14 @@ Item {
     property real bottomRoundness: 0
     property real contentOpacity: 1
     property real swipeBleed: 0
-    readonly property color cardSurfaceColor: Theme.foregroundColor(nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root))
-    readonly property color cardChipColor: nested ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerFocus) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
+    readonly property color cardSurfaceColor: DesignSystem.material ? Theme.foregroundColor(nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root)) : (nested ? DesignSystem.controlFill : DesignSystem.cardBg)
+    readonly property color cardChipColor: DesignSystem.material ? (nested ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerFocus) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))) : DesignSystem.controlFill
     readonly property real expandedTargetHeight: {
         let total = groupHeader.height;
         for (const child of expandedContent.children) {
             if (child.targetHeight === undefined)
                 continue;
-            total += Theme.groupedListGap + child.targetHeight;
+            total += NotificationMetrics.cardGap + child.targetHeight;
         }
         return total;
     }
@@ -120,16 +121,16 @@ Item {
         width: parent.width
         visible: root.expanded
         opacity: root.contentOpacity
-        spacing: Theme.groupedListGap
+        spacing: NotificationMetrics.cardGap
 
         Rectangle {
             id: groupHeader
             width: parent.width
             height: NotificationMetrics.cardPadding * 2 + NotificationMetrics.controlSize
-            radius: Theme.groupedListOuterRadius
+            radius: NotificationMetrics.cardOuterRadius
             color: "transparent"
-            border.width: root.keyboardNavigationActive && root.isGroupSelected ? Theme.focusRingWidth : 0
-            border.color: Theme.focusRingColor
+            border.width: root.keyboardNavigationActive && root.isGroupSelected ? DesignSystem.focusedBorderWidth : 0
+            border.color: DesignSystem.material ? Theme.focusRingColor : DesignSystem.focusedBorderColor
             StyledText {
                 anchors.left: parent.left
                 anchors.leftMargin: NotificationMetrics.cardPadding
@@ -137,8 +138,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.notificationGroup?.appName || ""
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
-                color: Theme.primary
+                font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                color: DesignSystem.accentColor
                 elide: Text.ElideRight
             }
             Row {

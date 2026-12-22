@@ -7,6 +7,7 @@ import Quickshell
 import qs.Common
 import qs.Modals.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -129,8 +130,6 @@ DModal {
     visible: false
     modalWidth: 600
     modalHeight: 600
-    backgroundColor: Theme.floatingWindowSurface
-    enableShadow: true
     keepContentLoaded: true
 
     onBackgroundClicked: hide()
@@ -283,7 +282,8 @@ DModal {
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.tr("%1 Sessions", "session manager title, %1 is the terminal multiplexer name").arg(MuxService.displayName)
                     font.pixelSize: Theme.fontSizeLarge + 4
-                    color: Theme.surfaceText
+                    font.weight: DesignSystem.headerFontWeight
+                    color: DesignSystem.textColor
                 }
 
                 StyledText {
@@ -298,7 +298,7 @@ DModal {
                         return activePart + ", " + filteredPart;
                     }
                     font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceVariantText
+                    color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                 }
             }
 
@@ -321,10 +321,10 @@ DModal {
             Rectangle {
                 width: parent.width
                 height: 56
-                radius: Theme.cornerRadius
-                color: muxModal.selectedIndex === -1 ? Theme.selectedContainer : (newMouse.containsMouse ? Theme.foregroundColor(Theme.chipSurface, true) : Theme.floatingWindowNestedSurface)
-                border.width: Theme.layerOutlineWidth
-                border.color: Theme.outlineMedium
+                radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+                color: muxModal.selectedIndex === -1 ? (DesignSystem.material ? Theme.selectedContainer : DesignSystem.selectedFill) : (newMouse.containsMouse ? (DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface, true) : DesignSystem.cardHover) : (DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.cardBg))
+                border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+                border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
 
                 RowLayout {
                     anchors.fill: parent
@@ -335,14 +335,14 @@ DModal {
                     Rectangle {
                         Layout.preferredWidth: 40
                         Layout.preferredHeight: 40
-                        radius: Theme.fullRadius(width, height)
-                        color: Theme.primaryContainer
+                        radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.controlRadiusFor(height, false)
+                        color: DesignSystem.material ? Theme.primaryContainer : DesignSystem.accentColor
 
                         DIcon {
                             anchors.centerIn: parent
                             name: "add"
                             size: Theme.iconSize
-                            color: Theme.accentOnPrimaryContainer
+                            color: DesignSystem.material ? Theme.accentOnPrimaryContainer : DesignSystem.onAccentColor
                         }
                     }
 
@@ -353,14 +353,14 @@ DModal {
                         StyledText {
                             text: I18n.tr("New Session")
                             font.pixelSize: Theme.fontSizeMedium
-                            font.weight: Theme.fontWeightMedium
-                            color: Theme.surfaceText
+                            font.weight: DesignSystem.controlFontWeight
+                            color: DesignSystem.textColor
                         }
 
                         StyledText {
                             text: I18n.tr("Create a new %1 session (^N)", "button label, %1 is the terminal multiplexer name").arg(MuxService.displayName)
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
+                            color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                         }
                     }
                 }
@@ -378,7 +378,7 @@ DModal {
             Rectangle {
                 width: parent.width
                 height: parent.height - 88 - 48 - shortcutsBar.height - Theme.spacingS * 3
-                radius: Theme.cornerRadius
+                radius: DesignSystem.cardRadius
                 color: "transparent"
 
                 DFlickable {
@@ -402,10 +402,10 @@ DModal {
 
                                 width: parent.width
                                 height: 64
-                                radius: Theme.cornerRadius
-                                color: muxModal.selectedIndex === index ? Theme.selectedContainer : (sessionMouse.containsMouse ? Theme.cardSurface : Theme.withAlpha(Theme.cardSurface, 0))
-                                border.width: muxModal.selectedIndex === index || sessionMouse.containsMouse ? Theme.layerOutlineWidth : 0
-                                border.color: Theme.outlineMedium
+                                radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+                                color: muxModal.selectedIndex === index ? (DesignSystem.material ? Theme.selectedContainer : DesignSystem.selectedFill) : (sessionMouse.containsMouse ? (DesignSystem.material ? Theme.cardSurface : DesignSystem.hoverFill) : Theme.withAlpha(Theme.cardSurface, 0))
+                                border.width: muxModal.selectedIndex === index || sessionMouse.containsMouse ? (DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth) : 0
+                                border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
 
                                 MouseArea {
                                     id: sessionMouse
@@ -425,15 +425,15 @@ DModal {
                                     Rectangle {
                                         Layout.preferredWidth: 40
                                         Layout.preferredHeight: 40
-                                        radius: Theme.fullRadius(width, height)
-                                        color: modelData.attached ? Theme.primaryContainer : Theme.chipSurface
+                                        radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.controlRadiusFor(height, false)
+                                        color: modelData.attached ? (DesignSystem.material ? Theme.primaryContainer : DesignSystem.accentColor) : (DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill)
 
                                         StyledText {
                                             anchors.centerIn: parent
                                             text: modelData.name.charAt(0).toUpperCase()
                                             font.pixelSize: Theme.fontSizeLarge
-                                            font.weight: Theme.fontWeightMedium
-                                            color: modelData.attached ? Theme.accentOnPrimaryContainer : Theme.surfaceText
+                                            font.weight: DesignSystem.controlFontWeight
+                                            color: modelData.attached ? (DesignSystem.material ? Theme.accentOnPrimaryContainer : DesignSystem.onAccentColor) : DesignSystem.textColor
                                         }
                                     }
 
@@ -445,8 +445,8 @@ DModal {
                                         StyledText {
                                             text: modelData.name
                                             font.pixelSize: Theme.fontSizeMedium
-                                            font.weight: Theme.fontWeightMedium
-                                            color: Theme.surfaceText
+                                            font.weight: DesignSystem.controlFontWeight
+                                            color: DesignSystem.textColor
                                             elide: Text.ElideRight
                                         }
 
@@ -459,7 +459,7 @@ DModal {
                                                 return parts.join(" \u2022 ");
                                             }
                                             font.pixelSize: Theme.fontSizeSmall
-                                            color: Theme.surfaceVariantText
+                                            color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                                         }
                                     }
 
@@ -471,7 +471,7 @@ DModal {
                                         Layout.preferredHeight: 36
                                         radius: Theme.fullRadius(width, height)
                                         visible: MuxService.supportsRename
-                                        color: renameMouse.containsMouse ? Theme.chipSurface : Theme.withAlpha(Theme.chipSurface, 0)
+                                        color: renameMouse.containsMouse ? DesignSystem.controlFillHover : "transparent"
 
                                         DIcon {
                                             anchors.centerIn: parent

@@ -207,7 +207,7 @@ DContextMenu {
                 width: parent.width - root.menuPadding * 2
                 height: root.stripUnit * 2
                 preferredItemWidth: width / 2
-                itemRadius: Theme.cornerRadiusM
+                itemRadius: PopoutMetrics.menuItemRadius
                 model: root.stripItems
 
                 delegate: DCarouselItem {

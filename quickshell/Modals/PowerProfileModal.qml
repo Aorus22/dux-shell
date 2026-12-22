@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modals.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import Quickshell.Services.UPower
 
@@ -38,7 +39,6 @@ DModal {
     shouldBeVisible: false
     modalWidth: 440
     modalHeight: 290
-    enableShadow: true
     onBackgroundClicked: hideDialog()
 
     onShouldBeVisibleChanged: {
@@ -143,14 +143,14 @@ DModal {
                         StyledText {
                             text: I18n.tr("Power Mode")
                             font.pixelSize: Theme.fontSizeLarge
-                            color: Theme.surfaceText
-                            font.weight: Theme.fontWeightMedium
+                            color: DesignSystem.textColor
+                            font.weight: DesignSystem.headerFontWeight
                         }
 
                         StyledText {
                             text: I18n.tr("Choose a power profile")
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceTextMedium
+                            color: DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted
                             width: parent.width
                             elide: Text.ElideRight
                         }
@@ -160,7 +160,7 @@ DModal {
                         iconName: "close"
                         Accessible.name: I18n.tr("Close")
                         iconSize: Theme.iconSize - 4
-                        iconColor: Theme.surfaceText
+                        iconColor: DesignSystem.textColor
                         onClicked: root.hideDialog()
                     }
                 }
@@ -184,20 +184,20 @@ DModal {
 
                             width: (parent.width - Theme.spacingM * (root.profileModel.length - 1)) / root.profileModel.length
                             height: 120
-                            radius: Theme.cornerRadius
+                            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
 
                             color: {
                                 if (isActive)
-                                    return Theme.selectedContainer;
+                                    return DesignSystem.material ? Theme.selectedContainer : DesignSystem.selectedFill;
                                 if (isSelected)
-                                    return Theme.primaryHoverLight;
+                                    return DesignSystem.material ? Theme.primaryHoverLight : DesignSystem.controlFillHover;
                                 if (mouseArea.containsMouse)
-                                    return Theme.foregroundColor(Theme.chipSurface, true);
-                                return Theme.floatingWindowNestedSurface;
+                                    return DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface, true) : DesignSystem.cardHover;
+                                return DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.cardBg;
                             }
 
-                            border.color: isSelected ? Theme.focusRingColor : Theme.outlineMedium
-                            border.width: isSelected ? Theme.outlineWidthFocused : Theme.layerOutlineWidth
+                            border.color: isSelected ? (DesignSystem.material ? Theme.focusRingColor : DesignSystem.focusedBorderColor) : (DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor))
+                            border.width: isSelected ? (DesignSystem.material ? Theme.outlineWidthFocused : DesignSystem.focusedBorderWidth) : (DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth)
 
                             // Shortcut Key Badge on Top-Right Corner
                             Rectangle {
@@ -206,14 +206,16 @@ DModal {
                                 anchors.margins: Theme.spacingS
                                 width: 20
                                 height: 20
-                                radius: Theme.cornerRadiusXS
-                                color: Theme.chipSurface
+                                radius: DesignSystem.material ? Theme.cornerRadiusXS : DesignSystem.badgeRadius
+                                color: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
+                                border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+                                border.width: DesignSystem.paper ? 1 : 0
 
                                 StyledText {
                                     text: (index + 1).toString()
                                     font.pixelSize: Theme.fontSizeSmall
-                                    font.weight: Theme.fontWeightMedium
-                                    color: isActive ? Theme.accentOnSelectedContainer : Theme.surfaceTextMedium
+                                    font.weight: DesignSystem.controlFontWeight
+                                    color: isActive ? (DesignSystem.material ? Theme.accentOnSelectedContainer : DesignSystem.accentColor) : (DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted)
                                     anchors.centerIn: parent
                                 }
                             }
@@ -225,7 +227,7 @@ DModal {
                                 DIcon {
                                     name: Theme.getPowerProfileIcon(modelData)
                                     size: Theme.iconSize + 16
-                                    color: isActive ? Theme.accentOnSelectedContainer : Theme.surfaceText
+                                    color: isActive ? (DesignSystem.material ? Theme.accentOnSelectedContainer : DesignSystem.accentColor) : DesignSystem.textColor
                                     filled: isActive
                                     anchors.horizontalCenter: parent.horizontalCenter
                                 }
@@ -233,8 +235,8 @@ DModal {
                                 StyledText {
                                     text: Theme.getPowerProfileLabel(modelData)
                                     font.pixelSize: Theme.fontSizeMedium
-                                    color: isActive ? Theme.onSelectedContainer : Theme.surfaceText
-                                    font.weight: Theme.fontWeightMedium
+                                    color: isActive ? (DesignSystem.material ? Theme.onSelectedContainer : DesignSystem.textColor) : DesignSystem.textColor
+                                    font.weight: DesignSystem.controlFontWeight
                                     anchors.horizontalCenter: parent.horizontalCenter
                                 }
                             }

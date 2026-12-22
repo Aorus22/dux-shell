@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Rectangle {
@@ -15,11 +16,11 @@ Rectangle {
     signal clicked
 
     height: Math.round(Theme.fontSizeMedium * 5)
-    radius: Theme.cornerRadius
-    color: bgColor
-    border.width: selected ? Theme.outlineWidthFocused : Theme.layerOutlineWidth
-    border.color: selected ? iconColor : Theme.outlineMedium
-    scale: mouseArea.pressed ? 0.97 : 1
+    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+    color: DesignSystem.material ? bgColor : DesignSystem.cardBg
+    border.width: selected ? (DesignSystem.material ? Theme.outlineWidthFocused : DesignSystem.focusedBorderWidth) : (DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth)
+    border.color: selected ? iconColor : (DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor))
+    scale: mouseArea.pressed ? DesignSystem.pressScale : 1
 
     Behavior on scale {
         NumberAnimation {
@@ -59,7 +60,7 @@ Rectangle {
             StyledText {
                 text: root.count.toString()
                 font.pixelSize: Theme.fontSizeXLarge
-                font.weight: Theme.fontWeightMedium
+                font.weight: DesignSystem.headerFontWeight
                 color: root.iconColor
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -68,7 +69,7 @@ Rectangle {
         StyledText {
             text: root.label
             font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
+            color: DesignSystem.textColor
             anchors.horizontalCenter: parent.horizontalCenter
         }
     }

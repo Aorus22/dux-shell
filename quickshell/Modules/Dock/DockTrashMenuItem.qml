@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
@@ -13,15 +14,15 @@ Rectangle {
     signal triggered
 
     implicitWidth: contentRow.implicitWidth + Theme.spacingS * 2
-    height: 28
-    radius: Theme.cornerRadius
+    height: PopoutMetrics.menuItemHeight
+    radius: PopoutMetrics.menuItemRadius
     opacity: enabled ? 1 : 0.4
     color: {
         if (!area.containsMouse || !enabled)
             return "transparent";
         if (isDestructive)
             return Theme.errorHover;
-        return BlurService.hoverColor(Theme.widgetBaseHoverColor);
+        return DesignSystem.controlFillHover;
     }
 
     Row {
@@ -55,7 +56,7 @@ Rectangle {
     DRipple {
         id: ripple
         rippleColor: root.isDestructive ? Theme.error : Theme.surfaceText
-        cornerRadius: Theme.cornerRadius
+        cornerRadius: PopoutMetrics.menuItemRadius
     }
 
     MouseArea {

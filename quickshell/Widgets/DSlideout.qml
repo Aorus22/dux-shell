@@ -172,7 +172,7 @@ PanelWindow {
         onHoverMoved: (sceneX, sceneY) => PopoutManager.updateHoverCursor(root.surfaceOriginX + sceneX, root.surfaceOriginY + sceneY)
     }
 
-    readonly property bool slideoutBlurActive: root.visible && !root.frameOwnsConnectedChrome && BlurService.enabled && Theme.connectedSurfaceBlurEnabled
+    readonly property bool slideoutBlurActive: root.visible && !root.frameOwnsConnectedChrome && PopoutMetrics.blurAllowed && BlurService.enabled && Theme.connectedSurfaceBlurEnabled
 
     readonly property string _slideoutScreenName: modelData?.name ?? ""
 
@@ -273,7 +273,7 @@ PanelWindow {
                     return Theme.connectedSurfaceColor;
                 if (root.customTransparency >= 0)
                     return Theme.withAlpha(Theme.hostSurface, root.customTransparency);
-                return Theme.readableSurface;
+                return PopoutMetrics.solidSurfaceColor;
             }
 
             anchors.top: parent.top
@@ -285,17 +285,17 @@ PanelWindow {
                 anchors.fill: parent
                 visible: !Theme.isConnectedEffect
                 level: Theme.elevationLevel2
-                targetRadius: Theme.windowRadius
+                targetRadius: PopoutMetrics.clipRadius
                 targetColor: contentRect.slideoutSurfaceColor
-                shadowEnabled: Theme.elevationEnabled && SettingsData.popoutElevationEnabled
+                shadowEnabled: PopoutMetrics.shadowEnabled
             }
 
             Rectangle {
                 anchors.fill: parent
                 color: Theme.isConnectedEffect && !root.frameOwnsConnectedChrome ? contentRect.slideoutSurfaceColor : "transparent"
-                radius: Theme.isConnectedEffect ? Theme.connectedSurfaceRadius : Theme.windowRadius
-                border.color: Theme.isConnectedEffect ? Theme.withAlpha(BlurService.borderColor, 0) : BlurService.borderColor
-                border.width: Theme.isConnectedEffect ? 0 : BlurService.borderWidth
+                radius: Theme.isConnectedEffect ? Theme.connectedSurfaceRadius : PopoutMetrics.clipRadius
+                border.color: Theme.isConnectedEffect ? Theme.withAlpha(BlurService.borderColor, 0) : PopoutMetrics.solidBorderColor
+                border.width: Theme.isConnectedEffect ? 0 : PopoutMetrics.solidBorderWidth
             }
 
             Item {
@@ -394,6 +394,6 @@ PanelWindow {
         blurY: root.slideoutBlurActive ? slideContainer.y : 0
         blurWidth: root.slideoutBlurActive ? slideContainer.width : 0
         blurHeight: root.slideoutBlurActive ? slideContainer.height : 0
-        blurRadius: Theme.isConnectedEffect ? Theme.connectedSurfaceRadius : Theme.windowRadius
+        blurRadius: Theme.isConnectedEffect ? Theme.connectedSurfaceRadius : PopoutMetrics.clipRadius
     }
 }

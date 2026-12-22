@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Widgets
 import qs.Modules.DDash
 import "../../../DCommon/Common/FocusNavigation.js" as FocusNavigation
@@ -65,17 +66,17 @@ Item {
 
         anchors.fill: parent
         radius: root.backdropRadius
-        color: Theme.macTahoeActive ? "transparent" : root.surfaceColor
-        border.width: Theme.macTahoeActive ? 0 : Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        color: DesignSystem.tahoe ? "transparent" : root.surfaceColor
+        border.width: DesignSystem.tahoe ? 0 : DashMetrics.cardBorderWidth
+        border.color: DashMetrics.cardBorderColor
 
         Loader {
             anchors.fill: parent
-            anchors.margins: Theme.layerOutlineWidth
+            anchors.margins: DashMetrics.cardBorderWidth
             active: root.player.wallpaperEnabled && !!root.presentation
 
             sourceComponent: MediaArtBackdrop {
-                radius: root.backdropRadius - Theme.layerOutlineWidth
+                radius: root.backdropRadius - DashMetrics.cardBorderWidth
                 stableHeight: root.baseHeight
                 activePlayer: root.activePlayer
                 artUrl: root.artUrl
@@ -94,7 +95,7 @@ Item {
         Item {
             id: cardBody
             anchors.fill: parent
-            anchors.margins: root.padding + Theme.layerOutlineWidth
+            anchors.margins: root.padding + DashMetrics.cardBorderWidth
         }
     }
 }

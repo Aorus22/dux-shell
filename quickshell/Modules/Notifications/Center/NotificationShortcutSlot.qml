@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.Notifications
 import "../NotificationShortcuts.js" as Shortcuts
@@ -16,7 +17,7 @@ DIconButton {
     property bool squeezed: false
     property bool historyActive: false
     property bool hintsActive: false
-    property color restColor: Theme.cardSurface
+    property color restColor: DesignSystem.material ? Theme.cardSurface : DesignSystem.cardBg
 
     readonly property bool empty: shortcut === ""
     readonly property real targetScale: {
@@ -46,8 +47,8 @@ DIconButton {
         }
         return false;
     }
-    containerColor: checked ? Theme.primary : restColor
-    contentColor: checked ? Theme.onPrimary : Theme.onSurfaceVariant
+    containerColor: checked ? DesignSystem.accentColor : restColor
+    contentColor: checked ? DesignSystem.onAccentColor : (DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted)
     iconName: Shortcuts.icon(shortcut)
     tooltipText: {
         switch (shortcut) {

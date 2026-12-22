@@ -97,15 +97,16 @@ DBottomSheet {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: CcMetrics.previewSize
                     height: width
-                    radius: item.modelData.id === "user" ? Theme.fullRadius(width, height) : Theme.cornerRadiusLIncreased
-                    // Solid: translucent, it vanishes against the card in light mode.
-                    color: Theme.chipSurfaceNested
+                    radius: item.modelData.id === "user" ? Theme.fullRadius(width, height) : (CcMetrics.isMaterial ? Theme.cornerRadiusLIncreased : CcMetrics.cardRadius)
+                    color: CcMetrics.iconBoxInactiveColor
+                    border.width: CcMetrics.isMaterial ? 0 : CcMetrics.surfaceBorderWidth
+                    border.color: CcMetrics.surfaceBorderColor
 
                     DIcon {
                         anchors.centerIn: parent
                         name: item.modelData.icon
                         size: Theme.iconSizeLarge
-                        color: Theme.primary
+                        color: CcMetrics.isMaterial ? Theme.primary : CcMetrics.tileInactiveContent
                         visible: item.modelData.id !== "user" || PortalService.profileImageUrl === ""
                     }
 
@@ -135,7 +136,7 @@ DBottomSheet {
                     width: parent.width
                     text: item.modelData.text
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceText
+                    color: CcMetrics.tileInactiveContent
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
@@ -156,8 +157,10 @@ DBottomSheet {
         signal toggleRequested
 
         height: expanded ? itemsClip.y + items.implicitHeight + Theme.spacingL : collapsedHeight
-        radius: Theme.cornerRadiusXL
+        radius: CcMetrics.cardRadius
         color: CcMetrics.rowColor
+        border.width: CcMetrics.surfaceBorderWidth
+        border.color: CcMetrics.surfaceBorderColor
 
         Behavior on height {
             enabled: CcMetrics.animationsEnabled
@@ -187,13 +190,13 @@ DBottomSheet {
                 width: Theme.avatarSize
                 height: width
                 radius: Theme.fullRadius(width, height)
-                color: Theme.chipSurfaceNested
+                color: CcMetrics.iconBoxInactiveColor
 
                 DIcon {
                     anchors.centerIn: parent
                     name: card.category.icon
                     size: Theme.iconSize
-                    color: Theme.primary
+                    color: CcMetrics.isMaterial ? Theme.primary : CcMetrics.tileInactiveContent
                 }
             }
 
@@ -205,8 +208,8 @@ DBottomSheet {
                 anchors.verticalCenter: parent.verticalCenter
                 text: card.category.title
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.weight: CcMetrics.headerFontWeight
+                color: CcMetrics.tileInactiveContent
                 elide: Text.ElideRight
             }
 

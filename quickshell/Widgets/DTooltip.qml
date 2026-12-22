@@ -34,8 +34,8 @@ PanelWindow {
     }
 
     screen: targetScreen
-    implicitWidth: Math.min(Theme.tooltipMaxWidth, textContent.implicitWidth) + Theme.spacingM * 2
-    implicitHeight: textContent.implicitHeight + Theme.spacingS * 2
+    implicitWidth: Math.min(Theme.tooltipMaxWidth, textContent.implicitWidth) + PopoutMetrics.tooltipPaddingH * 2
+    implicitHeight: textContent.implicitHeight + PopoutMetrics.tooltipPaddingV * 2
     color: "transparent"
     mask: Region {}
     visible: persistent || shown
@@ -71,8 +71,10 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         visible: root.shown
-        color: Theme.tooltipSurface
-        radius: Theme.cornerRadiusXS
+        color: PopoutMetrics.tooltipColor
+        radius: PopoutMetrics.tooltipRadius
+        border.color: PopoutMetrics.tooltipBorderColor
+        border.width: PopoutMetrics.tooltipBorderWidth
 
         StyledText {
             id: textContent
@@ -80,7 +82,7 @@ PanelWindow {
             anchors.centerIn: parent
             text: root.text
             font.pixelSize: Theme.fontSizeSmall
-            color: Theme.tooltipText
+            color: PopoutMetrics.tooltipTextColor
             wrapMode: Text.NoWrap
             maximumLineCount: 1
             elide: Text.ElideRight

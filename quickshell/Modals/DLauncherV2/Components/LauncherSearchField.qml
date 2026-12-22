@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 DSearchField {
@@ -56,13 +57,13 @@ DSearchField {
     }
 
     height: LauncherMetrics.searchHeight
-    textColor: Theme.onSurface
+    textColor: DesignSystem.textColor
     font.pixelSize: Theme.fontSizeLarge
-    backgroundColor: flat ? "transparent" : Theme.chipSurface
-    normalBorderColor: flat ? "transparent" : Theme.outlineVariant
-    focusedBorderColor: flat ? "transparent" : Theme.outlineVariant
-    borderWidth: flat ? 0 : Theme.outlineWidth
-    focusedBorderWidth: flat ? 0 : Theme.outlineWidth
+    backgroundColor: flat ? "transparent" : (DesignSystem.material ? Theme.chipSurface : DesignSystem.fieldBg)
+    normalBorderColor: flat ? "transparent" : (DesignSystem.material ? Theme.outlineVariant : DesignSystem.borderColor)
+    focusedBorderColor: flat ? "transparent" : (DesignSystem.material ? Theme.outlineVariant : DesignSystem.focusedBorderColor)
+    borderWidth: flat ? 0 : (DesignSystem.material ? Theme.outlineWidth : DesignSystem.borderWidth)
+    focusedBorderWidth: flat ? 0 : (DesignSystem.material ? Theme.outlineWidth : DesignSystem.focusedBorderWidth)
     leadingContent: pluginName ? pluginBadge : null
     rightAccessoryWidth: modeViewport.visible ? modeViewport.width + Theme.spacingS : 0
 
@@ -73,7 +74,7 @@ DSearchField {
             implicitWidth: pluginLabel.implicitWidth + (root.pluginIconVisible ? Theme.chipIconSize + Theme.spacingS : 0) + Theme.spacingM * 2
             width: Math.min(implicitWidth, Math.max(0, root.width - root.contentPadding - LauncherMetrics.minSearchWidth - root.accessorySize - Theme.spacingS * 3))
             height: Theme.buttonHeightXS
-            radius: Theme.fullRadius(width, height)
+            radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.badgeRadius
             color: Theme.primaryContainer
             clip: true
 
@@ -126,7 +127,7 @@ DSearchField {
             flow: Flow.TopToBottom
             height: chipHeight
             chipHeight: LauncherMetrics.modeChipHeight
-            chipRadius: Theme.fullRadius(chipHeight, chipHeight)
+            chipRadius: DesignSystem.pillControls ? Theme.fullRadius(chipHeight, chipHeight) : DesignSystem.chipRadius
             spacing: Theme.spacingXS
             model: root.modes
             Binding on currentIndex {

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.Modules.Notifications as Notifications
 
 Notifications.NotificationCard {
@@ -10,8 +11,8 @@ Notifications.NotificationCard {
     property bool keyboardNavigationActive: false
     property bool nested: false
 
-    surfaceColor: Theme.foregroundColor(nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root))
-    chipColor: nested ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerFocus) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
+    surfaceColor: DesignSystem.material ? Theme.foregroundColor(nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root)) : (nested ? DesignSystem.controlFill : DesignSystem.cardBg)
+    chipColor: DesignSystem.material ? (nested ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerFocus) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))) : DesignSystem.controlFill
 
     notificationData: ({
             appName: historyItem.appName || "",

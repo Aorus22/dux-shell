@@ -7,6 +7,7 @@ import qs.Common
 import qs.Modals.Common
 import qs.Modals.FileBrowser
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import "../../Common/Format.js" as Format
 
@@ -328,10 +329,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             implicitHeight: bannerLayout.implicitHeight + Theme.spacingM * 2
-            radius: Theme.cornerRadius
+            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
             color: Theme.withAlpha(Theme.warning, 0.12)
-            border.color: Theme.withAlpha(Theme.warning, 0.5)
-            border.width: 1
+            border.color: Theme.withAlpha(Theme.warning, DesignSystem.paper ? 0.8 : 0.5)
+            border.width: DesignSystem.paper ? DesignSystem.borderWidth : 1
 
             ColumnLayout {
                 id: bannerLayout
@@ -386,15 +387,15 @@ Item {
                         StyledRect {
                             width: Math.min(keepText.implicitWidth + Theme.spacingM * 2, Math.max(104, (bannerActions.available - bannerActions.spacing) / 2))
                             height: 32
-                            radius: Theme.cornerRadius
-                            color: "transparent"
-                            border.color: Theme.outlineMedium
-                            border.width: 1
+                            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                            color: DesignSystem.material ? "transparent" : DesignSystem.controlFill
+                            border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                            border.width: DesignSystem.borderWidth
 
                             StateLayer {
                                 anchors.fill: parent
                                 cornerRadius: parent.radius
-                                stateColor: Theme.surfaceText
+                                stateColor: DesignSystem.textColor
                                 onClicked: root.resolveConflictKeepEdits()
                             }
 
@@ -404,7 +405,8 @@ Item {
                                 width: parent.width - Theme.spacingM
                                 text: I18n.tr("Keep My Edits")
                                 font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceText
+                                font.weight: DesignSystem.material ? Theme.fontWeight : DesignSystem.controlFontWeight
+                                color: DesignSystem.textColor
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
                             }
@@ -413,13 +415,13 @@ Item {
                         StyledRect {
                             width: Math.min(reloadText.implicitWidth + Theme.spacingM * 2, Math.max(116, (bannerActions.available - bannerActions.spacing) / 2))
                             height: 32
-                            radius: Theme.cornerRadius
-                            color: Theme.primary
+                            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                            color: DesignSystem.accentColor
 
                             StateLayer {
                                 anchors.fill: parent
                                 cornerRadius: parent.radius
-                                stateColor: Theme.background
+                                stateColor: DesignSystem.onAccentColor
                                 onClicked: root.resolveConflictReload()
                             }
 
@@ -429,7 +431,8 @@ Item {
                                 width: parent.width - Theme.spacingM
                                 text: I18n.tr("Reload From Disk")
                                 font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.background
+                                font.weight: DesignSystem.material ? Theme.fontWeight : DesignSystem.controlFontWeight
+                                color: DesignSystem.onAccentColor
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
                             }
@@ -730,14 +733,14 @@ Item {
                         StyledText {
                             text: I18n.tr("Unsaved changes")
                             font.pixelSize: Theme.fontSizeLarge
-                            color: Theme.surfaceText
-                            font.weight: Theme.fontWeightMedium
+                            color: DesignSystem.textColor
+                            font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
                         }
 
                         StyledText {
                             text: I18n.tr("You have unsaved changes. Save before continuing?")
                             font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.surfaceTextMedium
+                            color: DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted
                             width: parent.width
                             wrapMode: Text.Wrap
                         }
@@ -754,18 +757,18 @@ Item {
                                 Rectangle {
                                     width: Math.max(80, discardText.contentWidth + Theme.spacingM * 2)
                                     height: 36
-                                    radius: Theme.cornerRadius
-                                    color: discardArea.containsMouse ? Theme.surfaceTextHover : Theme.withAlpha(Theme.surfaceTextHover, 0)
-                                    border.color: Theme.surfaceVariantAlpha
-                                    border.width: 1
+                                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                                    color: discardArea.containsMouse ? (DesignSystem.material ? Theme.surfaceTextHover : DesignSystem.controlFillHover) : (DesignSystem.material ? Theme.withAlpha(Theme.surfaceTextHover, 0) : DesignSystem.controlFill)
+                                    border.color: DesignSystem.material ? Theme.surfaceVariantAlpha : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                                    border.width: DesignSystem.borderWidth
 
                                     StyledText {
                                         id: discardText
                                         anchors.centerIn: parent
                                         text: I18n.tr("Don't Save")
                                         font.pixelSize: Theme.fontSizeMedium
-                                        color: Theme.surfaceText
-                                        font.weight: Theme.fontWeightMedium
+                                        color: DesignSystem.textColor
+                                        font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.controlFontWeight
                                     }
 
                                     MouseArea {
@@ -798,16 +801,16 @@ Item {
                                 Rectangle {
                                     width: Math.max(70, saveAsText.contentWidth + Theme.spacingM * 2)
                                     height: 36
-                                    radius: Theme.cornerRadius
-                                    color: saveAsArea.containsMouse ? Qt.darker(Theme.primary, 1.1) : Theme.primary
+                                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                                    color: saveAsArea.containsMouse ? Qt.darker(DesignSystem.accentColor, 1.1) : DesignSystem.accentColor
 
                                     StyledText {
                                         id: saveAsText
                                         anchors.centerIn: parent
                                         text: I18n.tr("Save")
                                         font.pixelSize: Theme.fontSizeMedium
-                                        color: Theme.background
-                                        font.weight: Theme.fontWeightMedium
+                                        color: DesignSystem.material ? Theme.background : DesignSystem.onAccentColor
+                                        font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.controlFontWeight
                                     }
 
                                     MouseArea {

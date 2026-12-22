@@ -97,6 +97,7 @@ Item {
     property real waveLineWidth: 2
     property real waveAmplitude: 1.6
     property real wavelength: 20
+    property bool forceFlat: false
     // The handle keeps half its current width from the ends, so the track maps onto the span between them.
     property bool showHandle: false
     property real handleSize: 0
@@ -252,7 +253,7 @@ Item {
     Loader {
         anchors.fill: parent
         visible: activePlayer && stableLength > 0
-        sourceComponent: MediaOptions.waveProgress ? waveProgressComponent : flatProgressComponent
+        sourceComponent: !root.forceFlat && MediaOptions.waveProgress ? waveProgressComponent : flatProgressComponent
         z: 1
 
         Component {

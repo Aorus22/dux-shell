@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import "../../Common/WindowRuleSize.js" as WindowRuleSize
 import "../../Common/WindowRuleMerge.js" as WindowRuleMerge
@@ -742,8 +743,8 @@ DDialog {
 
         width: condRow.implicitWidth + Theme.spacingM * 2
         height: Theme.buttonHeightXS
-        radius: Theme.cornerRadiusS
-        color: enabled ? Theme.chipSurface : Theme.onSurface_12
+        radius: DesignSystem.chipRadius
+        color: enabled ? (DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill) : Theme.onSurface_12
         border.width: Theme.outlineWidth
         border.color: !enabled ? "transparent" : mc.triState === 0 ? Theme.outlineVariant : mc.stateColor[mc.triState]
         enabled: root.fieldsEnabled

@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modals.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 DModal {
@@ -38,7 +39,6 @@ DModal {
     visible: networkInfoModalVisible
     modalWidth: 600
     modalHeight: 500
-    enableShadow: true
     onBackgroundClicked: hideDialog()
     onVisibleChanged: {
         if (!visible) {
@@ -66,14 +66,14 @@ DModal {
                         StyledText {
                             text: I18n.tr("Network Information")
                             font.pixelSize: Theme.fontSizeLarge
-                            color: Theme.surfaceText
-                            font.weight: Theme.fontWeightMedium
+                            color: DesignSystem.textColor
+                            font.weight: DesignSystem.headerFontWeight
                         }
 
                         StyledText {
                             text: I18n.tr("Details for \"%1\"", "network info dialog heading, %1 is the network name").arg(root.networkName)
                             font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.surfaceTextMedium
+                            color: DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted
                             width: parent.width
                             elide: Text.ElideRight
                         }
@@ -83,7 +83,7 @@ DModal {
                         iconName: "close"
                         Accessible.name: I18n.tr("Close")
                         iconSize: Theme.iconSize - 4
-                        iconColor: Theme.surfaceText
+                        iconColor: DesignSystem.textColor
                         onClicked: root.hideDialog()
                     }
                 }
@@ -93,10 +93,10 @@ DModal {
 
                     width: parent.width
                     height: parent.height - 140
-                    radius: Theme.cornerRadius
-                    color: Theme.floatingWindowNestedSurface
-                    border.color: Theme.outlineMedium
-                    border.width: Theme.layerOutlineWidth
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+                    color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.cardBg
+                    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
                     clip: true
 
                     DFlickable {
@@ -110,7 +110,7 @@ DModal {
                             width: parent.width
                             text: root.details && root.details.replace(/\\n/g, '\n') || I18n.tr("No information available")
                             font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.surfaceText
+                            color: DesignSystem.textColor
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -124,9 +124,11 @@ DModal {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(70, closeText.contentWidth + Theme.spacingM * 2)
-                        height: 36
-                        radius: Theme.cornerRadius
-                        color: closeArea.containsMouse ? Qt.darker(Theme.primary, 1.1) : Theme.primary
+                        height: DesignSystem.material ? 36 : DesignSystem.buttonHeightS
+                        radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                        color: closeArea.containsMouse ? Qt.darker(DesignSystem.accentColor, 1.1) : DesignSystem.accentColor
+                        border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+                        border.width: DesignSystem.paper ? DesignSystem.borderWidth : 0
 
                         StyledText {
                             id: closeText
@@ -134,8 +136,8 @@ DModal {
                             anchors.centerIn: parent
                             text: I18n.tr("Close")
                             font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.background
-                            font.weight: Theme.fontWeightMedium
+                            color: DesignSystem.material ? Theme.background : DesignSystem.onAccentColor
+                            font.weight: DesignSystem.controlFontWeight
                         }
 
                         MouseArea {
@@ -149,8 +151,8 @@ DModal {
 
                         Behavior on color {
                             ColorAnimation {
-                                duration: Theme.shortDuration
-                                easing.type: Theme.standardEasing
+                                duration: DesignSystem.material ? Theme.shortDuration : DesignSystem.animShort
+                                easing.type: DesignSystem.standardEasing
                             }
                         }
                     }

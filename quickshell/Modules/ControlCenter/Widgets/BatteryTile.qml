@@ -50,6 +50,7 @@ CcTile {
     Component.onCompleted: syncBatteryRef(live)
     Component.onDestruction: syncBatteryRef(false)
     active: available && (BatteryService.isCharging || BatteryService.isPluggedIn) && !showsMeter
+    accentRole: profileMode ? "secondary" : (available && BatteryService.batteryLevel <= 20 && !BatteryService.isCharging && !BatteryService.isPluggedIn ? "error" : "success")
     bodyContent: showsMeter && compact ? meterPill : null
     iconContent: showsMeter && !compact ? meterIcon : null
     quickContentWidth: showsMeter ? meterWidth : 0

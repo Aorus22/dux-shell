@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Session
 
 FocusScope {
@@ -391,6 +392,8 @@ FocusScope {
         id: powerView
         anchors.fill: parent
         color: "transparent"
+        border.width: 0
+        radius: DesignSystem.popupRadius
         actions: root.visibleActions
         actionProvider: root.getActionData
         gridLayout: SettingsData.powerMenuGridLayout

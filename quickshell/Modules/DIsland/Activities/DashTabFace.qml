@@ -160,6 +160,7 @@ FocusScope {
 
             sourceComponent: DNavigationBar {
                 id: tabBar
+                compactTabs: true
 
                 editable: true
                 evenlySpaced: SettingsData.dashTabsEvenlySpaced
@@ -262,7 +263,7 @@ FocusScope {
         visible: root.editMode
         edgeResize: true
         removable: false
-        cornerRadius: Math.max(0, Theme.windowRadius - PopoutMetrics.panelChromeInset)
+        cornerRadius: Math.max(0, PopoutMetrics.surfaceRadius - PopoutMetrics.panelChromeInset)
         buttonSize: PopoutMetrics.chromeButtonSize
         iconSize: PopoutMetrics.chromeIconSize
         resizing: root.panelResizer.resizing

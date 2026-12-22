@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
@@ -69,8 +70,8 @@ Item {
     }
 
     // [patch lokal] clear-glass-surface v4
-    readonly property color bgColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : Theme.hostSurface, root.transparency)
-    readonly property color tileBg: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : Theme.cardSurface, root.transparency)
+    readonly property color bgColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : (DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg), root.transparency)
+    readonly property color tileBg: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : DesignSystem.cardBg, root.transparency)
     readonly property color textColor: Theme.surfaceText
     readonly property color dimColor: Theme.surfaceVariantText
 
@@ -245,9 +246,10 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.cornerRadius
+        radius: DesignSystem.popupRadius
         color: root.bgColor
-        border.width: 0
+        border.width: DesignSystem.material ? 0 : DesignSystem.borderWidth
+        border.color: DesignSystem.borderColor
 
         ColumnLayout {
             anchors.fill: parent
@@ -332,9 +334,10 @@ Item {
                             return cols - remainder + 1;
                         }
                         Layout.minimumHeight: 60
-                        radius: Theme.cornerRadius - 2
+                        radius: DesignSystem.cardRadius
                         color: root.tileBg
-                        border.width: 0
+                        border.width: DesignSystem.material ? 0 : DesignSystem.borderWidth
+                        border.color: DesignSystem.borderColor
                         clip: true
 
                         readonly property string tileType: modelData
@@ -635,7 +638,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     height: 1
-                    color: Theme.withAlpha(Theme.outline, 0.15)
+                    color: DesignSystem.dividerColor
                 }
 
                 RowLayout {
@@ -700,7 +703,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     height: 1
-                    color: Theme.withAlpha(Theme.outline, 0.15)
+                    color: DesignSystem.dividerColor
                 }
 
                 Repeater {

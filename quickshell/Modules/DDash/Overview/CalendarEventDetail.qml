@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../Common/Format.js" as Format
@@ -222,7 +223,7 @@ Column {
 
         width: parent.width
         height: detailContent.implicitHeight + Theme.spacingXS * 2
-        radius: Theme.cornerRadiusS
+        radius: DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.controlRadiusFor(height, false)
         color: "transparent"
         activeFocusOnTab: link
         Accessible.role: link ? Accessible.Link : Accessible.StaticText

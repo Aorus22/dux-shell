@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Modules.OSD
 import qs.DCommon.Widgets
@@ -106,7 +107,7 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 width: root.trackThickness
-                radius: Theme.cornerRadius
+                radius: DesignSystem.controlRadiusFor(height, false)
                 color: Theme.withAlpha(Theme.outline, Theme.foregroundAlpha)
 
                 Rectangle {
@@ -114,7 +115,7 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     height: Math.max(0, Math.min(parent.height, track.handleOffset - root.fillHandleGap))
-                    radius: Theme.cornerRadius
+                    radius: DesignSystem.controlRadiusFor(height, false)
                     topLeftRadius: 0
                     topRightRadius: 0
                     color: root.systemModel.available ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.12)
@@ -126,7 +127,7 @@ Item {
                 y: track.travel - track.handleOffset
                 width: root.handleBreadth
                 height: root.handleThickness
-                radius: Theme.cornerRadius
+                radius: DesignSystem.controlRadiusFor(height, false)
                 color: root.systemModel.available ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.12)
             }
 

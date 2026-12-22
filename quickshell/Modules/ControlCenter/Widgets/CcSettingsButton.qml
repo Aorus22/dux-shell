@@ -10,7 +10,7 @@ DActionButton {
     buttonSize: CcMetrics.headerActionSize
     iconSize: CcMetrics.headerActionIconSize
     iconName: "settings"
-    iconColor: Theme.surfaceText
+    iconColor: CcMetrics.tileInactiveContent
     Accessible.name: I18n.tr("Settings")
     onClicked: {
         PopoutService.closeControlCenter();

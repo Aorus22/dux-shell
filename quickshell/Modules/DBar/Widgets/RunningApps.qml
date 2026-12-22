@@ -6,6 +6,7 @@ import qs.Common
 import qs.Modules.DBar
 import qs.Modules.Plugins
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../DCommon/Common/WheelInput.js" as WheelInput
@@ -287,13 +288,37 @@ BasePill {
                 anchors.centerIn: parent
                 style: BarMetrics.widgetStyle(root.barConfig)
                 pressed: mouseArea.pressed
-                // [patch lokal] paper mode: no bar pill backgrounds
-                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : (isFocused ? Theme.selectedContainer : "transparent")
+                // [patch lokal] unified design style (adwaita | material | tahoe | paper)
+                color: {
+                    if (DesignSystem.paper)
+                        return "transparent";
+                    if (!isFocused)
+                        return "transparent";
+                    if (DesignSystem.tahoe)
+                        return Theme.macGlassControlFillStrong;
+                    if (DesignSystem.adwaita)
+                        return DesignSystem.controlFillHover;
+                    return Theme.selectedContainer;
+                }
+                border.width: DesignSystem.paper && isFocused ? 0 : (DesignSystem.adwaita && isFocused ? DesignSystem.borderWidth : 0)
+                border.color: DesignSystem.borderColor
 
                 Rectangle {
                     anchors.fill: parent
                     radius: visualContent.radius
-                    color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(isFocused ? Theme.onSelectedContainer : Theme.onSurface, mouseArea.pressed ? Theme.stateLayerPressed : mouseArea.containsMouse ? Theme.stateLayerHover : 0)
+                    color: DesignSystem.paper ? "transparent" : (mouseArea.pressed ? DesignSystem.pressedFill : (mouseArea.containsMouse ? DesignSystem.hoverFill : "transparent"))
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: Theme.spacingXS
+                    anchors.rightMargin: Theme.spacingXS
+                    height: 2
+                    radius: 1
+                    visible: DesignSystem.paper && isFocused
+                    color: DesignSystem.accentColor
                 }
 
                 IconImage {
@@ -332,7 +357,7 @@ BasePill {
                     anchors.verticalCenter: parent.verticalCenter
                     size: root.appIconSize
                     name: "sports_esports"
-                    color: (!(SettingsData.paperModeEnabled ?? false) && isFocused) ? Theme.onSelectedContainer : (isFocused ? Theme.primary : Theme.widgetTextColor)
+                    color: (DesignSystem.material && isFocused) ? Theme.onSelectedContainer : (isFocused ? DesignSystem.accentColor : Theme.widgetTextColor)
                     visible: !iconImg.visible && Paths.isSteamApp(effectiveAppId)
                     opacity: delegateItem.isMinimized ? 0.4 : 1
                 }
@@ -350,7 +375,7 @@ BasePill {
                         return appName.charAt(0).toUpperCase();
                     }
                     font.pixelSize: 10
-                    color: (!(SettingsData.paperModeEnabled ?? false) && isFocused) ? Theme.onSelectedContainer : (isFocused ? Theme.primary : Theme.widgetTextColor)
+                    color: (DesignSystem.material && isFocused) ? Theme.onSelectedContainer : (isFocused ? DesignSystem.accentColor : Theme.widgetTextColor)
                     opacity: delegateItem.isMinimized ? 0.4 : 1
                 }
 
@@ -361,7 +386,7 @@ BasePill {
                     anchors.bottomMargin: -2
                     width: 14
                     height: 14
-                    radius: Theme.fullRadius(width, height)
+                    radius: DesignSystem.badgeRadius >= 999 ? Theme.fullRadius(width, height) : DesignSystem.badgeRadius
                     color: Theme.primary
                     visible: isGrouped && windowCount > 1
                     z: 10
@@ -370,6 +395,7 @@ BasePill {
                         anchors.centerIn: parent
                         text: windowCount > 9 ? "9+" : windowCount
                         font.pixelSize: 9
+                        font.weight: DesignSystem.controlFontWeight
                         color: Theme.onPrimary
                     }
                 }
@@ -383,15 +409,15 @@ BasePill {
                     visible: !root.compactMode
                     text: windowTitle
                     font.pixelSize: Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText)
-                    color: (!(SettingsData.paperModeEnabled ?? false) && isFocused) ? Theme.onSelectedContainer : (isFocused ? Theme.primary : Theme.widgetTextColor)
+                    color: (DesignSystem.material && isFocused) ? Theme.onSelectedContainer : (isFocused ? DesignSystem.accentColor : Theme.widgetTextColor)
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
 
                 DRipple {
                     id: itemRipple
-                    visible: !(SettingsData.paperModeEnabled ?? false)
-                    rippleColor: isFocused ? Theme.onSelectedContainer : Theme.onSurface
+                    visible: PopoutMetrics.enableRipples
+                    rippleColor: isFocused ? (DesignSystem.material ? Theme.onSelectedContainer : DesignSystem.accentColor) : DesignSystem.textColor
                     cornerRadius: visualContent.radius
                 }
             }

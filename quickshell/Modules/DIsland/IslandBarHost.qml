@@ -432,7 +432,7 @@ Item {
         alongOffset: root.freeMode || root.embedded ? 0 : Math.max(-root.maximumAlongOffset, Math.min(root.maximumAlongOffset, root.setting("islandAlongOffset")))
         outerGap: root.outerGap
         compactThickness: root.compactThickness
-        cornerRadius: root.connectedChrome ? Theme.connectedSurfaceRadius : Theme.windowRadius
+        cornerRadius: root.connectedChrome ? Theme.connectedSurfaceRadius : PopoutMetrics.surfaceRadius
         pillRadius: BarMetrics.pillRadius(root.compactThickness, root.barConfig?.widgetStyle ?? "pills")
         homeCompactTight: root.setting("islandHomeCompactTight")
         homeStatusContent: SettingsData.islandHomeStatusContent(root.barConfig)
@@ -526,7 +526,7 @@ Item {
         palette: root.setting("islandPalette")
         highContrast: !root.embedded && root.setting("islandHighContrast")
         transparency: SettingsData.barTransparency(root.barConfig)
-        surfaceBase: SettingsData.barSurfaceColor(root.barConfig)
+        surfaceBase: Theme.surfaceRoleColor(root.barConfig?.surfaceColor, root.barConfig?.surfaceCustomColor, PopoutMetrics.surfaceBase)
         onScrollWheel: wheel => root.scrollWheel(wheel)
 
         Behavior on opacity {

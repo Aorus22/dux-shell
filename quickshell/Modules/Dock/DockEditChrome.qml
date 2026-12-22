@@ -19,10 +19,10 @@ Rectangle {
 
     implicitWidth: content.implicitWidth + Theme.spacingL * 2
     implicitHeight: content.implicitHeight + Theme.spacingM * 2
-    radius: Theme.cornerRadiusXL
-    color: Theme.readableSurface
-    border.color: BlurService.borderColor
-    border.width: BlurService.borderWidth
+    radius: PopoutMetrics.surfaceRadius
+    color: PopoutMetrics.solidSurfaceColor
+    border.color: PopoutMetrics.solidBorderColor
+    border.width: PopoutMetrics.solidBorderWidth
 
     MouseArea {
         anchors.fill: parent

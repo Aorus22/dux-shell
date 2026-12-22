@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import QtQuick.Effects
 import QtQuick.Window
 import qs.Common
@@ -327,7 +328,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.cornerRadiusS
+        radius: DesignSystem.chipRadius
         color: Theme.withAlpha(root.activeColor, Theme.stateLayerPressed)
         visible: root.options.colorizeActive && root.isWindowFocused
         z: -1
@@ -611,7 +612,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: Theme.cornerRadius
+            radius: DesignSystem.controlRadiusFor(height, false)
             color: Theme.primarySelected
             border.width: 2
             border.color: Theme.primary
@@ -678,10 +679,10 @@ Item {
                 anchors.centerIn: parent
                 visible: !coreIcon.visible && iconImg.status !== Image.Ready && appData && appData.appId && !Paths.isSteamApp(appData.appId)
                 opacity: root.isMinimized ? 0.4 : 1
-                color: Theme.surfaceLight
-                radius: Theme.cornerRadius
+                color: DesignSystem.tahoe ? Theme.macGlassControlFill : Theme.surfaceLight
+                radius: DesignSystem.controlRadiusFor(height, false)
                 border.width: 1
-                border.color: Theme.primarySelected
+                border.color: DesignSystem.tahoe ? Theme.macGlassBorderColor : Theme.primarySelected
 
                 StyledText {
                     anchors.centerIn: parent
@@ -699,7 +700,7 @@ Item {
                         return appName.charAt(0).toUpperCase();
                     }
                     font.pixelSize: Math.max(8, parent.width * 0.35)
-                    color: Theme.primary
+                    color: DesignSystem.tahoe ? DesignSystem.textColor : Theme.primary
                     font.weight: Theme.fontWeightMedium
                 }
             }
@@ -769,19 +770,23 @@ Item {
                         return index < groupToplevels.length && isToplevelFocused(groupToplevels[index]);
                     }
                     readonly property real baseWidth: {
+                        if (DesignSystem.tahoe)
+                            return 4;
                         if (root.options.indicatorStyle === "circle")
                             return Math.max(4, actualIconSize * 0.1);
                         return appData && appData.type === "grouped" && appData.windowCount > 1 ? Math.max(3, actualIconSize * 0.1) : Math.max(6, actualIconSize * 0.2);
                     }
-                    width: dotFocused ? baseWidth * 3 : baseWidth
+                    width: DesignSystem.tahoe ? 4 : (dotFocused ? baseWidth * 3 : baseWidth)
                     height: {
+                        if (DesignSystem.tahoe)
+                            return 4;
                         if (root.options.indicatorStyle === "circle") {
                             return Math.max(4, actualIconSize * 0.1);
                         }
                         return Math.max(2, actualIconSize * 0.05);
                     }
                     radius: height / 2
-                    color: !appData ? "transparent" : (dotFocused ? Theme.primary : Theme.surfaceTextSecondary)
+                    color: !appData ? "transparent" : (DesignSystem.tahoe ? (dotFocused ? DesignSystem.textColor : Theme.withAlpha(DesignSystem.textColor, 0.50)) : (dotFocused ? Theme.primary : Theme.surfaceTextSecondary))
 
                     Behavior on width {
                         NumberAnimation {
@@ -829,19 +834,23 @@ Item {
                         return index < groupToplevels.length && isToplevelFocused(groupToplevels[index]);
                     }
                     readonly property real baseHeight: {
+                        if (DesignSystem.tahoe)
+                            return 4;
                         if (root.options.indicatorStyle === "circle")
                             return Math.max(4, actualIconSize * 0.1);
                         return appData && appData.type === "grouped" && appData.windowCount > 1 ? Math.max(3, actualIconSize * 0.1) : Math.max(6, actualIconSize * 0.2);
                     }
                     width: {
+                        if (DesignSystem.tahoe)
+                            return 4;
                         if (root.options.indicatorStyle === "circle") {
                             return Math.max(4, actualIconSize * 0.1);
                         }
                         return Math.max(2, actualIconSize * 0.05);
                     }
-                    height: dotFocused ? baseHeight * 3 : baseHeight
+                    height: DesignSystem.tahoe ? 4 : (dotFocused ? baseHeight * 3 : baseHeight)
                     radius: width / 2
-                    color: !appData ? "transparent" : (dotFocused ? Theme.primary : Theme.surfaceTextSecondary)
+                    color: !appData ? "transparent" : (DesignSystem.tahoe ? (dotFocused ? DesignSystem.textColor : Theme.withAlpha(DesignSystem.textColor, 0.50)) : (dotFocused ? Theme.primary : Theme.surfaceTextSecondary))
 
                     Behavior on height {
                         NumberAnimation {

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.Notepad
@@ -27,7 +28,7 @@ DFloatingWindow {
     minimumSize: Qt.size(360, 320)
     implicitWidth: 640
     implicitHeight: 760
-    surfaceColor: Theme.notepadWindowSurface
+    surfaceColor: DesignSystem.material ? Theme.notepadWindowSurface : DesignSystem.windowBg
     visible: false
 
     onVisibleChanged: {

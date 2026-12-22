@@ -38,6 +38,7 @@ CcTile {
         return `${name} • ${usagePercent.toFixed(0)}%`;
     }
     active: false
+    accentRole: usagePercent >= CcMetrics.diskCriticalPercent ? "error" : (usagePercent >= CcMetrics.diskWarnPercent ? "warning" : "info")
     opensPage: true
     available: DgopService.dgopAvailable
     tallContent: Component {
@@ -48,11 +49,7 @@ CcTile {
                 width: Math.min(parent.width, parent.height)
                 height: width
                 value: root.selectedMount ? root.usagePercent / 100 : -1
-                ringColor: {
-                    if (root.usagePercent >= CcMetrics.diskCriticalPercent)
-                        return Theme.error;
-                    return root.usagePercent >= CcMetrics.diskWarnPercent ? Theme.warning : Theme.primary;
-                }
+                ringColor: CcMetrics.isMaterial && root.usagePercent < CcMetrics.diskWarnPercent ? Theme.primary : root.semanticAccent
 
                 StyledText {
                     anchors.centerIn: parent
@@ -79,7 +76,7 @@ CcTile {
                 width: Math.min(parent.width, parent.height)
                 height: width
                 value: root.selectedMount ? root.usagePercent / 100 : -1
-                ringColor: root.usagePercent >= CcMetrics.diskCriticalPercent ? Theme.error : root.usagePercent >= CcMetrics.diskWarnPercent ? Theme.warning : Theme.primary
+                ringColor: CcMetrics.isMaterial && root.usagePercent < CcMetrics.diskWarnPercent ? Theme.primary : root.semanticAccent
                 trackGap: Theme.spacingXS
                 strokeWidth: Theme.spacingS
 

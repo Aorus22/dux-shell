@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modals
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -25,6 +26,7 @@ DFloatingWindow {
     }
 
     objectName: "keybindsModalWindow"
+    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: I18n.tr("Keybinds")
     minimumSize: Qt.size(Math.min(560, Screen.width), Math.min(400, Screen.height))
     implicitWidth: 1000
@@ -60,7 +62,7 @@ DFloatingWindow {
                 iconName: "close_fullscreen"
                 buttonSize: Theme.buttonHeightXXS
                 iconSize: Theme.iconSizeSmall
-                iconColor: Theme.surfaceText
+                iconColor: DesignSystem.textColor
                 tooltipText: I18n.tr("Dock window")
                 onClicked: win.floatingToggleRequested()
             }

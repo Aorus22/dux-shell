@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modals.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 DModal {
@@ -56,7 +57,6 @@ DModal {
     allowStacking: true
     modalWidth: Math.min(Theme.dialogMaxWidth, screenWidth - Theme.spacingXL * 2)
     modalHeight: contentLoader.item ? Math.min(screenHeight - Theme.spacingXL * 2, contentLoader.item.implicitHeight) : 320
-    enableShadow: true
     shouldHaveFocus: true
     onBackgroundClicked: close()
 
@@ -86,9 +86,11 @@ DModal {
                     id: sessionRow
                     required property var modelData
                     width: parent.width
-                    height: Theme.listItemTwoLineHeight
-                    radius: Theme.cornerRadiusL
-                    color: Theme.secondaryContainer
+                    height: DesignSystem.material ? Theme.listItemTwoLineHeight : DesignSystem.listItemTwoLineHeight
+                    radius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.cardRadius
+                    color: DesignSystem.material ? Theme.secondaryContainer : DesignSystem.cardBg
+                    border.width: DesignSystem.material ? 0 : DesignSystem.borderWidth
+                    border.color: DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor
                     Accessible.name: modelData.username
                     onClicked: root._doSwitch(modelData.sessionId, modelData.username)
 
@@ -100,7 +102,7 @@ DModal {
                         DIcon {
                             name: "account_circle"
                             size: Theme.iconSize + 4
-                            color: Theme.primary
+                            color: DesignSystem.accentColor
                             anchors.verticalCenter: parent.verticalCenter
                         }
 
@@ -112,8 +114,8 @@ DModal {
                             StyledText {
                                 text: sessionRow.modelData.username
                                 font.pixelSize: Theme.fontSizeMedium
-                                font.weight: Theme.fontWeightMedium
-                                color: Theme.surfaceText
+                                font.weight: DesignSystem.controlFontWeight
+                                color: DesignSystem.textColor
                             }
 
                             StyledText {
@@ -129,7 +131,7 @@ DModal {
                                     return parts.join(" · ");
                                 }
                                 font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceVariantText
+                                color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                             }
                         }
 
@@ -137,14 +139,14 @@ DModal {
                             id: chevron
                             name: I18n.isRtl ? "chevron_left" : "chevron_right"
                             size: Theme.iconSize
-                            color: Theme.surfaceVariantText
+                            color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                             anchors.verticalCenter: parent.verticalCenter
                         }
                     }
 
                     StateLayer {
                         control: sessionRow
-                        stateColor: Theme.onSecondaryContainer
+                        stateColor: DesignSystem.material ? Theme.onSecondaryContainer : DesignSystem.textColor
                     }
                 }
             }
@@ -158,10 +160,10 @@ DModal {
             Rectangle {
                 width: parent.width
                 height: bodyCol.implicitHeight + Theme.spacingM * 2
-                radius: Theme.cornerRadiusL
-                color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-                border.width: Theme.layerOutlineWidth
-                border.color: Theme.outlineMedium
+                radius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.cardRadius
+                color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+                border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+                border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
 
                 Row {
                     anchors.fill: parent
@@ -171,7 +173,7 @@ DModal {
                     DIcon {
                         name: "info"
                         size: Theme.iconSize
-                        color: Theme.surfaceVariantText
+                        color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                         anchors.top: parent.top
                         anchors.topMargin: 2
                     }
@@ -184,15 +186,15 @@ DModal {
                         StyledText {
                             text: I18n.tr("No other active sessions on this seat")
                             font.pixelSize: Theme.fontSizeMedium
-                            font.weight: Theme.fontWeightMedium
-                            color: Theme.surfaceText
+                            font.weight: DesignSystem.headerFontWeight
+                            color: DesignSystem.textColor
                         }
 
                         StyledText {
                             width: parent.width
                             text: I18n.tr("To sign in as a different user, log out and pick the account from the greeter. Creating a fresh session in parallel needs a multi-session greeter (%1).", "switch user note, %1 lists multi-session greeters").arg("greetd-flexiserver / GDM / LightDM")
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
+                            color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                             wrapMode: Text.WordWrap
                         }
                     }

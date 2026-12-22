@@ -4,13 +4,14 @@ import QtQuick
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 ClippingRectangle {
     id: root
 
     color: "transparent"
-    radius: Theme.windowRadius
+    radius: DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius
 
     property var entry: null
     property string cachedImageData: ""
@@ -81,10 +82,10 @@ ClippingRectangle {
 
         anchors.fill: parent
         anchors.margins: Theme.spacingL
-        radius: Theme.cornerRadiusL
-        color: Theme.floatingWindowNestedSurface
-        border.color: Theme.outlineMedium
-        border.width: Theme.layerOutlineWidth
+        radius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.cardRadius
+        color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.cardBg
+        border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+        border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
 
         MouseArea {
             anchors.fill: parent

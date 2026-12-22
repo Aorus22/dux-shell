@@ -3,6 +3,7 @@ import qs.Common
 import qs.Modules.Settings.Widgets
 import qs.Modules.SystemUpdate
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -18,6 +19,7 @@ DFloatingWindow {
     }
 
     objectName: "systemUpdateModal"
+    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: I18n.tr("Software updates", "settings page, modal and bar widget title, DMS and system package updates")
     minimumSize: Qt.size(SettingsMetrics.windowMinWidth, SettingsMetrics.windowMinHeight)
     implicitWidth: SettingsMetrics.formDialogWidth + SettingsMetrics.pagePaddingH * 2

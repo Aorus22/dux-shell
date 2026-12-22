@@ -5,6 +5,7 @@ import qs.Common
 import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Details
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 FocusScope {
@@ -42,7 +43,8 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             text: root.page?.title ?? ""
             font.pixelSize: CcMetrics.pageTitleSize
-            color: Theme.surfaceText
+            font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+            color: DesignSystem.textColor
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
         }
@@ -57,7 +59,7 @@ FocusScope {
             buttonSize: CcMetrics.headerActionSize
             iconSize: CcMetrics.headerActionIconSize
             iconName: "settings"
-            iconColor: Theme.surfaceText
+            iconColor: DesignSystem.textColor
             Accessible.name: I18n.tr("Settings")
             onClicked: {
                 root.closeRequested();

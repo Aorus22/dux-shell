@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Widgets
 
 Rectangle {
@@ -10,10 +11,10 @@ Rectangle {
     readonly property bool enterPastes: pasteAvailable && enterToPaste
 
     implicitHeight: hints.implicitHeight + Theme.spacingM * 2
-    radius: Theme.cornerRadius
-    color: Theme.floatingWindowNestedSurface
-    border.color: Theme.primary
-    border.width: 2
+    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+    color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.popupBg
+    border.color: DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.accentColor
+    border.width: DesignSystem.paper ? DesignSystem.borderWidth : Theme.outlineWidthFocused
     opacity: visible ? 1 : 0
     z: 100
 

@@ -12,8 +12,9 @@ DEditableGridSlot {
     readonly property var sizeSpec: WidgetUtils.sizeSpec(widgetData, grid.columns, grid.maximumRows)
     readonly property real cols: slot?.cols ?? 1
     readonly property real rows: slot?.rows ?? 1
-    readonly property bool compact: cols <= 2 && rows === 1
-    readonly property bool small: WidgetUtils.isSmall(grid.layoutItems[index] ?? widgetData, rows)
+    readonly property bool compact: typeof slot?.compact === "boolean" ? slot.compact : (cols <= 2 && rows === 1)
+    readonly property bool small: typeof slot?.small === "boolean" ? slot.small : WidgetUtils.isSmall(grid.layoutItems[index] ?? widgetData, rows)
+    readonly property bool bare: slot?.bare === true
     readonly property var tileItem: tileLoader.item
     // Edit chrome hugs a small tile's pill, not its slot.
     readonly property real bodyInset: tileItem?.bodyInset ?? 0
@@ -115,6 +116,7 @@ DEditableGridSlot {
         rows: root.rows
         compact: root.compact
         small: root.small
+        bare: root.bare
     }
 
     Item {

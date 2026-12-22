@@ -30,6 +30,7 @@ CcTile {
         return Math.round(volume * 100) + "%";
     }
     active: !!audio && !audio.muted
+    accentRole: isInput ? "warning" : "info"
     showExpand: true
     available: widgetDef?.enabled ?? true
     tallContent: Component {
@@ -40,7 +41,7 @@ CcTile {
                 width: Math.min(parent.width, parent.height)
                 height: width
                 value: root.audio ? Math.min(1, root.audio.volume * 100 / root.maxVolume) : -1
-                ringColor: root.active ? Theme.primary : Theme.surfaceVariantText
+                ringColor: root.active ? (CcMetrics.isMaterial ? Theme.primary : CcMetrics.isTahoe && CcMetrics.tahoeSemantic ? root.semanticAccent : root.contentColor) : Theme.surfaceVariantText
 
                 StyledText {
                     anchors.centerIn: parent

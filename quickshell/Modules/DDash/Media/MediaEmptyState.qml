@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.DCommon.Common as DCommon
 
@@ -10,9 +11,39 @@ Item {
     id: root
 
     readonly property real textSize: Theme.fontSizeXXLarge
-    readonly property color inkColor: Theme.onSurfaceVariant
+    readonly property color inkColor: DesignSystem.tahoe ? DesignSystem.textMuted : Theme.onSurfaceVariant
 
     Column {
+        anchors.centerIn: parent
+        visible: DesignSystem.tahoe
+        spacing: Theme.spacingS
+
+        DIcon {
+            anchors.horizontalCenter: parent.horizontalCenter
+            name: "music_note"
+            size: 36
+            color: DesignSystem.textMuted
+            opacity: 0.6
+        }
+
+        StyledText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: I18n.tr("Not Playing")
+            color: DesignSystem.textColor
+            font.pixelSize: Theme.fontSizeLarge
+            font.weight: Font.DemiBold
+        }
+
+        StyledText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: I18n.tr("No media found.", "Media player empty state when no player is running")
+            color: DesignSystem.textMuted
+            font.pixelSize: Theme.fontSizeSmall
+        }
+    }
+
+    Column {
+        visible: !DesignSystem.tahoe
         anchors.centerIn: parent
         width: parent.width - Theme.spacingL * 2
         spacing: Theme.spacingXXS

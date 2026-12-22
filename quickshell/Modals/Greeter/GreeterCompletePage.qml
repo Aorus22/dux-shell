@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Modules.Settings.Widgets
 import qs.Services
@@ -208,7 +209,7 @@ Item {
                     id: keybindsRect
                     width: parent.width
                     height: keybindsGrid.height + Theme.spacingM * 2
-                    radius: Theme.cornerRadius
+                    radius: DesignSystem.cardRadius
                     color: Theme.floatingWindowNestedSurface
                     border.width: Theme.layerOutlineWidth
                     border.color: Theme.outlineMedium
@@ -289,7 +290,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: noKeybindsColumn.height + Theme.spacingM * 2
-                radius: Theme.cornerRadius
+                radius: DesignSystem.cardRadius
                 color: Theme.floatingWindowNestedSurface
                 border.width: Theme.layerOutlineWidth
                 border.color: Theme.outlineMedium
@@ -324,8 +325,8 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: Math.round(Theme.fontSizeMedium * 2.85)
-                        radius: Theme.cornerRadius
-                        color: Theme.chipSurface
+                        radius: DesignSystem.cardRadius
+                        color: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
 
                         Rectangle {
                             anchors.fill: parent

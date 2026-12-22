@@ -216,10 +216,10 @@ Scope {
                 y: Math.max(8, overlay.region.y - 34)
                 width: Math.min(labelText.implicitWidth + 22, 460)
                 height: 26
-                radius: 7
-                color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.92)
+                radius: PopoutMetrics.tooltipRadius
+                color: PopoutMetrics.tooltipColor
                 border.width: 1
-                border.color: Theme.withAlpha(Theme.outline, 0.35)
+                border.color: PopoutMetrics.tooltipBorderColor
 
                 Text {
                     id: labelText
@@ -227,7 +227,7 @@ Scope {
                     anchors.centerIn: parent
                     width: parent.width - 22
                     text: windowLabel.win?.title || ""
-                    color: Theme.onSurface
+                    color: PopoutMetrics.tooltipTextColor
                     font.pixelSize: 12
                     elide: Text.ElideRight
                 }

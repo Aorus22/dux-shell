@@ -9,20 +9,19 @@ Rectangle {
 
     property bool pinned: false
     property bool iconOnly: true
-    // [patch lokal] paper mode: torn-paper buttons
-    readonly property bool paperActive: SettingsData.paperModeEnabled ?? false
+    readonly property bool paperActive: CcMetrics.isPaper
 
     signal toggled
 
-    readonly property color contentColor: enabled ? (pinned ? Theme.onSecondaryContainer : Theme.onSurfaceVariant) : Theme.onSurface_38
-    readonly property real restRadius: Math.min(pinned && Theme.shapeMorph ? Theme.cornerRadiusXL : Theme.cornerRadiusM, height / 2)
+    readonly property color contentColor: enabled ? (pinned ? (CcMetrics.isMaterial ? Theme.onSecondaryContainer : CcMetrics.iconBoxActiveContent) : CcMetrics.tileInactiveSubtitle) : Theme.onSurface_38
+    readonly property real restRadius: CcMetrics.isMaterial ? Math.min(pinned && Theme.shapeMorph ? Theme.cornerRadiusXL : Theme.cornerRadiusM, height / 2) : (CcMetrics.isPaper ? CcMetrics.controlRadius : height / 2)
 
     height: Theme.buttonHeightXS
     width: iconOnly ? height : content.implicitWidth + Theme.spacingM * 2
     radius: layer.pressed && Theme.shapeMorph ? Math.min(Theme.cornerRadiusS, height / 2) : restRadius
-    color: paperActive ? "transparent" : (pinned ? Theme.secondaryContainer : "transparent")
-    border.width: (pinned || paperActive) ? 0 : Theme.outlineWidth
-    border.color: Theme.outlineVariant
+    color: paperActive ? "transparent" : (pinned ? (CcMetrics.isMaterial ? Theme.secondaryContainer : CcMetrics.iconBoxActiveColor) : "transparent")
+    border.width: (pinned || paperActive) ? (pinned && !CcMetrics.isMaterial && !paperActive ? CcMetrics.surfaceBorderWidth : 0) : CcMetrics.surfaceBorderWidth
+    border.color: pinned ? CcMetrics.iconBoxActiveBorderColor : CcMetrics.surfaceBorderColor
 
     PaperCutout {
         anchors.fill: parent

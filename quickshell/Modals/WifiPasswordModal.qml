@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modals.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -14,7 +15,6 @@ DModal {
     shouldBeVisible: false
     modalWidth: Math.min(Theme.dialogMaxWidth, screenWidth - Theme.spacingXL * 2)
     modalHeight: Math.min(contentFocusScope.implicitHeight, screenHeight - Theme.spacingXL * 2)
-    enableShadow: true
     onBackgroundClicked: clearAndClose()
     directContent: contentFocusScope
 
@@ -341,10 +341,10 @@ DModal {
 
             width: parent.width
             height: certificateWarningHeight
-            radius: Theme.cornerRadius
-            color: Theme.withAlpha(warningTone, 0.12)
-            border.color: Theme.withAlpha(warningTone, 0.5)
-            border.width: 1
+            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+            color: Theme.withAlpha(warningTone, DesignSystem.paper ? 0.16 : 0.12)
+            border.color: Theme.withAlpha(warningTone, DesignSystem.paper ? 0.85 : 0.5)
+            border.width: DesignSystem.material ? 1 : DesignSystem.borderWidth
             visible: isCertificatePrompt
 
             Column {

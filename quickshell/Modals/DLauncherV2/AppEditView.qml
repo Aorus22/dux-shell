@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 FocusScope {
@@ -73,14 +74,14 @@ FocusScope {
                 Accessible.name: I18n.tr("Back")
                 width: Theme.buttonHeightS
                 height: Theme.buttonHeightS
-                radius: Theme.cornerRadius
-                color: backButtonArea.containsMouse ? Theme.surfaceHover : Theme.withAlpha(Theme.surfaceHover, 0)
+                radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                color: backButtonArea.containsMouse ? (DesignSystem.material ? Theme.surfaceHover : DesignSystem.hoverFill) : Theme.withAlpha(Theme.surfaceHover, 0)
 
                 DIcon {
                     anchors.centerIn: parent
                     name: "arrow_back"
                     size: Theme.iconSizeMedium
-                    color: Theme.onSurface
+                    color: DesignSystem.textColor
                 }
 
                 MouseArea {
@@ -109,22 +110,22 @@ FocusScope {
                 StyledText {
                     text: I18n.tr("Edit App")
                     font.pixelSize: Theme.fontSizeLarge
-                    color: Theme.onSurface
-                    font.weight: Theme.fontWeightMedium
+                    color: DesignSystem.textColor
+                    font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
                 }
 
                 StyledText {
                     text: root.editingApp?.name || ""
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.onSurfaceVariant
+                    color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                 }
             }
         }
 
         Rectangle {
             width: parent.width
-            height: Theme.outlineWidth
-            color: Theme.outlineMedium
+            height: DesignSystem.dividerWidth
+            color: DesignSystem.material ? Theme.outlineMedium : DesignSystem.dividerColor
         }
 
         DFlickable {
@@ -254,7 +255,7 @@ FocusScope {
 
             DButton {
                 text: I18n.tr("Reset", "verb, button that restores defaults")
-                backgroundColor: Theme.chipSurface
+                backgroundColor: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
                 textColor: Theme.error
                 visible: SessionData.getAppOverride(root.editAppId) !== null
                 onClicked: root.resetAppOverride()
@@ -262,7 +263,7 @@ FocusScope {
 
             DButton {
                 text: I18n.tr("Cancel")
-                backgroundColor: Theme.chipSurface
+                backgroundColor: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
                 textColor: Theme.onSurface
                 onClicked: root.closeRequested()
             }

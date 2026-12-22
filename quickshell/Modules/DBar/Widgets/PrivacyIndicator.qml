@@ -3,6 +3,7 @@ import qs.Common
 import qs.Modules.DBar
 import qs.Modules.Plugins
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 BasePill {
@@ -111,7 +112,7 @@ BasePill {
                     Rectangle {
                         width: BarMetrics.indicatorDot
                         height: BarMetrics.indicatorDot
-                        radius: Theme.cornerRadiusFull
+                        radius: DesignSystem.badgeRadius >= 999 ? Theme.cornerRadiusFull : DesignSystem.badgeRadius
                         color: Theme.error
                         anchors.right: parent.right
                         anchors.top: parent.top
@@ -180,7 +181,7 @@ BasePill {
                     Rectangle {
                         width: BarMetrics.indicatorDot
                         height: BarMetrics.indicatorDot
-                        radius: Theme.cornerRadiusFull
+                        radius: DesignSystem.badgeRadius >= 999 ? Theme.cornerRadiusFull : DesignSystem.badgeRadius
                         color: Theme.error
                         anchors.right: parent.right
                         anchors.top: parent.top
@@ -210,12 +211,12 @@ BasePill {
 
     Rectangle {
         id: tooltip
-        width: tooltipText.contentWidth + Theme.spacingM * 2
-        height: tooltipText.contentHeight + Theme.spacingS * 2
-        radius: Theme.cornerRadius
-        color: Theme.readableSurface
-        border.color: Theme.outlineMedium
-        border.width: 1
+        width: tooltipText.contentWidth + PopoutMetrics.tooltipPaddingH * 2
+        height: tooltipText.contentHeight + PopoutMetrics.tooltipPaddingV * 2
+        radius: PopoutMetrics.tooltipRadius
+        color: PopoutMetrics.tooltipColor
+        border.color: PopoutMetrics.tooltipBorderColor
+        border.width: PopoutMetrics.tooltipBorderWidth
         visible: false
         opacity: root.isMouseHovered && hasActivePrivacy ? 1 : 0
         z: 100
@@ -227,7 +228,7 @@ BasePill {
             anchors.centerIn: parent
             text: PrivacyService.getPrivacySummary()
             font.pixelSize: Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText)
-            color: root.contentColor
+            color: PopoutMetrics.tooltipTextColor
         }
 
         Rectangle {

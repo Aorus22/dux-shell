@@ -6,6 +6,7 @@ import qs.Modals.Common
 import qs.Modals.FileBrowser
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 DModal {
@@ -158,8 +159,8 @@ DModal {
                     StyledText {
                         text: I18n.tr("QR Generator")
                         font.pixelSize: Theme.fontSizeLarge
-                        color: Theme.surfaceText
-                        font.weight: Theme.fontWeightMedium
+                        color: DesignSystem.textColor
+                        font.weight: DesignSystem.headerFontWeight
                         Layout.alignment: Qt.AlignLeft
                         Layout.fillWidth: true
                     }
@@ -168,7 +169,7 @@ DModal {
                         iconName: "close"
                         Accessible.name: I18n.tr("Close")
                         iconSize: Theme.iconSize - 4
-                        iconColor: Theme.surfaceText
+                        iconColor: DesignSystem.textColor
                         onClicked: root.hide()
                         Layout.alignment: Qt.AlignRight
                     }
@@ -237,8 +238,8 @@ DModal {
                     DButton {
                         text: I18n.tr("Save")
                         iconName: "save"
-                        backgroundColor: Theme.chipSurface
-                        textColor: Theme.surfaceText
+                        backgroundColor: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
+                        textColor: DesignSystem.textColor
                         onClicked: {
                             contentItem.saveBrowserLoader.active = true;
                             if (contentItem.saveBrowserLoader.item) {

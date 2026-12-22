@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Modules.SurfaceWidgets
 
 Item {
@@ -15,7 +16,7 @@ Item {
     property bool trailing: false
     property bool edgeAligned: false
     property real pad: 0
-    property real cornerRadius: Theme.windowRadius
+    property real cornerRadius: DesignSystem.material ? Theme.windowRadius : DesignSystem.windowRadius
     property real sweep: 0
     property bool gothEnabled: false
     property color fillColor: "transparent"

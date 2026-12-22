@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.DDash
@@ -201,8 +202,10 @@ Card {
         anchors.top: parent.top
         visible: showWarning
         height: showWarning ? Math.max(Theme.buttonHeightXS, warningRow.implicitHeight) + Theme.spacingXS * 2 : 0
-        radius: Theme.cornerRadiusS
-        color: Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
+        radius: DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.controlRadius
+        color: DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root)) : DashMetrics.chipColor
+        border.width: DesignSystem.material ? 0 : DesignSystem.borderWidth
+        border.color: DashMetrics.cardBorderColor
 
         Row {
             id: warningRow
@@ -265,9 +268,9 @@ Card {
                 anchors.centerIn: parent
                 width: parent.width - DashMetrics.monthNavSize * 4
                 text: calendarGrid.displayDate.toLocaleDateString(I18n.locale(), "MMMM yyyy")
-                font.pixelSize: Theme.fontSizeLarge
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.pixelSize: DesignSystem.tahoe ? DesignSystem.fontSizeHeader : Theme.fontSizeLarge
+                font.weight: DesignSystem.headerFontWeight
+                color: DesignSystem.material ? Theme.surfaceText : DesignSystem.textColor
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }
@@ -320,8 +323,8 @@ Card {
                     return dateStr + " • " + eventCount;
                 }
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.weight: DesignSystem.headerFontWeight
+                color: DesignSystem.material ? Theme.surfaceText : DesignSystem.textColor
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }
@@ -347,6 +350,7 @@ Card {
 
         DMonthGrid {
             id: calendarGrid
+            circularSelection: DesignSystem.tahoe
 
             anchors.fill: parent
             visible: !root.showEventDetails
@@ -428,9 +432,9 @@ Card {
                         for (let i = 0; i < items.length; i++) {
                             if (!items[i].isDragging)
                                 items[i].y = currentY;
-                            currentY += items[i].height + Theme.groupedListGap;
+                            currentY += items[i].height + DashMetrics.groupedListGap;
                         }
-                        listViewContainer.height = Math.max(0, currentY - Theme.groupedListGap);
+                        listViewContainer.height = Math.max(0, currentY - DashMetrics.groupedListGap);
                     }
 
                     function checkAndReorder(dragged) {
@@ -440,7 +444,7 @@ Card {
                         const targetY = index => {
                             let y = 0;
                             for (let i = 0; i < index; i++)
-                                y += items[i].height + Theme.groupedListGap;
+                                y += items[i].height + DashMetrics.groupedListGap;
                             return y;
                         };
 
@@ -494,7 +498,7 @@ Card {
                 id: taskInput
                 width: parent.width
                 height: DashMetrics.taskInputHeight
-                cornerRadius: Theme.fullRadius(width, height)
+                cornerRadius: DesignSystem.material ? Theme.fullRadius(width, height) : DesignSystem.controlRadiusFor(height, DesignSystem.pillControls)
                 font.pixelSize: Theme.fontSizeSmall
                 leftIconName: "add_task"
                 leftIconSize: Theme.iconSizeSmall
@@ -525,7 +529,7 @@ Card {
     component NavButton: DActionButton {
         buttonSize: DashMetrics.monthNavSize
         iconSize: DashMetrics.monthNavIconSize
-        iconColor: Theme.primary
+        iconColor: DesignSystem.tahoeSemantic ? DesignSystem.textColor : Theme.primary
     }
 
     component EventRow: Rectangle {
@@ -569,8 +573,10 @@ Card {
 
         width: parent ? parent.width : 0
         height: Math.max(DashMetrics.eventRowMinHeight, eventContent.implicitHeight + Theme.spacingS * 2)
-        radius: Theme.cornerRadiusS
-        color: isDragging ? Theme.withAlpha(Theme.primary, Theme.stateLayerDrag) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
+        radius: DesignSystem.material ? Theme.cornerRadiusS : (DesignSystem.paper ? DesignSystem.fieldRadius : (DesignSystem.adwaita ? DesignSystem.controlRadius : 12))
+        color: isDragging ? Theme.withAlpha(Theme.primary, Theme.stateLayerDrag) : (DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root)) : DashMetrics.chipColor)
+        border.width: DesignSystem.material ? 0 : DesignSystem.borderWidth
+        border.color: DesignSystem.paper ? DesignSystem.borderColor : DashMetrics.cardBorderColor
         z: isDragging ? 100 : visualIndex
         activeFocusOnTab: !!modelData && !isEditing && root.interactive
 

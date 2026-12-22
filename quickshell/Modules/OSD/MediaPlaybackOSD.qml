@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import Quickshell.Services.Mpris
@@ -18,8 +19,8 @@ DOSD {
 
     osdWidth: useVertical ? Theme.osdHeight : Math.min(Theme.osdMediaWidth, screenWidth - Theme.spacingM * 2)
     osdHeight: Theme.osdHeight
-    surfaceColor: useVertical ? MediaAccentService.accent : Theme.hostSurface
-    surfaceRadius: useVertical ? (contentLoader.item?.surfaceRadius ?? Theme.cornerRadiusM) : Theme.fullRadius(alignedWidth, alignedHeight)
+    surfaceColor: useVertical ? MediaAccentService.accent : (DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg)
+    surfaceRadius: useVertical ? (contentLoader.item?.surfaceRadius ?? DesignSystem.popupRadius) : (DesignSystem.pillControls ? Theme.fullRadius(alignedWidth, alignedHeight) : DesignSystem.popupRadius)
     autoHideInterval: 3000
     enableMouseInteraction: true
 
@@ -244,7 +245,7 @@ DOSD {
 
                 ClippingRectangle {
                     anchors.fill: parent
-                    radius: Theme.fullRadius(width, height)
+                    radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : Math.max(0, DesignSystem.popupRadius - Theme.spacingS)
                     color: "transparent"
                     opacity: 0.7
 
@@ -263,8 +264,8 @@ DOSD {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: Theme.fullRadius(width, height)
-                    color: Theme.hostSurface
+                    radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : Math.max(0, DesignSystem.popupRadius - Theme.spacingS)
+                    color: DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg
                     opacity: 0.3
                 }
             }
@@ -336,8 +337,8 @@ DOSD {
                     width: parent.width
                     text: player ? (root._displayTitle || I18n.tr("Unknown Title")) : ""
                     font.pixelSize: Theme.fontSizeMedium
-                    font.weight: Theme.fontWeightMedium
-                    color: Theme.surfaceText
+                    font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                    color: DesignSystem.textColor
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -348,7 +349,7 @@ DOSD {
                     text: player ? ((root._displayArtist || I18n.tr("Unknown Artist")) + (root._displayAlbum ? ` • ${root._displayAlbum}` : "")) : ""
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Theme.fontWeight
-                    color: Theme.surfaceText
+                    color: DesignSystem.material ? Theme.surfaceText : DesignSystem.textMuted
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.Widgets
 
 DOSD {
@@ -10,8 +11,9 @@ DOSD {
 
     osdWidth: Theme.osdHeight
     osdHeight: Theme.osdHeight
-    blurNamespace: Theme.macTahoeActive ? "dms:osd-circle" : "dms:osd"
-    surfaceRadius: Theme.macTahoeActive ? Math.min(alignedWidth, alignedHeight) / 2 : Theme.fullRadius(alignedWidth, alignedHeight)
+    blurNamespace: DesignSystem.tahoe ? "dms:osd-circle" : "dms:osd"
+    surfaceColor: DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg
+    surfaceRadius: DesignSystem.pillControls ? Math.min(alignedWidth, alignedHeight) / 2 : DesignSystem.popupRadius
     autoHideInterval: 2000
     enableMouseInteraction: false
 

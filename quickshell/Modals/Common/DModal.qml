@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Services
 import qs.Widgets
+import qs.DCommon.Design
 
 Item {
     id: root
@@ -22,16 +23,30 @@ Item {
     property bool closeOnEscapeKey: true
     property bool closeOnBackgroundClick: true
     property string animationType: "scale"
-    property int animationDuration: Theme.modalAnimationDuration
-    property real animationScaleCollapsed: Theme.popupEnterScale
+    property int animationDuration: DesignSystem.material ? Theme.modalAnimationDuration : DesignSystem.animMedium
+    property real animationScaleCollapsed: DesignSystem.material ? Theme.popupEnterScale : DesignSystem.popupEnterScale
     property real animationOffset: Theme.spacingL
     property list<real> animationEnterCurve: Theme.expressiveCurves.expressiveDefaultSpatial
     property list<real> animationExitCurve: Theme.expressiveCurves.emphasized
-    property color backgroundColor: Theme.floatingWindowSurface
-    property color borderColor: Theme.outlineVariant
-    property real borderWidth: 0
-    property real cornerRadius: Theme.windowRadius
-    property bool enableShadow: true
+    property color backgroundColor: {
+        if (DesignSystem.material)
+            return Theme.floatingWindowSurface;
+        if (DesignSystem.tahoe)
+            return Theme.clearGlassSurfaceActive ? Theme.clearGlassSurfaceColor : Theme.withAlpha(DesignSystem.popupBg, Theme.effectivePopupAlpha);
+        return DesignSystem.popupBg;
+    }
+    property color borderColor: {
+        if (DesignSystem.material)
+            return Theme.outlineVariant;
+        if (DesignSystem.paper)
+            return DesignSystem.borderStrong;
+        if (DesignSystem.tahoe && DesignSystem.tahoeTinted)
+            return Theme.macGlassBorderColor;
+        return DesignSystem.borderColor;
+    }
+    property real borderWidth: DesignSystem.material ? 0 : DesignSystem.borderWidth
+    property real cornerRadius: DesignSystem.material ? Theme.windowRadius : DesignSystem.dialogRadius
+    property bool enableShadow: DesignSystem.elevationEnabled
     property bool shouldBeVisible: false
     property bool shouldHaveFocus: shouldBeVisible
     property bool allowFocusOverride: false

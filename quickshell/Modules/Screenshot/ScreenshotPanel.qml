@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets as DCommon
 
@@ -33,12 +34,10 @@ Item {
         id: background
 
         anchors.fill: parent
-        radius: 24
-        // 0.7 = popupTransparency: cukup untuk jadi mask kaca compositor,
-        // dan tint-nya sama dengan popout/bar.
-        color: Theme.withAlpha(Theme.surfaceContainer, Theme.popupTransparency)
-        border.width: 1
-        border.color: Theme.withAlpha(Theme.outline, 0.28)
+        radius: PopoutMetrics.surfaceRadius
+        color: PopoutMetrics.solidSurfaceColor
+        border.width: PopoutMetrics.solidBorderWidth
+        border.color: PopoutMetrics.solidBorderColor
 
         // Menelan klik di area kosong panel supaya tidak diteruskan ke canvas
         // seleksi di belakangnya.
@@ -68,8 +67,8 @@ Item {
 
                 width: 100
                 height: 70
-                radius: 16
-                color: chip.current ? Theme.withAlpha(Theme.primary, 0.18)
+                radius: DesignSystem.controlRadiusFor(height, true)
+                color: chip.current ? DesignSystem.selectedFill
                     : chipMouse.containsMouse
                         ? Theme.withAlpha(Theme.surfaceText, 0.08)
                     : "transparent"
@@ -214,14 +213,14 @@ Item {
 
         width: 34
         height: 34
-        radius: 17
+        radius: DesignSystem.controlRadiusFor(height, true)
         x: root.width - 22
         y: -12
         color: closeMouse.containsMouse
             ? Theme.withAlpha(Theme.primary, 0.18)
-            : Theme.surfaceContainerHigh
-        border.width: 1
-        border.color: Theme.withAlpha(Theme.outline, 0.3)
+            : DesignSystem.cardBg
+        border.width: PopoutMetrics.solidBorderWidth
+        border.color: PopoutMetrics.solidBorderColor
         Behavior on color {
             ColorAnimation { duration: 110 }
         }

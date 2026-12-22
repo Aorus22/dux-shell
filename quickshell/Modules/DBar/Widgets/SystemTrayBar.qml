@@ -6,6 +6,7 @@ import qs.Common
 import qs.Modules.DBar
 import qs.Modules.Plugins
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../OverflowLayout.js" as OverflowLayout
@@ -513,8 +514,8 @@ BasePill {
                     anchors.centerIn: parent
                     style: BarMetrics.widgetStyle(root.barConfig)
                     pressed: caretArea.pressed
-                    // [patch lokal] paper mode: no bar pill backgrounds
-                    color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(Theme.onSurface, caretArea.pressed ? Theme.stateLayerPressed : caretArea.containsMouse ? Theme.stateLayerHover : 0)
+                    // [patch lokal] unified design style (adwaita | material | tahoe | paper)
+                    color: DesignSystem.paper ? "transparent" : (caretArea.pressed ? DesignSystem.pressedFill : (caretArea.containsMouse ? DesignSystem.hoverFill : "transparent"))
 
                     DIcon {
                         anchors.centerIn: parent
@@ -525,6 +526,7 @@ BasePill {
 
                     DRipple {
                         id: caretRipple
+                        visible: PopoutMetrics.enableRipples
                         cornerRadius: caretButton.radius
                     }
 
@@ -598,7 +600,7 @@ BasePill {
                 y: root.isVerticalOrientation ? (root.reverseInlineVertical ? parent.height - height : 0) : Math.round((parent.height - height) / 2)
                 style: BarMetrics.widgetStyle(root.barConfig)
                 pressed: inlineTrayItemArea.pressed
-                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(Theme.onSurface, inlineTrayItemArea.pressed ? Theme.stateLayerPressed : inlineTrayItemArea.containsMouse ? Theme.stateLayerHover : 0)
+                color: DesignSystem.paper ? "transparent" : (inlineTrayItemArea.pressed ? DesignSystem.pressedFill : (inlineTrayItemArea.containsMouse ? DesignSystem.hoverFill : "transparent"))
                 opacity: root.inlineExpanded ? 1 : 0
 
                 Behavior on opacity {
@@ -617,6 +619,7 @@ BasePill {
 
                 DRipple {
                     id: inlineItemRipple
+                    visible: PopoutMetrics.enableRipples
                     cornerRadius: inlineVisualContent.radius
                 }
             }
@@ -714,7 +717,7 @@ BasePill {
                 joinedStart: style === "segments" && !delegateRoot.atStart
                 joinedEnd: style === "segments" && !delegateRoot.atEnd
                 pressed: trayItemArea.pressed
-                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(Theme.onSurface, trayItemArea.pressed ? Theme.stateLayerPressed : trayItemArea.containsMouse ? Theme.stateLayerHover : 0)
+                color: DesignSystem.paper ? "transparent" : (trayItemArea.pressed ? DesignSystem.pressedFill : (trayItemArea.containsMouse ? DesignSystem.hoverFill : "transparent"))
                 border.width: dragHandler.dragging ? Theme.outlineWidthFocused : 0
                 border.color: Theme.primary
                 opacity: dragHandler.dragging ? 0.8 : 1.0
@@ -733,6 +736,7 @@ BasePill {
 
                 DRipple {
                     id: itemRipple
+                    visible: PopoutMetrics.enableRipples
                     topLeftRadius: visualContent.topLeftRadius
                     topRightRadius: visualContent.topRightRadius
                     bottomLeftRadius: visualContent.bottomLeftRadius
@@ -852,7 +856,7 @@ BasePill {
                     anchors.centerIn: parent
                     style: BarMetrics.widgetStyle(root.barConfig)
                     pressed: caretAreaVert.pressed
-                    color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(Theme.onSurface, caretAreaVert.pressed ? Theme.stateLayerPressed : caretAreaVert.containsMouse ? Theme.stateLayerHover : 0)
+                    color: DesignSystem.paper ? "transparent" : (caretAreaVert.pressed ? DesignSystem.pressedFill : (caretAreaVert.containsMouse ? DesignSystem.hoverFill : "transparent"))
 
                     DIcon {
                         anchors.centerIn: parent
@@ -863,6 +867,7 @@ BasePill {
 
                     DRipple {
                         id: caretRippleVert
+                        visible: PopoutMetrics.enableRipples
                         cornerRadius: caretButtonVert.radius
                     }
 

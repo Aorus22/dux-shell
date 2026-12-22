@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
@@ -150,10 +151,10 @@ FocusScope {
         anchors.bottomMargin: fabBar.reservedHeight + Theme.spacingL + (gridHint.visible ? gridHint.height + Theme.spacingS : 0)
         width: surfaceRow.implicitWidth + Theme.spacingL * 2
         height: Theme.buttonHeightM
-        radius: Theme.fullRadius(width, height)
-        color: Theme.readableSurface
-        border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        radius: DesignSystem.material ? Theme.fullRadius(width, height) : DesignSystem.controlRadiusFor(height, false)
+        color: PopoutMetrics.solidSurfaceColor
+        border.width: PopoutMetrics.solidBorderWidth
+        border.color: PopoutMetrics.solidBorderColor
 
         Row {
             id: surfaceRow
@@ -249,10 +250,10 @@ FocusScope {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.windowRadius
-                color: Theme.cardSurface
-                border.width: Theme.layerOutlineWidth
-                border.color: Theme.outlineMedium
+                radius: PopoutMetrics.surfaceRadius
+                color: DesignSystem.cardBg
+                border.width: PopoutMetrics.solidBorderWidth
+                border.color: PopoutMetrics.solidBorderColor
 
                 ElevationShadow {
                     anchors.fill: parent

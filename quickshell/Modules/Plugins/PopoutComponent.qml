@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets
 
@@ -21,16 +22,21 @@ Column {
     Item {
         id: popoutHeader
         width: parent.width
-        height: 40
+        height: Math.max(DesignSystem.headerHeight, headerActionsLoader.implicitHeight)
         visible: headerText.length > 0
 
         StyledText {
             anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
+            anchors.leftMargin: DesignSystem.spacingS
+            anchors.right: headerActionsLoader.left
+            anchors.rightMargin: DesignSystem.spacingS
+            horizontalAlignment: DesignSystem.titleAlignment
+            elide: Text.ElideRight
             anchors.verticalCenter: parent.verticalCenter
             text: root.headerText
-            font.pixelSize: Theme.fontSizeLarge + 4
-            color: Theme.surfaceText
+            font.pixelSize: DesignSystem.fontSizeTitle
+            font.weight: DesignSystem.headerFontWeight
+            color: DesignSystem.textColor
         }
 
         Loader {
@@ -43,11 +49,11 @@ Column {
     StyledText {
         id: popoutDetails
         width: parent.width
-        leftPadding: Theme.spacingS
-        bottomPadding: Theme.spacingS
+        leftPadding: DesignSystem.spacingS
+        bottomPadding: DesignSystem.spacingS
         text: root.detailsText
-        font.pixelSize: Theme.fontSizeMedium
-        color: Theme.surfaceVariantText
+        font.pixelSize: DesignSystem.fontSizeBody
+        color: DesignSystem.textMuted
         visible: detailsText.length > 0
         wrapMode: Text.WordWrap
     }

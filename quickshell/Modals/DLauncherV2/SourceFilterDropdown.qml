@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Widgets
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2.Components
 
@@ -54,7 +55,7 @@ Item {
     Rectangle {
         id: triggerPill
         anchors.fill: parent
-        radius: Theme.fullRadius(width, height)
+        radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.controlRadiusFor(height, false)
         color: {
             if (root.filtered) {
                 return root.glass
@@ -63,13 +64,13 @@ Item {
             }
             if (root.open || triggerArea.containsMouse) {
                 return root.glass
-                    ? Theme.withAlpha(Theme.surfaceContainerHigh, 0.72)
-                    : Theme.surfaceContainerHigh;
+                    ? Theme.withAlpha(DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.popupBg, 0.72)
+                    : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.controlFillHover);
             }
-            return Theme.chipSurface;
+            return DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill;
         }
-        border.width: Theme.outlineWidth
-        border.color: (root.filtered || root.open) ? Theme.primary : Theme.outlineVariant
+        border.width: DesignSystem.material ? Theme.outlineWidth : DesignSystem.borderWidth
+        border.color: (root.filtered || root.open) ? DesignSystem.accentColor : (DesignSystem.material ? Theme.outlineVariant : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor))
 
         Behavior on color {
             ColorAnimation {
@@ -214,12 +215,13 @@ Item {
         height: menuColumn.implicitHeight + Theme.spacingXS * 2
         x: root.width - width
         y: root.height + Theme.spacingXS
-        radius: Theme.cornerRadiusL
-        color: root.glass
-            ? Theme.withAlpha(Theme.surfaceContainer, 0.92)
-            : Theme.surfaceContainer
-        border.width: Theme.outlineWidth
-        border.color: Theme.outlineMedium
+        radius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.popupRadius
+        color: {
+            const base = DesignSystem.material ? Theme.surfaceContainer : DesignSystem.popupBg;
+            return root.glass ? Theme.withAlpha(base, 0.92) : base;
+        }
+        border.width: DesignSystem.material ? Theme.outlineWidth : DesignSystem.borderWidth
+        border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
         clip: true
 
         // Swallow hover/clicks in the 2px row gaps and popup margins
@@ -256,14 +258,15 @@ Item {
                 delegate: Rectangle {
                     id: optionRow
                     required property var modelData
+                    readonly property color selectedText: DesignSystem.material ? Theme.onPrimaryContainer : DesignSystem.textColor
                     readonly property bool selected: modelData.id === root.currentSource
 
                     width: menuColumn.width
                     height: 34
-                    radius: Theme.cornerRadiusM
+                    radius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.navItemRadius
                     color: selected
-                        ? Theme.withAlpha(Theme.primaryContainer, root.glass ? 0.75 : 1.0)
-                        : (rowArea.containsMouse ? Theme.withAlpha(Theme.onSurface, 0.08) : "transparent")
+                        ? (DesignSystem.material ? Theme.withAlpha(Theme.primaryContainer, root.glass ? 0.75 : 1.0) : DesignSystem.selectedFill)
+                        : (rowArea.containsMouse ? (DesignSystem.material ? Theme.withAlpha(Theme.onSurface, 0.08) : DesignSystem.hoverFill) : "transparent")
 
                     Row {
                         anchors.left: parent.left
@@ -291,7 +294,7 @@ Item {
                                 visible: optionRow.modelData.id === "all"
                                 name: "apps"
                                 size: Theme.iconSizeSmall
-                                color: optionRow.selected ? Theme.onPrimaryContainer : Theme.onSurfaceVariant
+                                color: optionRow.selected ? optionRow.selectedText : Theme.onSurfaceVariant
                             }
                         }
 
@@ -300,7 +303,7 @@ Item {
                             text: optionRow.modelData.label
                             font.pixelSize: Theme.fontSizeMedium
                             font.weight: optionRow.selected ? Theme.fontWeightMedium : Font.Normal
-                            color: optionRow.selected ? Theme.onPrimaryContainer : Theme.onSurface
+                            color: optionRow.selected ? optionRow.selectedText : Theme.onSurface
                             elide: Text.ElideRight
                             maximumLineCount: 1
                         }
@@ -313,8 +316,8 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: String(optionRow.modelData.count ?? 0)
                         font.pixelSize: Theme.fontSizeSmall
-                        color: optionRow.selected ? Theme.onPrimaryContainer : Theme.onSurfaceVariant
-                        opacity: 0.8
+                        color: optionRow.selected ? optionRow.selectedText : Theme.onSurfaceVariant
+                        opacity: optionRow.selected ? 1 : 0.8
                     }
 
                     DIcon {
@@ -325,7 +328,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "check"
                         size: 16
-                        color: Theme.onPrimaryContainer
+                        color: optionRow.selectedText
                     }
 
                     MouseArea {

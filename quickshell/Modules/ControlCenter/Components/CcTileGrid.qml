@@ -6,6 +6,7 @@ import qs.Widgets
 import qs.Modules.ControlCenter
 import "../utils/sections.js" as Sections
 import "../utils/widgets.js" as WidgetUtils
+import "../utils/styleLayout.js" as StyleLayout
 import "../../../Common/GridLayout.js" as GridUtils
 
 DEditableGrid {
@@ -26,8 +27,9 @@ DEditableGrid {
     property bool bandMoving: false
     readonly property int expandedIndex: indexForSection(expandedSection)
     readonly property real bandY: slotLayout.bandY ?? 0
+    readonly property bool useStyleLayout: !editMode && width > 0 && StyleLayout.isSupportedStyle(CcMetrics.designStyle)
     readonly property real baseHeight: baseLayout.totalHeight
-    readonly property real targetHeight: GridUtils.insertBand(baseLayout, expandedIndex, expandedSection !== "" ? bandTargetHeight : 0).totalHeight
+    readonly property real targetHeight: insertBand(baseLayout, expandedIndex, expandedSection !== "" ? bandTargetHeight : 0).totalHeight
 
     signal expandClicked(var widgetData)
     signal removeWidget(int index)
@@ -56,13 +58,33 @@ DEditableGrid {
     readonly property var shownIndices: savedWidgets.reduce((indices, widget, i) => !WidgetUtils.inGroup(widget, groupIds) && WidgetUtils.isShown(widget) && model?.componentForWidget(widget) ? indices.concat([i]) : indices, [])
 
     sourceItems: shownIndices.map(i => Object.assign({}, savedWidgets[i], sizeWithHiddenTwin(i)))
-    readonly property var baseLayout: {
+    readonly property var styleMetrics: ({
+            "width": width,
+            "columns": columns,
+            "gap": CcMetrics.gridGap,
+            "tileHeight": cellWidth - CcMetrics.gridGap,
+            "smallRowHeight": CcMetrics.smallRowHeight,
+            "iconBoxSize": CcMetrics.iconBoxSize,
+            "cardPadding": CcMetrics.gridGap,
+            "sectionHeaderHeight": Math.max(Theme.fontSizeSmall + Theme.spacingXS, Math.round(CcMetrics.smallRowHeight * 0.5)),
+            "cardRadius": CcMetrics.cardRadius,
+            "mirror": I18n.isRtl,
+            "labels": {
+                "network": I18n.tr("Network"),
+                "audio": I18n.tr("Audio"),
+                "display": I18n.tr("Display"),
+                "system": I18n.tr("System"),
+                "devices": I18n.tr("Devices")
+            }
+        })
+    readonly property var gridBaseLayout: {
         const items = clamped(layoutItems);
         const layout = GridUtils.packCards(items, placementOrder, columns, width, CcMetrics.gridGap, cellWidth - CcMetrics.gridGap, I18n.isRtl, null, CcMetrics.gridStep, true);
         return GridUtils.shrinkRows(layout, items.map(item => WidgetUtils.isSmall(item, item.h)), CcMetrics.smallRowHeight);
     }
+    readonly property var baseLayout: useStyleLayout ? StyleLayout.buildStyleLayout(CcMetrics.designStyle, sourceItems, styleMetrics) : gridBaseLayout
     // Whole pixels keep the rows crisp while they ride the band's animation.
-    slotLayout: GridUtils.insertBand(baseLayout, expandedIndex, Math.round(bandHeight))
+    slotLayout: insertBand(baseLayout, expandedIndex, Math.round(bandHeight))
     holdLayout: bandMoving
     gravity: true
     rowStep: CcMetrics.gridStep
@@ -73,6 +95,10 @@ DEditableGrid {
     onEditModeChanged: {
         if (!editMode)
             memberDragging = false;
+    }
+
+    function insertBand(layout, index, extent) {
+        return useStyleLayout ? StyleLayout.insertBand(layout, index, extent) : GridUtils.insertBand(layout, index, extent);
     }
 
     // A grouped member expands under its group's tile.
@@ -127,6 +153,20 @@ DEditableGrid {
         const widgets = savedWidgets.slice();
         shownIndices.forEach((saved, i) => widgets[saved] = items[i]);
         return widgets;
+    }
+
+    Repeater {
+        id: frameRepeater
+
+        model: root.useStyleLayout ? (root.slotLayout.frames?.length ?? 0) : 0
+
+        CcStyleFrame {
+            required property int index
+
+            z: -1
+            frame: root.slotLayout.frames?.[index] ?? null
+            holdLayout: root.holdLayout
+        }
     }
 
     Repeater {

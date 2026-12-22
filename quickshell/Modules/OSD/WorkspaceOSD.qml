@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.WindowManager
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -31,6 +32,8 @@ DOSD {
 
     osdWidth: Math.min(Math.max(140, horizontalPadding * 2 + Theme.buttonHeightS + itemSpacing + textWidth + digitReserve), screenWidth - Theme.spacingM * 2)
     osdHeight: Theme.osdHeight
+    surfaceColor: DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg
+    surfaceRadius: DesignSystem.pillControls ? Theme.fullRadius(alignedWidth, alignedHeight) : DesignSystem.popupRadius
     autoHideInterval: 1500
     enableMouseInteraction: false
 
@@ -141,8 +144,8 @@ DOSD {
                 Layout.alignment: Qt.AlignVCenter
                 text: root.workspaceLabel
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                color: DesignSystem.textColor
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }

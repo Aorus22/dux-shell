@@ -8,4 +8,6 @@ Item {
     readonly property real rows: tile?.rows ?? 1
     readonly property color contentColor: tile?.contentColor ?? Theme.surfaceText
     readonly property color subtitleColor: tile?.subtitleColor ?? Theme.surfaceVariantText
+    readonly property bool bodyActive: tile?.bodyActive ?? false
+    readonly property color semanticAccent: tile?.semanticAccent ?? Theme.primary
 }

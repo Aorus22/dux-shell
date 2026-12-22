@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Io
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -86,6 +87,7 @@ DFloatingWindow {
     }
 
     objectName: "greeterModal"
+    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: I18n.tr("Welcome", "greeter modal window title")
     implicitWidth: modalWidth
     implicitHeight: modalHeight
@@ -218,25 +220,25 @@ DFloatingWindow {
 
                         width: isActive ? Theme.spacingXL : Theme.spacingS
                         height: Theme.spacingS
-                        radius: Theme.fullRadius(width, height)
-                        color: isActive ? Theme.primary : Theme.outlineVariant
+                        radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.badgeRadius
+                        color: isActive ? DesignSystem.accentColor : (DesignSystem.material ? Theme.outlineVariant : DesignSystem.controlFillHover)
                         anchors.verticalCenter: parent.verticalCenter
 
                         Behavior on width {
                             enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
                             NumberAnimation {
-                                duration: Theme.expressiveDurations.expressiveFastSpatial
+                                duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                                easing.bezierCurve: DesignSystem.material ? Theme.expressiveCurves.expressiveFastSpatial : DesignSystem.emphasizedCurve
                             }
                         }
 
                         Behavior on color {
                             enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
                             ColorAnimation {
-                                duration: Theme.expressiveDurations.expressiveEffects
+                                duration: DesignSystem.material ? Theme.expressiveDurations.expressiveEffects : DesignSystem.animShort
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.expressiveCurves.expressiveEffects
+                                easing.bezierCurve: DesignSystem.material ? Theme.expressiveCurves.expressiveEffects : DesignSystem.standardCurve
                             }
                         }
                     }

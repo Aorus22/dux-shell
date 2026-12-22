@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 
@@ -22,12 +23,12 @@ Card {
     readonly property string minuteText: String(systemClock.date.getMinutes()).padStart(2, "0")
     readonly property string secondText: String(systemClock.date.getSeconds()).padStart(2, "0")
     readonly property string dateText: showDate ? systemClock.date.toLocaleDateString(I18n.locale(), SettingsData.getEffectiveDateFormat("ddd, MMM d")) : ""
-    readonly property color supportingColor: tinted ? contentColor : mutedColor
+    readonly property color supportingColor: DesignSystem.tahoeSemantic && !tinted ? DesignSystem.textMuted : (tinted ? contentColor : mutedColor)
     readonly property real supportLine: Theme.fontSizeMedium * 1.5
 
     entryId: "clock"
     tone: options.tone ?? ""
-    pad: Theme.spacingL
+    pad: DesignSystem.tahoe ? Theme.spacingXL : Theme.spacingL
 
     Loader {
         anchors.fill: parent
@@ -42,8 +43,9 @@ Card {
             minutes: root.minuteText
             seconds: root.showSeconds ? root.secondText : ""
             dateText: root.dateText
-            weight: root.options.weight
-            color: root.accentColor
+            weight: DesignSystem.tahoe && !root.options.weight ? Font.Light : root.options.weight
+            rounded: !DesignSystem.tahoe
+            color: DesignSystem.tahoe && !root.tinted ? DesignSystem.textColor : root.accentColor
             supportingColor: root.supportingColor
         }
     }
@@ -91,7 +93,7 @@ Card {
                 text: root.dateText
                 color: root.supportingColor
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
+                font.weight: DesignSystem.headerFontWeight
                 minimumPixelSize: Theme.fontSizeSmall
                 fontSizeMode: Text.HorizontalFit
                 horizontalAlignment: face.sideDate ? Text.AlignLeft : Text.AlignHCenter

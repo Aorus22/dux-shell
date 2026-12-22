@@ -5,6 +5,7 @@ import Quickshell.Widgets
 import qs.Common
 import qs.Services
 import qs.DCommon.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -115,6 +116,7 @@ DFloatingWindow {
     }
 
     objectName: "appUpdateModal"
+    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: appName !== ""
         ? (state === "updating"
             ? I18n.tr("Updating %1").arg(appName)
@@ -344,8 +346,10 @@ DFloatingWindow {
                         anchors.centerIn: parent
                         width: 44
                         height: 44
-                        radius: 22
-                        color: root.state === "error" ? Style.errorContainer : Style.primaryContainer
+                        radius: DesignSystem.pillControls ? 22 : DesignSystem.cardRadius
+                        color: root.state === "error" ? Style.errorContainer : (DesignSystem.material ? Style.primaryContainer : DesignSystem.accentColor)
+                        border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+                        border.width: DesignSystem.paper ? DesignSystem.borderWidth : 0
                         visible: opacity > 0.01
                         opacity: (root.state === "done" || root.state === "up_to_date" || root.state === "error") ? 1.0 : 0.0
                         scale: (root.state === "done" || root.state === "up_to_date" || root.state === "error") ? 1.0 : 0.5
@@ -368,7 +372,7 @@ DFloatingWindow {
                             anchors.centerIn: parent
                             name: root.state === "error" ? "error" : "check"
                             size: 24
-                            color: root.state === "error" ? Style.onErrorContainer : Style.onPrimaryContainer
+                            color: root.state === "error" ? Style.onErrorContainer : (DesignSystem.material ? Style.onPrimaryContainer : DesignSystem.onAccentColor)
                         }
                     }
                 }
@@ -402,8 +406,8 @@ DFloatingWindow {
                         }
                         textFormat: Text.PlainText
                         font.pixelSize: Style.fontSizeLarge
-                        font.weight: Font.DemiBold
-                        color: Style.onSurface
+                        font.weight: DesignSystem.headerFontWeight
+                        color: DesignSystem.textColor
                         wrapMode: Text.Wrap
                     }
 
@@ -461,9 +465,11 @@ DFloatingWindow {
                 Rectangle {
                     id: progressTrack
                     width: parent.width
-                    height: 6
-                    radius: 3
-                    color: Style.onSurface_12
+                    height: DesignSystem.material ? 6 : Math.max(6, DesignSystem.sliderTrackHeight)
+                    radius: DesignSystem.pillControls ? height / 2 : DesignSystem.badgeRadius
+                    color: DesignSystem.material ? Style.onSurface_12 : DesignSystem.controlFill
+                    border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+                    border.width: DesignSystem.paper ? 1 : 0
                     clip: true
 
                     readonly property bool determinate: root.state === "done" || (root.state === "updating" && root.phase === "downloading" && root.percent >= 0)
@@ -476,11 +482,11 @@ DFloatingWindow {
                     Rectangle {
                         id: progressBar
                         height: parent.height
-                        radius: 3
+                        radius: parent.radius
                         width: progressTrack.determinate
                             ? (root.state === "done" ? parent.width : parent.width * Math.max(0.02, Math.min(1.0, root.percent / 100.0)))
                             : parent.width * 0.36
-                        color: Style.primary
+                        color: DesignSystem.accentColor
 
                         Behavior on width {
                             NumberAnimation {

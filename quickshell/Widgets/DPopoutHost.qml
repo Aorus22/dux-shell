@@ -809,9 +809,9 @@ Item {
 
     readonly property var shadowLevel: Theme.elevationLevel2
     readonly property real shadowFallbackOffset: Theme.spacingXS
-    readonly property real shadowRenderPadding: (Theme.elevationEnabled && SettingsData.popoutElevationEnabled) ? Theme.elevationRenderPadding(shadowLevel, effectiveShadowDirection, shadowFallbackOffset, 8, 16) : 0
+    readonly property real shadowRenderPadding: PopoutMetrics.shadowEnabled ? Theme.elevationRenderPadding(shadowLevel, effectiveShadowDirection, shadowFallbackOffset, 8, 16) : 0
     readonly property real shadowMotionPadding: directionalRevealActive ? 0 : Math.max(0, animationOffset)
-    readonly property real shadowBuffer: Theme.snap(Math.max(popoutHandle.surfacePadding, shadowRenderPadding + shadowMotionPadding, (SettingsData.snowGlassEnabled ?? false) && (SettingsData.snowCapEnabled ?? true) && !(SettingsData.paperModeEnabled ?? false) ? 20 : 0), dpr)
+    readonly property real shadowBuffer: Theme.snap(Math.max(popoutHandle.surfacePadding, shadowRenderPadding + shadowMotionPadding, PopoutMetrics.snowGlassActive && (SettingsData.snowCapEnabled ?? true) ? 20 : 0, root.usesConnectedSurfaceChrome ? 0 : PopoutMetrics.paperBuffer), dpr)
     readonly property real alignedWidth: Theme.px(popupWidth, dpr)
     readonly property real alignedHeight: Theme.pxCeil(popupHeight, dpr)
     readonly property real surfaceBodyWidth: Math.max(alignedWidth, Theme.px(Math.min(minimumSurfaceWidth, screenWidth), dpr))
@@ -1332,7 +1332,7 @@ Item {
         return Math.max(0, _maxBodyHeightFor(startGap, endGap, triggerY));
     }
 
-    readonly property vector4d surfaceCornerRadii: chromeLoader.item?.surfaceCornerRadii ?? Qt.vector4d(Theme.windowRadius, Theme.windowRadius, Theme.windowRadius, Theme.windowRadius)
+    readonly property vector4d surfaceCornerRadii: chromeLoader.item?.surfaceCornerRadii ?? Qt.vector4d(PopoutMetrics.clipRadius, PopoutMetrics.clipRadius, PopoutMetrics.clipRadius, PopoutMetrics.clipRadius)
     readonly property real maskX: _dismissZone.x
     readonly property real maskY: _dismissZone.y
     readonly property real maskWidth: _dismissZone.width
@@ -1835,10 +1835,10 @@ Item {
 
             readonly property alias contentWrapper: contentWrapper
             readonly property alias blur: popoutBlur
-            readonly property real surfaceRadius: root.usesConnectedSurfaceChrome ? Theme.connectedSurfaceRadius : Theme.windowRadius
-            readonly property color surfaceColor: root.usesConnectedSurfaceChrome ? Theme.connectedSurfaceColor : Theme.readableSurface
-            readonly property color surfaceBorderColor: root.usesConnectedSurfaceChrome ? Theme.withAlpha(BlurService.borderColor, 0) : BlurService.borderColor
-            readonly property real surfaceBorderWidth: root.usesConnectedSurfaceChrome ? 0 : BlurService.borderWidth
+            readonly property real surfaceRadius: root.usesConnectedSurfaceChrome ? Theme.connectedSurfaceRadius : PopoutMetrics.clipRadius
+            readonly property color surfaceColor: root.usesConnectedSurfaceChrome ? Theme.connectedSurfaceColor : PopoutMetrics.surfaceColor
+            readonly property color surfaceBorderColor: root.usesConnectedSurfaceChrome ? Theme.withAlpha(BlurService.borderColor, 0) : PopoutMetrics.borderColor
+            readonly property real surfaceBorderWidth: root.usesConnectedSurfaceChrome ? 0 : PopoutMetrics.borderWidth
             readonly property real surfaceTopLeftRadius: root.usesConnectedSurfaceChrome && (contentContainer.barTop || contentContainer.barLeft) ? 0 : surfaceRadius
             readonly property real surfaceTopRightRadius: root.usesConnectedSurfaceChrome && (contentContainer.barTop || contentContainer.barRight) ? 0 : surfaceRadius
             readonly property real surfaceBottomLeftRadius: root.usesConnectedSurfaceChrome && (contentContainer.barBottom || contentContainer.barLeft) ? 0 : surfaceRadius
@@ -1848,8 +1848,8 @@ Item {
             WindowBlur {
                 id: popoutBlur
                 targetWindow: contentWindow
-                blurEnabled: !root.frameOwnsConnectedChrome && (!root.usesConnectedSurfaceChrome || Theme.connectedSurfaceBlurEnabled)
-                surfaceColor: chrome.surfaceColor
+                blurEnabled: !root.frameOwnsConnectedChrome && PopoutMetrics.blurAllowed && (!root.usesConnectedSurfaceChrome || Theme.connectedSurfaceBlurEnabled)
+                surfaceColor: root.usesConnectedSurfaceChrome ? chrome.surfaceColor : PopoutMetrics.blurSurfaceColor
 
                 readonly property real s: Math.min(1, contentContainer.scaleValue)
                 readonly property bool trackBlurFromBarEdge: root.usesConnectedSurfaceChrome
@@ -1862,7 +1862,7 @@ Item {
                 blurY: (trackBlurFromBarEdge ? contentContainer.y + (contentContainer.barBottom ? _dyClamp : 0) : contentContainer.y + contentContainer.height * (1 - s) * 0.5 + Theme.snap(contentContainer.animY, root.dpr) - contentContainer.verticalConnectorExtent * s) - root.topOverflow
                 blurWidth: root.shouldBeVisible ? (trackBlurFromBarEdge ? Math.max(0, contentContainer.width - Math.abs(_dxClamp)) : (contentContainer.width + contentContainer.horizontalConnectorExtent * 2) * s) : 0
                 blurHeight: root.shouldBeVisible ? (trackBlurFromBarEdge ? Math.max(0, contentContainer.height + _overflowExtent - Math.abs(_dyClamp)) : (contentContainer.height + contentContainer.verticalConnectorExtent * 2) * s + _overflowExtent) : 0
-                blurRadius: root.usesConnectedSurfaceChrome ? Theme.connectedCornerRadius : Theme.windowRadius
+                blurRadius: root.usesConnectedSurfaceChrome ? Theme.connectedCornerRadius : PopoutMetrics.clipRadius
             }
 
             Item {
@@ -1934,7 +1934,7 @@ Item {
                         bottomRightRadius: chrome.surfaceBottomRightRadius
                         // Shadow only; contentWrapper paints the fill.
                         targetColor: "transparent"
-                        shadowEnabled: Theme.elevationEnabled && SettingsData.popoutElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1" && !(root.suspendShadowWhileResizing && root._resizeActive) && !root.frameOwnsConnectedChrome
+                        shadowEnabled: PopoutMetrics.shadowEnabled && !root.frameOwnsConnectedChrome
                     }
 
                     Item {
@@ -2021,7 +2021,7 @@ Item {
                             width: parent.width
                             height: parent.height + root.topOverflow + root.bottomOverflow
                             z: 100
-                            visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && root._contentRenderActive && contentWindow.visible
+                            visible: PopoutMetrics.snowGlassActive && root._contentRenderActive && contentWindow.visible
                             cornerRadius: chrome.surfaceRadius
                             seed: 53.7
                         }
@@ -2036,23 +2036,22 @@ Item {
                                 width: parent.width
                                 height: parent.height + root.topOverflow + root.bottomOverflow
                                 antialiasing: true
-                                topLeftRadius: chrome.surfaceTopLeftRadius
-                                topRightRadius: chrome.surfaceTopRightRadius
-                                bottomLeftRadius: chrome.surfaceBottomLeftRadius
-                                bottomRightRadius: chrome.surfaceBottomRightRadius
-                                // [patch lokal] paper mode (labwc)
-                                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : chrome.surfaceColor
-                                border.color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : chrome.surfaceBorderColor
-                                border.width: (SettingsData.paperModeEnabled ?? false) ? 0 : chrome.surfaceBorderWidth
+                                topLeftRadius: PopoutMetrics.isPaper ? 0 : chrome.surfaceTopLeftRadius
+                                topRightRadius: PopoutMetrics.isPaper ? 0 : chrome.surfaceTopRightRadius
+                                bottomLeftRadius: PopoutMetrics.isPaper ? 0 : chrome.surfaceBottomLeftRadius
+                                bottomRightRadius: PopoutMetrics.isPaper ? 0 : chrome.surfaceBottomRightRadius
+                                color: chrome.surfaceColor
+                                border.color: chrome.surfaceBorderColor
+                                border.width: chrome.surfaceBorderWidth
 
                                 PaperSurface {
                                     anchors.fill: parent
                                     anchors.margins: -4
-                                    visible: SettingsData.paperModeEnabled ?? false
+                                    visible: PopoutMetrics.isPaper
                                     seed: 63.1
-                                    roughness: SettingsData.paperTearRoughness ?? 5.0
-                                    grainStrength: SettingsData.paperGrain ?? 0.04
-                                    showTape: SettingsData.paperShowTape ?? true
+                                    roughness: PopoutMetrics.paperRoughness
+                                    grainStrength: PopoutMetrics.paperGrain
+                                    showTape: PopoutMetrics.paperShowTape
                                     tapeCorner: "topRight"
                                     z: -1
                                 }
@@ -2119,7 +2118,8 @@ Item {
             WindowBlur {
                 id: popoutBlur
                 targetWindow: contentWindow
-                surfaceColor: Theme.readableSurface
+                blurEnabled: PopoutMetrics.blurAllowed
+                surfaceColor: PopoutMetrics.blurSurfaceColor
                 readonly property real s: Math.min(1, contentContainer.scaleValue)
                 readonly property real op: Math.max(0, Math.min(1, (morph.value - 0.08) * 1.6))
                 readonly property real visibleScale: s * op
@@ -2129,7 +2129,7 @@ Item {
                 blurY: (revealClipActive ? contentContainer.y : contentContainer.y + contentContainer.height * (1 - visibleScale) * 0.5 + Theme.snap(contentContainer.animY, root.dpr)) - root.topOverflow
                 blurWidth: root.shouldBeVisible ? (revealClipActive ? contentContainer.width : contentContainer.width * visibleScale) : 0
                 blurHeight: root.shouldBeVisible ? (revealClipActive ? contentContainer.height : contentContainer.height * visibleScale) + root.topOverflow + root.bottomOverflow : 0
-                blurRadius: Theme.windowRadius
+                blurRadius: PopoutMetrics.clipRadius
                 clipEnabled: revealClipActive
                 clipX: contentContainer.x + (root._fluidMotionActive ? chrome.fluidBody.x : chrome.revealX)
                 clipY: contentContainer.y + (root._fluidMotionActive ? chrome.fluidBody.y : chrome.revealY) - root.topOverflow
@@ -2164,9 +2164,9 @@ Item {
                     level: root.shadowLevel
                     direction: root.effectiveShadowDirection
                     fallbackOffset: root.shadowFallbackOffset
-                    targetRadius: Theme.windowRadius
-                    targetColor: root._fluidMotionActive ? Theme.readableSurface : "transparent"
-                    shadowEnabled: Theme.elevationEnabled && SettingsData.popoutElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1" && !(root.suspendShadowWhileResizing && root._resizeActive)
+                    targetRadius: PopoutMetrics.clipRadius
+                    targetColor: root._fluidMotionActive ? PopoutMetrics.blurSurfaceColor : "transparent"
+                    shadowEnabled: PopoutMetrics.shadowEnabled && !(root.suspendShadowWhileResizing && root._resizeActive)
                 }
 
                 DLayer {
@@ -2206,18 +2206,17 @@ Item {
                         width: parent.width
                         height: parent.height + root.topOverflow + root.bottomOverflow
                         visible: !root._fluidMotionActive
-                        // [patch lokal] paper mode (labwc)
-                        radius: (SettingsData.paperModeEnabled ?? false) ? 0 : Theme.windowRadius
-                        color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.readableSurface
+                        radius: PopoutMetrics.surfaceRadius
+                        color: PopoutMetrics.surfaceColor
 
                         PaperSurface {
                             anchors.fill: parent
                             anchors.margins: -4
-                            visible: SettingsData.paperModeEnabled ?? false
+                            visible: PopoutMetrics.isPaper
                             seed: 67.4
-                            roughness: SettingsData.paperTearRoughness ?? 5.0
-                            grainStrength: SettingsData.paperGrain ?? 0.04
-                            showTape: SettingsData.paperShowTape ?? true
+                            roughness: PopoutMetrics.paperRoughness
+                            grainStrength: PopoutMetrics.paperGrain
+                            showTape: PopoutMetrics.paperShowTape
                             tapeCorner: "topLeft"
                             z: -1
                         }
@@ -2233,17 +2232,17 @@ Item {
                     opacity: root._fluidMotionActive ? FluidGeometry.chromeOpacity(morph.value) : contentWrapper.publishedOpacity
                     scale: root.directionalRevealActive ? 1 : contentWrapper.scale
                     visible: contentWrapper.visible
-                    radius: Theme.windowRadius
+                    radius: PopoutMetrics.clipRadius
                     color: "transparent"
-                    border.color: BlurService.borderColor
-                    border.width: BlurService.borderWidth
+                    border.color: PopoutMetrics.borderColor
+                    border.width: PopoutMetrics.borderWidth
                     z: 100
 
                     // [patch lokal] snow glass (labwc)
                     SnowSurface {
                         anchors.fill: parent
-                        visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && contentWindow.visible
-                        cornerRadius: Theme.windowRadius
+                        visible: PopoutMetrics.snowGlassActive && contentWindow.visible
+                        cornerRadius: PopoutMetrics.clipRadius
                         seed: 71.3
                     }
                 }

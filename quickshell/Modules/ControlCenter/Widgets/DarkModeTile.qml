@@ -12,6 +12,7 @@ CcTile {
         return I18n.tr("Dark mode");
     }
     active: !SessionData.isLightMode
+    accentRole: "secondary"
 
     onClicked: {
         const newMode = !SessionData.isLightMode;

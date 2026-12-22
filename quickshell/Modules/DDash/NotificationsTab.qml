@@ -1,8 +1,10 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
+import qs.Modules.DDash
 import qs.Modules.Notifications
 import qs.Modules.Notifications.Center
 import "../Notifications/NotificationShortcuts.js" as Shortcuts
@@ -20,6 +22,7 @@ FocusScope {
     property bool sizeToContent: false
     property bool settingsAction: false
     readonly property var surfaces: transientSurfaceTracker ?? localSurfaces
+    readonly property real toolbarHeight: DesignSystem.tahoe ? DesignSystem.controlHeight : Theme.iconButtonSize
     readonly property bool hasNotifications: list.count > 0
     readonly property Item focusTarget: root
     readonly property bool showKeyboardHints: currentTab === 1 ? (historyLoader.item?.showKeyboardHints ?? false) : keyboard.showKeyboardHints
@@ -31,7 +34,7 @@ FocusScope {
         } else if (NotificationService.historyList.length > 0) {
             listHeight = Math.max(NotificationMetrics.emptyHeight, NotificationService.historyList.length * NotificationMetrics.estimatedCardHeight);
         }
-        return listHeight + footer.height + Theme.spacingM;
+        return listHeight + root.toolbarHeight + Theme.spacingM;
     }
     readonly property bool blocksTabNavigation: shortcutSheet.opened
     activeFocusOnTab: interactive
@@ -217,7 +220,8 @@ FocusScope {
         anchors.leftMargin: -root.swipeBleed
         anchors.rightMargin: -root.swipeBleed
         nested: root.nested
-        anchors.bottomMargin: footer.height + Theme.spacingM
+        anchors.topMargin: DesignSystem.tahoe ? root.toolbarHeight + Theme.spacingM : 0
+        anchors.bottomMargin: DesignSystem.tahoe ? 0 : root.toolbarHeight + Theme.spacingM
         swipeBleed: root.swipeBleed
         visible: root.currentTab === 0
         showScrollBar: false
@@ -230,7 +234,8 @@ FocusScope {
     Loader {
         id: historyLoader
         anchors.fill: parent
-        anchors.bottomMargin: footer.height + Theme.spacingM
+        anchors.topMargin: DesignSystem.tahoe ? root.toolbarHeight + Theme.spacingM : 0
+        anchors.bottomMargin: DesignSystem.tahoe ? 0 : root.toolbarHeight + Theme.spacingM
         active: root.currentTab === 1
         visible: active
         sourceComponent: HistoryNotificationList {
@@ -242,32 +247,47 @@ FocusScope {
     }
 
     Row {
-        id: footer
+        id: toolbar
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        y: DesignSystem.tahoe ? 0 : parent.height - height
         spacing: Theme.spacingS
-        height: Theme.iconButtonSize
+        height: root.toolbarHeight
+
+        StyledText {
+            visible: DesignSystem.tahoe
+            width: Math.max(0, toolbar.width - leadingSlot.width - trailingSlot.width - (clearButton.visible ? clearButton.width + toolbar.spacing : 0) - toolbar.spacing * 2)
+            height: root.toolbarHeight
+            verticalAlignment: Text.AlignVCenter
+            text: root.currentTab === 0 ? I18n.tr("Notifications") : I18n.tr("History", "notification center tab")
+            font.pixelSize: DesignSystem.fontSizeBody
+            font.weight: DesignSystem.headerFontWeight
+            color: DesignSystem.textMuted
+            elide: Text.ElideRight
+        }
 
         NotificationShortcutSlot {
             id: leadingSlot
             settingKey: "notificationLeadingShortcut"
             shortcut: root.slotAction(SettingsData.notificationLeadingShortcut)
             live: root.live
+            buttonSize: root.toolbarHeight
+            iconSize: DesignSystem.tahoe ? Theme.iconSizeSmall : Theme.iconSizeMedium
             squeezed: clearButton.pressed
             historyActive: root.currentTab === 1
             hintsActive: root.showKeyboardHints
-            restColor: Theme.foregroundColor(root.nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root))
+            restColor: DesignSystem.material ? Theme.foregroundColor(root.nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root)) : DashMetrics.cardColor
             onClicked: root.triggerShortcut(leadingSlot)
             onEditRequested: root.editShortcut(leadingSlot, leadingSlot.visualFocus)
         }
 
         DButton {
             id: clearButton
-            width: Math.max(0, footer.width - leadingSlot.width - trailingSlot.width - footer.spacing * 2)
+            visible: !DesignSystem.tahoe || enabled
+            width: DesignSystem.tahoe ? Math.min(implicitWidth, Math.max(0, toolbar.width - leadingSlot.width - trailingSlot.width - toolbar.spacing * 3)) : Math.max(0, toolbar.width - leadingSlot.width - trailingSlot.width - toolbar.spacing * 2)
             text: I18n.tr("Clear All")
-            buttonHeight: Theme.iconButtonSize
-            variant: "tonal"
+            buttonHeight: root.toolbarHeight
+            variant: DesignSystem.tahoe ? "text" : "tonal"
             enabled: root.currentTab === 0 ? NotificationService.notifications.length > 0 : NotificationService.historyList.length > 0
             onClicked: {
                 if (root.currentTab === 0) {
@@ -283,10 +303,12 @@ FocusScope {
             settingKey: "notificationTrailingShortcut"
             shortcut: root.slotAction(SettingsData.notificationTrailingShortcut)
             live: root.live
+            buttonSize: root.toolbarHeight
+            iconSize: DesignSystem.tahoe ? Theme.iconSizeSmall : Theme.iconSizeMedium
             squeezed: clearButton.pressed
             historyActive: root.currentTab === 1
             hintsActive: root.showKeyboardHints
-            restColor: Theme.foregroundColor(root.nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root))
+            restColor: DesignSystem.material ? Theme.foregroundColor(root.nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root)) : DashMetrics.cardColor
             onClicked: root.triggerShortcut(trailingSlot)
             onEditRequested: root.editShortcut(trailingSlot, trailingSlot.visualFocus)
         }
@@ -295,8 +317,7 @@ FocusScope {
     NotificationKeyboardHints {
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: footer.top
-        anchors.bottomMargin: Theme.spacingM
+        y: (DesignSystem.tahoe ? parent.height : toolbar.y) - height - Theme.spacingM
         showHints: root.showKeyboardHints
         historyTab: root.currentTab === 1
     }
@@ -304,7 +325,7 @@ FocusScope {
     NotificationShortcutSheet {
         id: shortcutSheet
         anchors.fill: parent
-        bottomInset: footer.height + Theme.spacingS
+        bottomInset: DesignSystem.tahoe ? 0 : toolbar.height + Theme.spacingS
         onChosen: action => root.assignShortcut(action)
     }
 
@@ -313,7 +334,7 @@ FocusScope {
         showTrigger: false
         popupAnchorItem: leadingSlot
         popupWidth: NotificationMetrics.menuWidth
-        openUpwards: true
+        openUpwards: !DesignSystem.tahoe
         transientSurfaceTracker: root.surfaces
         options: [I18n.tr("Off")].concat(DndPresets.presetOptions.map(option => option.label))
         onValueChanged: value => {

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Modules.Settings
 import qs.Services
@@ -165,7 +166,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: I18n.tr("Retry", "retry failed action button")
                     iconName: "refresh"
-                    backgroundColor: Theme.chipSurface
+                    backgroundColor: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
                     textColor: Theme.surfaceText
                     onClicked: root.refresh()
                 }

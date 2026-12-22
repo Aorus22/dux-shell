@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2.Components
 
@@ -383,13 +384,13 @@ Item {
                 height: Math.max(0, (row?.height ?? 0) - (gridRow ? gridInsetY * 2 : LauncherMetrics.rowGap))
                 visible: row?.type === "list_item" || gridRow && column >= 0
 
-                // [patch lokal] Paper Mode torn-paper highlight for search results
-                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.selectedContainer
+                readonly property bool paperStyle: DesignSystem.paper || (SettingsData.paperModeEnabled ?? false)
+                color: paperStyle ? "transparent" : (DesignSystem.material ? Theme.selectedContainer : DesignSystem.selectedFill)
                 PaperSurface {
                     anchors.fill: parent
                     anchors.margins: -3
-                    visible: SettingsData.paperModeEnabled ?? false
-                    paperColor: "#FAF5E8"
+                    visible: parent.paperStyle
+                    paperColor: DesignSystem.isLightMode ? "#FAF5E8" : DesignSystem.cardBg
                     showTape: SettingsData.paperShowTape ?? true
                     tapeCorner: "topRight"
                 }
@@ -419,13 +420,13 @@ Item {
                         z: -1
                         visible: delegateRoot.visible
                         opacity: delegateRoot.opacity
-                        color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-                        border.width: Theme.layerOutlineWidth
-                        border.color: Theme.outlineMedium
-                        radius: Theme.groupedListInnerRadius
-                        topLeftRadius: delegateRoot.modelData?.firstInGroup ? Theme.groupedListOuterRadius : radius
+                        color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+                        border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+                        border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                        radius: DesignSystem.groupedListInnerRadius
+                        topLeftRadius: delegateRoot.modelData?.firstInGroup ? DesignSystem.groupedListOuterRadius : radius
                         topRightRadius: topLeftRadius
-                        bottomLeftRadius: delegateRoot.modelData?.lastInGroup ? Theme.groupedListOuterRadius : radius
+                        bottomLeftRadius: delegateRoot.modelData?.lastInGroup ? DesignSystem.groupedListOuterRadius : radius
                         bottomRightRadius: bottomLeftRadius
                     }
                 }
@@ -513,7 +514,7 @@ Item {
                                     color: "transparent"
                                     border.width: 0
                                     border.color: "transparent"
-                                    radius: Theme.cornerRadiusL
+                                    radius: DesignSystem.cardRadius
                                 }
 
                                 Loader {

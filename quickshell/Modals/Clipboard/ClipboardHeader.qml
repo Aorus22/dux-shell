@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Item {
@@ -21,8 +22,8 @@ Item {
         width: Math.max(0, parent.width - 2 * (actions.sideWidth + Theme.spacingM))
         text: (header.savedTab ? I18n.tr("Clipboard Saved") : I18n.tr("Clipboard History")) + ` (${header.savedTab ? header.modal.pinnedEntries.length : header.modal.unpinnedTotal})`
         font.pixelSize: Theme.fontSizeMedium
-        font.weight: Theme.fontWeightMedium
-        color: Theme.surfaceText
+        font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+        color: DesignSystem.textColor
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
     }

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Item {
@@ -16,17 +17,18 @@ Item {
 
         DIcon {
             anchors.horizontalCenter: parent.horizontalCenter
+            visible: !DesignSystem.tahoe
             name: "emoji_events"
             size: Theme.iconSizeLarge + Theme.spacingL
-            color: Theme.onSurfaceVariant
+            color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
         }
 
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: I18n.tr("You're all caught up", "notification center empty state, no notifications left to read")
-            font.pixelSize: Theme.fontSizeLarge
-            color: Theme.onSurfaceVariant
-            font.weight: Theme.fontWeightMedium
+            font.pixelSize: DesignSystem.tahoe ? DesignSystem.fontSizeBody : Theme.fontSizeLarge
+            color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
+            font.weight: DesignSystem.tahoe ? DesignSystem.bodyFontWeight : DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
             horizontalAlignment: Text.AlignHCenter
         }
     }

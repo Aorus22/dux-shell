@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs.Common
 import qs.Modules.ProcessList
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "ProcessColumns.js" as ProcessColumns
@@ -71,7 +72,7 @@ DPopout {
             LayoutMirroring.enabled: I18n.isRtl
             LayoutMirroring.childrenInherit: true
 
-            radius: Theme.cornerRadius
+            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.popupRadius
             color: "transparent"
             clip: true
             focus: true
@@ -130,7 +131,7 @@ DPopout {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.spacingM
+                    spacing: DesignSystem.spacingM
 
                     DSearchField {
                         id: searchField

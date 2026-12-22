@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.Modules.Settings.Widgets
 import qs.Modules.ControlCenter.Widgets
 import qs.Modules.DDash
@@ -24,7 +25,7 @@ CcSheetDialog {
 
     SettingsGroup {
         width: parent.width
-        slotColor: Theme.chipSurface
+        slotColor: DesignSystem.material ? Theme.chipSurface : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.cardBg)
 
         SettingsRow {
             title: I18n.tr("Daily limit", "screen time limit per day, total or for one app")

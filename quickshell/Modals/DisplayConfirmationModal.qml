@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Modals.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 DModal {
@@ -80,24 +81,24 @@ DModal {
                 StyledText {
                     text: I18n.tr("Confirm Display Changes")
                     font.pixelSize: Theme.fontSizeLarge
-                    color: Theme.surfaceText
-                    font.weight: Theme.fontWeightMedium
+                    color: DesignSystem.textColor
+                    font.weight: DesignSystem.headerFontWeight
                 }
 
                 Rectangle {
                     width: parent.width
                     height: 70
-                    radius: Theme.cornerRadius
-                    color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-                    border.width: Theme.layerOutlineWidth
-                    border.color: Theme.outlineMedium
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+                    color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+                    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+                    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
 
                     StyledText {
                         anchors.centerIn: parent
                         text: root.countdown + "s"
                         font.pixelSize: Theme.fontSizeXLarge * 1.5
-                        color: Theme.primary
-                        font.weight: Theme.fontWeightMedium
+                        color: DesignSystem.accentColor
+                        font.weight: DesignSystem.headerFontWeight
                     }
                 }
 
@@ -113,7 +114,7 @@ DModal {
                             required property var modelData
                             text: modelData
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
+                            color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                         }
                     }
                 }
@@ -129,11 +130,11 @@ DModal {
 
                         Rectangle {
                             width: Math.max(70, revertText.contentWidth + Theme.spacingM * 2)
-                            height: 36
-                            radius: Theme.cornerRadius
-                            color: revertArea.containsMouse ? Theme.surfaceTextHover : Theme.withAlpha(Theme.surfaceTextHover, 0)
-                            border.color: Theme.surfaceVariantAlpha
-                            border.width: 1
+                            height: DesignSystem.material ? 36 : DesignSystem.buttonHeightS
+                            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                            color: revertArea.containsMouse ? (DesignSystem.material ? Theme.surfaceTextHover : DesignSystem.controlFillHover) : (DesignSystem.material ? Theme.withAlpha(Theme.surfaceTextHover, 0) : DesignSystem.controlFill)
+                            border.color: DesignSystem.material ? Theme.surfaceVariantAlpha : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                            border.width: DesignSystem.material ? 1 : DesignSystem.borderWidth
 
                             StyledText {
                                 id: revertText
@@ -141,8 +142,8 @@ DModal {
                                 anchors.centerIn: parent
                                 text: I18n.tr("Revert", "verb, undo display changes in confirmation dialog")
                                 font.pixelSize: Theme.fontSizeMedium
-                                color: Theme.surfaceText
-                                font.weight: Theme.fontWeightMedium
+                                color: DesignSystem.textColor
+                                font.weight: DesignSystem.controlFontWeight
                             }
 
                             MouseArea {
@@ -160,9 +161,11 @@ DModal {
 
                         Rectangle {
                             width: Math.max(80, confirmText.contentWidth + Theme.spacingM * 2)
-                            height: 36
-                            radius: Theme.cornerRadius
-                            color: confirmArea.containsMouse ? Qt.darker(Theme.primary, 1.1) : Theme.primary
+                            height: DesignSystem.material ? 36 : DesignSystem.buttonHeightS
+                            radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                            color: confirmArea.containsMouse ? Qt.darker(DesignSystem.accentColor, 1.1) : DesignSystem.accentColor
+                            border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+                            border.width: DesignSystem.paper ? DesignSystem.borderWidth : 0
 
                             StyledText {
                                 id: confirmText
@@ -170,8 +173,8 @@ DModal {
                                 anchors.centerIn: parent
                                 text: I18n.tr("Keep Changes")
                                 font.pixelSize: Theme.fontSizeMedium
-                                color: Theme.background
-                                font.weight: Theme.fontWeightMedium
+                                color: DesignSystem.material ? Theme.background : DesignSystem.onAccentColor
+                                font.weight: DesignSystem.controlFontWeight
                             }
 
                             MouseArea {
@@ -188,8 +191,8 @@ DModal {
 
                             Behavior on color {
                                 ColorAnimation {
-                                    duration: Theme.shortDuration
-                                    easing.type: Theme.standardEasing
+                                    duration: DesignSystem.material ? Theme.shortDuration : DesignSystem.animShort
+                                    easing.type: DesignSystem.standardEasing
                                 }
                             }
                         }

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2.Components
 import "../../Common/LauncherKeybinds.js" as LauncherKeybinds
@@ -408,9 +409,9 @@ FocusScope {
         anchors.top: mesgRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        height: Theme.outlineWidth
+        height: DesignSystem.dividerWidth
         z: 1
-        color: Theme.outlineVariant
+        color: DesignSystem.material ? Theme.outlineVariant : DesignSystem.dividerColor
         visible: !root.editMode && root._hasQuery && !(Theme.focusRingWidth > 0 && searchInput.getActiveFocus())
     }
 

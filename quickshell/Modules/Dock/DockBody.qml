@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Services
 import qs.Widgets
 import qs.DCommon.Widgets
@@ -198,8 +199,8 @@ FocusScope {
     readonly property real dockFrameInset: dockGeometry.frameInset
     readonly property real animatedSurfaceRadius: Math.max(0, surfaceMotion.currentTopLeftRadius, surfaceMotion.currentTopRightRadius, surfaceMotion.currentBottomLeftRadius, surfaceMotion.currentBottomRightRadius)
     onAnimatedSurfaceRadiusChanged: dockChromeSync.schedule()
-    readonly property real surfaceRadius: config.mode === "taskbar" ? (usesConnectedFrameChrome ? Theme.connectedSurfaceRadius : 0) : Theme.windowRadius
-    readonly property color surfaceColor: usesConnectedFrameChrome ? Theme.connectedSurfaceColor : Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : Theme.hostSurface, backgroundTransparency)
+    readonly property real surfaceRadius: config.mode === "taskbar" ? (usesConnectedFrameChrome ? Theme.connectedSurfaceRadius : 0) : (PopoutMetrics.isTahoe ? Math.min(dock.effectiveBarThickness * 0.34, PopoutMetrics.surfaceRadius + 4) : PopoutMetrics.surfaceRadius)
+    readonly property color surfaceColor: usesConnectedFrameChrome ? Theme.connectedSurfaceColor : Theme.withAlpha(PopoutMetrics.isTahoe || Theme.clearGlassSurfaceActive ? PopoutMetrics.surfaceBase : Theme.hostSurface, backgroundTransparency)
     readonly property real surfaceTopLeftRadius: usesConnectedFrameChrome && (dock.config.position === SettingsData.Position.Top || dock.config.position === SettingsData.Position.Left) ? 0 : surfaceRadius
     readonly property real surfaceTopRightRadius: usesConnectedFrameChrome && (dock.config.position === SettingsData.Position.Top || dock.config.position === SettingsData.Position.Right) ? 0 : surfaceRadius
     readonly property real surfaceBottomLeftRadius: usesConnectedFrameChrome && (dock.config.position === SettingsData.Position.Bottom || dock.config.position === SettingsData.Position.Left) ? 0 : surfaceRadius
@@ -799,6 +800,31 @@ FocusScope {
                         anchors.fill: parent
                         visible: !usesConnectedFrameChrome && (!FrameTransitionState.effectiveConnectedFrameModeActive || dock.reveal) && !(SettingsData.paperModeEnabled ?? false)
                         color: dock.surfaceColor
+                    }
+
+                    // Tahoe subtle liquid-glass hairline rim & specular top highlight
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: PopoutMetrics.isTahoe && !usesConnectedFrameChrome && !dock.config.borderEnabled && (!FrameTransitionState.effectiveConnectedFrameModeActive || dock.reveal) && !(SettingsData.paperModeEnabled ?? false)
+                        topLeftRadius: surfaceMotion.currentTopLeftRadius
+                        topRightRadius: surfaceMotion.currentTopRightRadius
+                        bottomLeftRadius: surfaceMotion.currentBottomLeftRadius
+                        bottomRightRadius: surfaceMotion.currentBottomRightRadius
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.macGlassBorderColor
+
+                        Rectangle {
+                            visible: parent.width > 36 && !dock.isVertical
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.topMargin: 1
+                            anchors.leftMargin: Math.min(parent.topLeftRadius, parent.width * 0.25)
+                            anchors.rightMargin: Math.min(parent.topRightRadius, parent.width * 0.25)
+                            height: 1
+                            color: Theme.withAlpha("#ffffff", DesignSystem.dark ? 0.18 : 0.55)
+                        }
                     }
 
                     // [local patch] Paper Mode torn-paper dock strip

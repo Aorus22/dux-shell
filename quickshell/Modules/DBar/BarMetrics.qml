@@ -4,13 +4,14 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.DCommon.Common as DCommon
+import qs.DCommon.Design
 
 Singleton {
     readonly property real compactPillThickness: Theme.barHeight - Theme.iconSizeMedium
-    readonly property real pressedRadius: Theme.cornerRadiusS
-    readonly property real segmentInnerRadius: Theme.innerRadius("s")
-    readonly property real segmentPressedInnerRadius: Theme.innerRadius("xs")
-    readonly property real segmentGap: Theme.groupedListGap
+    readonly property real pressedRadius: DesignSystem.material ? Theme.cornerRadiusS : Math.max(2, DesignSystem.controlRadius - 2)
+    readonly property real segmentInnerRadius: DesignSystem.material ? Theme.innerRadius("s") : DesignSystem.groupedListInnerRadius
+    readonly property real segmentPressedInnerRadius: DesignSystem.material ? Theme.innerRadius("xs") : Math.max(0, DesignSystem.groupedListInnerRadius - 2)
+    readonly property real segmentGap: DesignSystem.material ? Theme.groupedListGap : DesignSystem.groupedListGap
     readonly property real pillGap: Theme.spacingXS
     readonly property real bareGap: Theme.spacingXXS
     readonly property real iconSlot: Theme.iconSizeSmall + Theme.spacingXXS
@@ -18,16 +19,22 @@ Singleton {
     readonly property real badgeSize: Theme.spacingS
     readonly property real badgeInset: Theme.spacingXS
     readonly property real mediaControlSize: Theme.iconSizeMedium
-    readonly property real menuRowHeight: DCommon.Style.menuRowHeight
-    readonly property real menuPadding: DCommon.Style.menuPadding
-    readonly property real menuItemRadius: Theme.cornerRadiusS
-    readonly property real popoutRowHeight: Math.max(Theme.listItemHeight + Theme.densityStepM, Theme.buttonHeightS + Theme.spacingXS)
-    readonly property real popoutRowTwoLineHeight: Theme.listItemTwoLineHeight + Theme.densityStepM
+    readonly property real menuRowHeight: PopoutMetrics.menuItemHeight
+    readonly property real menuPadding: PopoutMetrics.menuPadding
+    readonly property real menuItemRadius: PopoutMetrics.menuItemRadius
+    readonly property real popoutRowHeight: Math.max((DesignSystem.material ? Theme.listItemHeight : DesignSystem.listItemHeight) + Theme.densityStepM, Theme.buttonHeightS + Theme.spacingXS)
+    readonly property real popoutRowTwoLineHeight: (DesignSystem.material ? Theme.listItemTwoLineHeight : DesignSystem.listItemTwoLineHeight) + Theme.densityStepM
     readonly property var elevationLevel: Theme.elevationLevel2
 
     function pillRadius(thickness, style) {
         if (style === "flat")
-            return Math.min(segmentInnerRadius, thickness / 2);
+            return Math.min(DesignSystem.material ? segmentInnerRadius : DesignSystem.controlRadiusFor(thickness, false), thickness / 2);
+        if (DesignSystem.paper)
+            return Math.min(DesignSystem.controlRadius, thickness / 2);
+        if (DesignSystem.adwaita)
+            return Math.min(DesignSystem.controlRadius, thickness / 2);
+        if (DesignSystem.tahoe)
+            return thickness / 2;
         if (thickness < compactPillThickness)
             return Math.min(Theme.cornerRadiusM, thickness / 2);
         return Theme.pillControls ? Theme.fullRadius(thickness, thickness) : Math.min(Theme.cornerRadiusL, thickness / 2);
@@ -35,7 +42,7 @@ Singleton {
 
     function cornerRadius(thickness, style, joined, pressProgress) {
         const resting = joined ? Math.min(segmentInnerRadius, thickness / 2) : pillRadius(thickness, style);
-        if (!Theme.shapeMorph)
+        if (!DesignSystem.shapeMorph)
             return resting;
         const pressed = Math.min(resting, joined || style === "flat" ? segmentPressedInnerRadius : pressedRadius);
         return Math.max(0, resting + (pressed - resting) * Math.max(0, Math.min(1, pressProgress)));
@@ -86,6 +93,10 @@ Singleton {
     function indicatorRadius(style, thickness, roundness) {
         if (roundness >= 0)
             return thickness / 2 * Math.min(100, roundness) / 100;
+        if (DesignSystem.paper)
+            return Math.min(DesignSystem.badgeRadius, thickness / 2);
+        if (DesignSystem.adwaita)
+            return Math.min(DesignSystem.controlRadius, thickness / 2);
         if (style === "cards")
             return Math.min(Theme.cornerRadiusXS, thickness / 2);
         return -1;
@@ -101,14 +112,16 @@ Singleton {
     function gothRadius(barConfig) {
         if (barConfig?.gothCornerRadiusOverride ?? false)
             return Math.max(0, barConfig.gothCornerRadiusValue ?? SettingsData.barConfigDefault("gothCornerRadiusValue"));
-        return Theme.windowRadius;
+        return DesignSystem.material ? Theme.windowRadius : DesignSystem.windowRadius;
     }
 
     function widgetFill(barConfig) {
-        // [patch lokal] clear-glass-surface v4
         const transparency = SettingsData.barWidgetTransparency(barConfig);
-        if (Theme.clearGlassSurfaceActive)
-            return Theme.withAlpha(Theme.clearGlassBaseColor, transparency);
+        if (DesignSystem.paper)
+            return "transparent";
+        if (Theme.clearGlassSurfaceActive || (DesignSystem.tahoe && SettingsData.widgetBackgroundColor === "default"))
+            return Theme.withAlpha(PopoutMetrics.surfaceBase, transparency);
+        // Glass and control fills are overlays. The bar needs a base behind its text.
         return Theme.widgetBackgroundHasAlpha ? Theme.blendAlpha(Theme.widgetBaseBackgroundColor, transparency) : Theme.withAlpha(Theme.widgetBaseBackgroundColor, transparency);
     }
 

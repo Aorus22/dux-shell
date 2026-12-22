@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Rectangle {
@@ -16,11 +17,11 @@ Rectangle {
     readonly property bool canLoadImage: ClipboardService.canPreviewEntry(entry)
     readonly property string sourceUrl: ClipboardService.imageDataUrl(cachedImageData, cachedMimeType || (entry?.mimeType ?? ""))
 
-    radius: Theme.cornerRadiusM
+    radius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.cardRadius
     clip: true
-    color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-    border.color: Theme.outlineMedium
-    border.width: Theme.layerOutlineWidth
+    color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
 
     onEntryChanged: reloadPreview()
     Component.onCompleted: reloadPreview()

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2.Components
 
@@ -511,16 +512,17 @@ Item {
                 anchors.margins: Theme.spacingS
                 visible: cell.selected && !cell.floated
 
-                // [local patch] Paper Mode torn-paper highlight for focused app tile
+                readonly property bool paperStyle: DesignSystem.paper || (SettingsData.paperModeEnabled ?? false)
+
                 Loader {
                     anchors.fill: parent
                     anchors.margins: -3
-                    active: cell.selected && !root.glassTiles && (SettingsData.paperModeEnabled ?? false)
+                    active: cell.selected && !root.glassTiles && parent.paperStyle
                     sourceComponent: PaperSurface {
                         seed: 31.4 + (cell.flatIndex % 17) * 2.3
                         roughness: Math.min(4.2, SettingsData.paperTearRoughness ?? 5.0)
                         grainStrength: SettingsData.paperGrain ?? 0.04
-                        paperColor: "#FAF5E8"
+                        paperColor: DesignSystem.isLightMode ? "#FAF5E8" : DesignSystem.cardBg
                         showTape: SettingsData.paperShowTape ?? true
                         tapeCorner: "topRight"
                     }
@@ -528,20 +530,21 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    visible: !(SettingsData.paperModeEnabled ?? false)
-                    radius: Theme.cornerRadiusL
-                    color: Theme.blurLayersActive
-                        ? Theme.withAlpha(Theme.selectedContainer, 0.55)
-                        : Theme.selectedContainer
-                    border.width: 0
-                    border.color: "transparent"
+                    visible: !parent.paperStyle
+                    radius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.cardRadius
+                    color: {
+                        const base = DesignSystem.material ? Theme.selectedContainer : DesignSystem.selectedFill;
+                        return DesignSystem.material && Theme.blurLayersActive ? Theme.withAlpha(base, 0.55) : base;
+                    }
+                    border.width: DesignSystem.tahoe ? DesignSystem.borderWidth : 0
+                    border.color: DesignSystem.tahoe ? DesignSystem.borderStrong : "transparent"
                 }
 
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: 1
-                    radius: Math.max(0, Theme.cornerRadiusL - 1)
-                    visible: Theme.blurLayersActive && !(SettingsData.paperModeEnabled ?? false)
+                    radius: Math.max(0, (DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.cardRadius) - 1)
+                    visible: Theme.blurLayersActive && !parent.paperStyle
                     gradient: Gradient {
                         GradientStop {
                             position: 0.0
@@ -895,7 +898,7 @@ Item {
             width: 20
             height: dotsRow.dotSize
             radius: height / 2
-            color: Theme.primary
+            color: DesignSystem.accentColor
             y: (dotsRow.height - height) / 2
             x: dotsRow.position * (dotsRow.dotHitWidth + dotsRow.dotGap)
                 + dotsRow.dotHitWidth / 2 - width / 2

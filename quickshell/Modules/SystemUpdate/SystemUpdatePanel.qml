@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.Common
 
@@ -120,8 +121,8 @@ FocusScope {
                         }
                     }
                     font.pixelSize: Theme.fontSizeLarge
-                    font.weight: Theme.fontWeightMedium
-                    color: SystemUpdateService.hasError ? Theme.error : Theme.primary
+                    font.weight: DesignSystem.headerFontWeight
+                    color: SystemUpdateService.hasError ? Theme.error : (DesignSystem.material ? Theme.primary : (DesignSystem.tahoeSemantic && SystemUpdateService.updateCount === 0 && !SystemUpdateService.isChecking && !SystemUpdateService.isUpgrading ? DesignSystem.textColor : (DesignSystem.adwaita || DesignSystem.paper ? DesignSystem.textColor : Theme.primary)))
                     horizontalAlignment: Text.AlignLeft
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 }
@@ -142,7 +143,7 @@ FocusScope {
                         return checked ? base + " · " + checked : base;
                     }
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.onSurfaceVariant
+                    color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                     horizontalAlignment: Text.AlignLeft
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 }
@@ -152,8 +153,8 @@ FocusScope {
                 Layout.alignment: Qt.AlignTop
                 buttonSize: Theme.buttonHeightXS
                 iconSize: Theme.iconSizeSmall
-                iconColor: Theme.surfaceText
-                backgroundColor: Theme.foregroundColor(Theme.chipSurface)
+                iconColor: DesignSystem.material ? Theme.surfaceText : DesignSystem.textColor
+                backgroundColor: DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.controlFill)
                 busy: SystemUpdateService.isChecking
                 enabled: !busy && !SystemUpdateService.isUpgrading
                 onClicked: SystemUpdateService.checkForUpdates()
@@ -171,7 +172,7 @@ FocusScope {
                 anchors.fill: parent
                 visible: updaterPanel.showPackages
                 clip: true
-                spacing: Theme.groupedListGap
+                spacing: DesignSystem.groupedListGap
                 model: SystemUpdateService.availableUpdates
 
                 delegate: DListRow {
@@ -180,7 +181,7 @@ FocusScope {
                     required property int index
 
                     width: ListView.view.width
-                    implicitHeight: Math.max(Theme.listItemTwoLineHeight, packageContent.implicitHeight + Theme.spacingS * 2)
+                    implicitHeight: Math.max(DesignSystem.listItemTwoLineHeight, packageContent.implicitHeight + Theme.spacingS * 2)
                     firstInGroup: index === 0
                     lastInGroup: index === packagesList.count - 1
                     Accessible.name: modelData.name || ""
@@ -274,7 +275,7 @@ FocusScope {
                             }
                         }
                         size: Theme.iconSizeLarge
-                        color: SystemUpdateService.hasError ? Theme.error : Theme.primary
+                        color: SystemUpdateService.hasError ? Theme.error : (DesignSystem.tahoeSemantic && !SystemUpdateService.isChecking && !SystemUpdateService.isUpgrading ? DesignSystem.textMuted : (DesignSystem.paper ? DesignSystem.textColor : Theme.primary))
                     }
 
                     StyledText {
@@ -346,8 +347,8 @@ FocusScope {
             visible: updaterPanel.showIgnored
             text: I18n.tr("Ignored (%1)").arg(updaterPanel.ignoredNames.length)
             iconName: updaterPanel.ignoredExpanded ? "expand_less" : "expand_more"
-            backgroundColor: Theme.foregroundColor(Theme.chipSurface)
-            textColor: Theme.onSurface
+            backgroundColor: DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.controlFill)
+            textColor: DesignSystem.material ? Theme.onSurface : DesignSystem.textColor
             maximumWidth: parent.width
             wrapText: true
             checkable: true
@@ -361,7 +362,7 @@ FocusScope {
             Layout.preferredHeight: Math.min(contentHeight, Theme.listItemHeight * 2)
             visible: updaterPanel.showIgnored && updaterPanel.ignoredExpanded
             clip: true
-            spacing: Theme.groupedListGap
+            spacing: DesignSystem.groupedListGap
             model: updaterPanel.ignoredNames
 
             delegate: DListRow {

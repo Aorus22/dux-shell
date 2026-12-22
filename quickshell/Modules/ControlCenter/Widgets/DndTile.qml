@@ -15,6 +15,7 @@ CcTile {
         return I18n.tr("Until %1", "standalone tile status, %1 is a clock time").arg(Qt.formatTime(d, SettingsData.use24HourClock ? "HH:mm" : "h:mm AP"));
     }
     active: SessionData.doNotDisturb
+    accentRole: "tertiary"
     showExpand: true
 
     onClicked: SessionData.setDoNotDisturb(!SessionData.doNotDisturb)

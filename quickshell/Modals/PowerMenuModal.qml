@@ -38,7 +38,6 @@ DModal {
     shouldBeVisible: false
     modalWidth: contentLoader.item?.desiredWidth ?? LockMetrics.powerMenuWidth
     modalHeight: contentLoader.item ? contentLoader.item.implicitHeight : LockMetrics.powerGridButtonHeight
-    enableShadow: true
     targetScreen: parentScreen
     positioning: parentBounds.width > 0 ? "custom" : "center"
     customPosition: {

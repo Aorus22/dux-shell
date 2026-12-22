@@ -9,6 +9,7 @@ CcTile {
     iconName: NightModeService.nightModeEnabled ? "nightlight" : "dark_mode"
     title: I18n.tr("Night mode")
     active: NightModeService.nightModeEnabled || false
+    accentRole: "warning"
     available: NightModeService.automationAvailable
 
     onClicked: NightModeService.toggleNightMode()

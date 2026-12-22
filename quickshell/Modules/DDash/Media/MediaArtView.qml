@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
@@ -33,7 +34,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height)
         height: width
-        artStyle: root.player.options?.artStyle ?? MediaOptions.defaultArtStyle
+        artStyle: DesignSystem.tahoe ? "tahoe" : (root.player.options?.artStyle ?? MediaOptions.defaultArtStyle)
         playing: !!root.player.presentation?.playing
         live: root.player.live
         suspended: root.lyricsShown
@@ -78,6 +79,15 @@ Item {
                     MultimediaService.ensureProbed();
             }
         }
+
+        Rectangle {
+            visible: DesignSystem.tahoe
+            anchors.fill: parent
+            radius: surface.radius
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.macGlassBorderColor
+        }
     }
 
     // [local patch] Give the lyrics panel a clean card surface (no blurred album wallpaper behind it).
@@ -106,15 +116,15 @@ Item {
                 anchors.fill: parent
                 player: root.player
                 radius: DashMetrics.mediaInnerRadius
-                backgroundColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
+                backgroundColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.cardBg)
             }
 
             Rectangle {
                 anchors.fill: parent
                 radius: DashMetrics.mediaInnerRadius
                 color: "transparent"
-                border.width: Theme.layerOutlineWidth
-                border.color: Theme.outlineVariant
+                border.width: DashMetrics.cardBorderWidth
+                border.color: DashMetrics.cardBorderColor
             }
 
             // [local patch] Manual sync button (left-click: Quick Sync, right-click: sync menu).
@@ -192,10 +202,10 @@ Item {
                 anchors.topMargin: 4
                 width: 174
                 height: dashSyncMenuCol.implicitHeight + 12
-                radius: 10
-                color: Theme.surfaceContainerHighest
-                border.width: Theme.layerOutlineWidth
-                border.color: Theme.outlineVariant
+                radius: DesignSystem.material ? 10 : DesignSystem.popupRadius
+                color: DesignSystem.material ? Theme.surfaceContainerHighest : DesignSystem.popupBg
+                border.width: DashMetrics.cardBorderWidth
+                border.color: DashMetrics.cardBorderColor
 
                 Column {
                     id: dashSyncMenuCol

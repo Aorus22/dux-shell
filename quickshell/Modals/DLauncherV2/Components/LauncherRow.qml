@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2
 import "../../../Common/htmlElide.js" as HtmlElide
@@ -213,8 +214,8 @@ DListItem {
                     SettingsData.launcherPluginVisibility;
                     return pluginId.length > 0 && SettingsData.getPluginAllowWithoutTrigger(pluginId);
                 }
-                radius: Theme.fullRadius(width, height)
-                color: allModeToggleArea.containsMouse ? Theme.surfaceHover : Theme.withAlpha(Theme.surfaceHover, 0)
+                radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.controlRadiusFor(height, false)
+                color: allModeToggleArea.containsMouse ? (DesignSystem.material ? Theme.surfaceHover : DesignSystem.hoverFill) : Theme.withAlpha(Theme.surfaceHover, 0)
 
                 DIcon {
                     anchors.centerIn: parent
@@ -241,8 +242,8 @@ DListItem {
             visible: !!root.item?.type && root.item.type !== "app" && root.item.type !== "plugin_browse" && root.item.type !== "dmenu" && (!root.controller?.activePluginName || (root.item.badgeLabel ?? "").length > 0)
             width: typeBadge.implicitWidth + Theme.spacingS * 2
             height: Theme.iconSizeMedium
-            radius: Theme.fullRadius(width, height)
-            color: Theme.chipSurface
+            radius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.badgeRadius
+            color: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
             anchors.verticalCenter: parent.verticalCenter
 
             StyledText {

@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 
@@ -12,6 +13,9 @@ DCard {
     activeFocusOnTab: interactive && focusTarget !== null
     showFocusRing: false
     restRadius: DashMetrics.cardRadius
+    color: DesignSystem.material ? surfaceColor : (DesignSystem.tahoe ? (tinted ? surfaceColor : DashMetrics.panelCardColor) : (tinted ? surfaceColor : DesignSystem.cardBg))
+    border.width: DashMetrics.cardBorderWidth
+    border.color: DashMetrics.cardBorderColor
 
     function handleKeyEvent(event) {
         return false;

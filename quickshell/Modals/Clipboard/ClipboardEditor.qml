@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Item {
@@ -338,7 +339,7 @@ Item {
             DButton {
                 id: cancelButton
                 text: I18n.tr("Cancel")
-                backgroundColor: Theme.chipSurface
+                backgroundColor: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
                 textColor: Theme.surfaceText
                 onClicked: modal.mode = "history"
             }
@@ -372,10 +373,10 @@ Item {
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
             background: StyledRect {
-                radius: Theme.windowRadius
-                color: Theme.floatingWindowNestedSurface
-                border.color: Theme.outlineMedium
-                border.width: Theme.layerOutlineWidth
+                radius: DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius
+                color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.popupBg
+                border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
             }
 
             contentItem: Column {
@@ -385,8 +386,8 @@ Item {
                 StyledRect {
                     implicitWidth: saveMenuRow.implicitWidth + Theme.spacingS * 2
                     implicitHeight: saveMenuRow.implicitHeight + Theme.spacingS * 2
-                    radius: Theme.cornerRadius
-                    color: saveMenuSaveArea.containsMouse ? Theme.surfaceVariant : Theme.withAlpha(Theme.surfaceVariant, 0)
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(implicitHeight, false)
+                    color: saveMenuSaveArea.containsMouse ? (DesignSystem.material ? Theme.surfaceVariant : DesignSystem.hoverFill) : Theme.withAlpha(Theme.surfaceVariant, 0)
 
                     Row {
                         id: saveMenuRow
@@ -398,13 +399,13 @@ Item {
                         DIcon {
                             name: "save"
                             size: Theme.iconSizeSmall
-                            color: Theme.surfaceText
+                            color: DesignSystem.textColor
                         }
 
                         StyledText {
                             text: I18n.tr("Save")
                             font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.surfaceText
+                            color: DesignSystem.textColor
                         }
                     }
 
@@ -423,8 +424,8 @@ Item {
                 StyledRect {
                     implicitWidth: saveMenuCloseRow.implicitWidth + Theme.spacingS * 2
                     implicitHeight: saveMenuCloseRow.implicitHeight + Theme.spacingS * 2
-                    radius: Theme.cornerRadius
-                    color: saveMenuCloseArea.containsMouse ? Theme.surfaceVariant : Theme.withAlpha(Theme.surfaceVariant, 0)
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(implicitHeight, false)
+                    color: saveMenuCloseArea.containsMouse ? (DesignSystem.material ? Theme.surfaceVariant : DesignSystem.hoverFill) : Theme.withAlpha(Theme.surfaceVariant, 0)
 
                     Row {
                         id: saveMenuCloseRow
@@ -436,13 +437,13 @@ Item {
                         DIcon {
                             name: "close"
                             size: Theme.iconSizeSmall
-                            color: Theme.surfaceText
+                            color: DesignSystem.textColor
                         }
 
                         StyledText {
                             text: I18n.tr("Save and close")
                             font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.surfaceText
+                            color: DesignSystem.textColor
                         }
                     }
 
@@ -461,8 +462,8 @@ Item {
                 StyledRect {
                     implicitWidth: saveMenuPasteRow.implicitWidth + Theme.spacingS * 2
                     implicitHeight: saveMenuPasteRow.implicitHeight + Theme.spacingS * 2
-                    radius: Theme.cornerRadius
-                    color: saveMenuPasteArea.containsMouse ? Theme.surfaceVariant : Theme.withAlpha(Theme.surfaceVariant, 0)
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(implicitHeight, false)
+                    color: saveMenuPasteArea.containsMouse ? (DesignSystem.material ? Theme.surfaceVariant : DesignSystem.hoverFill) : Theme.withAlpha(Theme.surfaceVariant, 0)
                     opacity: modal.pasteAvailable ? 1 : 0.5
 
                     Row {
@@ -475,13 +476,13 @@ Item {
                         DIcon {
                             name: "content_paste"
                             size: Theme.iconSizeSmall
-                            color: Theme.surfaceText
+                            color: DesignSystem.textColor
                         }
 
                         StyledText {
                             text: I18n.tr("Save and paste")
                             font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.surfaceText
+                            color: DesignSystem.textColor
                         }
                     }
 

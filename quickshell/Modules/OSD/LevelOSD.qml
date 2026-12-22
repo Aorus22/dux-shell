@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Modules.ControlCenter
+import qs.DCommon.Design
 import qs.Widgets
 
 DOSD {
@@ -71,6 +72,8 @@ DOSD {
 
     osdWidth: isVerticalLayout ? Theme.osdHeight : Math.min(Theme.osdLevelWidth + osdValueReserve, screenWidth - Theme.spacingM * 2)
     osdHeight: isVerticalLayout ? Math.min(Theme.osdLevelVerticalHeight, screenHeight - Theme.spacingM * 2) : Theme.buttonHeightS + Theme.spacingS * 2
+    surfaceColor: DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg
+    surfaceRadius: DesignSystem.pillControls ? Theme.fullRadius(alignedWidth, alignedHeight) : DesignSystem.popupRadius
     autoHideInterval: 3000
     sheetWidth: CcMetrics.sheetWidthFor(CcMetrics.osdSheetColumns)
     enableMouseInteraction: true

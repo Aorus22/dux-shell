@@ -82,6 +82,8 @@ ClippingRectangle {
             return width * DashMetrics.mediaArtSoftRadiusRatio * Theme.shapeScale;
         case "slanted":
             return 0;
+        case "tahoe":
+            return 18;
         }
         return DashMetrics.mediaInnerRadius;
     }

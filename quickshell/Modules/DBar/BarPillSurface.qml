@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 
 Rectangle {
     id: root
@@ -27,29 +28,29 @@ Rectangle {
     bottomRightRadius: endRadius
 
     Behavior on pressProgress {
-        enabled: !Theme.reduceMotion && !Theme.springMotionDisabled
+        enabled: DesignSystem.motionEnabled && !Theme.springMotionDisabled
         NumberAnimation {
-            duration: Theme.expressiveDurations.expressiveFastSpatial
+            duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+            easing.bezierCurve: DesignSystem.material ? Theme.expressiveCurves.expressiveFastSpatial : DesignSystem.emphasizedCurve
         }
     }
 
     Behavior on joinedStartProgress {
-        enabled: !Theme.reduceMotion && !Theme.springMotionDisabled
+        enabled: DesignSystem.motionEnabled && !Theme.springMotionDisabled
         NumberAnimation {
-            duration: Theme.expressiveDurations.expressiveFastSpatial
+            duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+            easing.bezierCurve: DesignSystem.material ? Theme.expressiveCurves.expressiveFastSpatial : DesignSystem.emphasizedCurve
         }
     }
 
     Behavior on joinedEndProgress {
-        enabled: !Theme.reduceMotion && !Theme.springMotionDisabled
+        enabled: DesignSystem.motionEnabled && !Theme.springMotionDisabled
         NumberAnimation {
-            duration: Theme.expressiveDurations.expressiveFastSpatial
+            duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+            easing.bezierCurve: DesignSystem.material ? Theme.expressiveCurves.expressiveFastSpatial : DesignSystem.emphasizedCurve
         }
     }
 }

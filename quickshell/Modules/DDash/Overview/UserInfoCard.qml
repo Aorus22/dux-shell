@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Widgets
 import qs.Modules.DDash
 
@@ -21,8 +22,8 @@ Card {
         avatarSize: root.tall ? DashMetrics.avatarSizeHero : DashMetrics.avatarSize
         contentColor: root.contentColor
         mutedColor: root.mutedColor
-        badgeColor: root.tinted ? root.contentColor : Theme.primaryContainer
-        badgeContentColor: root.tinted ? root.containerColor : Theme.onPrimaryContainer
+        badgeColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (root.tinted ? root.contentColor : Theme.primaryContainer)
+        badgeContentColor: DesignSystem.tahoe ? DesignSystem.textColor : (root.tinted ? root.containerColor : Theme.onPrimaryContainer)
         ringColor: root.tinted ? root.containerColor : Theme.avatarRingColor
     }
 }

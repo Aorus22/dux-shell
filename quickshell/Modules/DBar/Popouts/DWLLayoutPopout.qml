@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Modules.DBar
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -152,14 +153,14 @@ DPopout {
                 StyledText {
                     text: I18n.tr("Available Layouts")
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceTextMedium
-                    font.weight: Theme.fontWeightMedium
+                    color: DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted
+                    font.weight: DesignSystem.headerFontWeight
                 }
 
                 Column {
                     id: layoutList
                     width: parent.width
-                    spacing: Theme.groupedListGap
+                    spacing: DesignSystem.groupedListGap
 
                     Repeater {
                         id: layoutRepeater
@@ -206,7 +207,7 @@ DPopout {
                                         text: root.getLayoutName(layoutRow.modelData)
                                         font.pixelSize: Theme.fontSizeMedium
                                         color: layoutRow.contentColor
-                                        font.weight: layoutRow.isActive ? Theme.fontWeightMedium : Theme.fontWeight
+                                        font.weight: layoutRow.isActive ? DesignSystem.headerFontWeight : DesignSystem.bodyFontWeight
                                     }
 
                                     StyledText {
@@ -223,7 +224,7 @@ DPopout {
                 StyledText {
                     text: I18n.tr("Right-click bar widget to cycle")
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.outline
+                    color: DesignSystem.material ? Theme.outline : DesignSystem.textMuted
                     width: parent.width
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter

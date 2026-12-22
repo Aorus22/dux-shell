@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.ControlCenter.Widgets
@@ -419,7 +420,7 @@ DPopout {
                 edgeResize: mainContainer.panelResizing || mainContainer.panelResizer.sideMovable(-1, mainContainer.panelColumns)
                 cornerResize: mainContainer.panelResizing || mainContainer.panelResizer.sideMovable(1, mainContainer.panelColumns)
                 removable: false
-                cornerRadius: Theme.windowRadius + Theme.spacingS
+                cornerRadius: (DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius) + Theme.spacingS
                 handleOverhang: contentInset
                 buttonSize: PopoutMetrics.chromeButtonSize
                 iconSize: PopoutMetrics.chromeIconSize
@@ -463,6 +464,7 @@ DPopout {
 
                         DNavigationBar {
                             id: tabBar
+                            compactTabs: true
 
                             width: parent.width
                             height: parent.height

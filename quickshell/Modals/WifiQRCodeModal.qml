@@ -6,6 +6,7 @@ import qs.Modals.Common
 import qs.Modals.FileBrowser
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 DModal {
@@ -106,8 +107,8 @@ DModal {
                     StyledText {
                         text: I18n.tr("WiFi QR code for %1", "%1 is the network name").arg(theItem.wifiSSID)
                         font.pixelSize: Theme.fontSizeLarge
-                        color: Theme.surfaceText
-                        font.weight: Theme.fontWeightMedium
+                        color: DesignSystem.textColor
+                        font.weight: DesignSystem.headerFontWeight
                         Layout.alignment: Qt.AlignLeft
                     }
 
@@ -115,7 +116,7 @@ DModal {
                         iconName: "save"
                         Accessible.name: I18n.tr("Save QR Code")
                         iconSize: Theme.iconSize - 4
-                        iconColor: Theme.surfaceText
+                        iconColor: DesignSystem.textColor
                         onClicked: {
                             saveBrowserLoader.active = true;
                             if (saveBrowserLoader.item) {
@@ -129,7 +130,7 @@ DModal {
                         iconName: "close"
                         Accessible.name: I18n.tr("Close")
                         iconSize: Theme.iconSize - 4
-                        iconColor: Theme.surfaceText
+                        iconColor: DesignSystem.textColor
                         onClicked: root.hide()
                         Layout.alignment: Qt.AlignRight
                     }

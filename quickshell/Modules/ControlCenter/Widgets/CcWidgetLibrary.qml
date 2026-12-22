@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Modules.ControlCenter
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import "../utils/widgets.js" as WidgetUtils
 
@@ -21,10 +22,10 @@ Rectangle {
 
     implicitWidth: CcMetrics.libraryPanelWidth
     implicitHeight: CcMetrics.libraryPanelHeight
-    radius: Theme.windowRadius
-    color: Theme.readableSurface
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    radius: CcMetrics.isMaterial ? Theme.windowRadius : DesignSystem.dialogRadius
+    color: CcMetrics.dialogColor
+    border.width: CcMetrics.surfaceBorderWidth
+    border.color: CcMetrics.surfaceBorderColor
 
     MouseArea {
         anchors.fill: parent
@@ -53,8 +54,8 @@ Rectangle {
             StyledText {
                 text: I18n.tr("Add widget")
                 font.pixelSize: Theme.fontSizeLarge
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.weight: CcMetrics.headerFontWeight
+                color: CcMetrics.tileInactiveContent
                 anchors.verticalCenter: parent.verticalCenter
             }
         }

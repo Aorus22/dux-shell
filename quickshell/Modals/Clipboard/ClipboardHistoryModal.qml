@@ -5,6 +5,7 @@ import qs.Common
 import qs.Modals.Clipboard
 import qs.Modals.Common
 import qs.Services
+import qs.DCommon.Design
 
 DModal {
     id: clipboardHistoryModal
@@ -75,8 +76,8 @@ DModal {
     useOverlayLayer: SettingsData.clipboardUseOverlayLayer
     modalWidth: Math.min(ClipboardConstants.sizeWidth(SettingsData.clipboardSize), screenWidth - Theme.spacingXL * 2)
     modalHeight: Math.min(ClipboardConstants.sizeHeight(SettingsData.clipboardSize), screenHeight - Theme.spacingXL * 2)
-    backgroundColor: Theme.floatingWindowSurface
-    enableShadow: true
+    backgroundColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
+    enableShadow: DesignSystem.elevationEnabled
     closeOnEscapeKey: (contentLoader.item?.mode ?? "history") === "history"
     onBackgroundClicked: hide()
     onShouldBeVisibleChanged: {

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import Quickshell.Io
 import qs.Common
 import qs.Services
@@ -288,7 +289,7 @@ Item {
             anchors.bottomMargin: Theme.spacingM
             anchors.leftMargin: Theme.spacingXL
             anchors.rightMargin: Theme.spacingXL
-            radius: Theme.cornerRadius
+            radius: DesignSystem.cardRadius
             color: Theme.floatingWindowNestedSurface
             border.width: Theme.layerOutlineWidth
             border.color: Theme.outlineMedium
@@ -371,7 +372,7 @@ Item {
             DButton {
                 text: I18n.tr("Run Again", "greeter doctor page button")
                 iconName: "refresh"
-                backgroundColor: Theme.chipSurface
+                backgroundColor: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
                 textColor: Theme.surfaceText
                 onClicked: root.runDoctor()
             }

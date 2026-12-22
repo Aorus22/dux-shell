@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets
 
@@ -13,7 +14,7 @@ Rectangle {
     width: 60
     height: 28
     color: removeArea.containsMouse ? Theme.errorHover : Theme.error
-    radius: Theme.cornerRadius
+    radius: DesignSystem.controlRadiusFor(height, false)
 
     StyledText {
         anchors.centerIn: parent

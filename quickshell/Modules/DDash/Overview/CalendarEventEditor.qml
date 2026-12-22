@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.Settings.Widgets
 
@@ -140,7 +141,7 @@ Column {
 
     SettingsGroup {
         width: parent.width
-        slotColor: Theme.chipSurface
+        slotColor: DesignSystem.material ? Theme.chipSurface : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.cardBg)
 
         SettingsTextFieldRow {
             text: I18n.tr("Title")

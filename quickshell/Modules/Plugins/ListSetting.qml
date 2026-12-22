@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets
 import "../../Common/QmlUtils.js" as QmlUtils
@@ -94,9 +95,10 @@ Column {
         StyledRect {
             width: parent.width
             height: 40
-            radius: Theme.cornerRadius
-            color: Theme.chipSurface
-            border.width: 0
+            radius: DesignSystem.chipRadius
+            color: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
+            border.width: DesignSystem.paper ? DesignSystem.borderWidth : 0
+            border.color: DesignSystem.borderStrong
 
             StyledText {
                 anchors.left: parent.left

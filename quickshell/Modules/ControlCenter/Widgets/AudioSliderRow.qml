@@ -21,9 +21,11 @@ CcSliderRow {
     }
     sliderLabel: isInput ? I18n.tr("Input Volume") : I18n.tr("Volume")
     iconLabel: audio?.muted ? I18n.tr("Unmute") : I18n.tr("Mute")
+    muted: !!audio?.muted
     sliderEnabled: audio !== null
     minimum: 0
     maximum: maxVolume
+    referenceValue: maxVolume > 100 ? 100 : -1
     valueOverride: volumePercent
     wheelStep: AudioService.wheelVolumeStep
 

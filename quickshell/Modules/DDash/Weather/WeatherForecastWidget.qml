@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 
@@ -13,17 +14,16 @@ Rectangle {
     property bool chartMode: true
     property var widgetOptions: ({})
     property bool live: false
-    readonly property int visibleCount: Math.max(1, Math.min(daily ? DashMetrics.dailyVisibleCount : DashMetrics.chartHourlyCount, Math.floor(width / DashMetrics.gridRowUnit)))
+    readonly property int visibleCount: (DesignSystem.tahoe && daily && chartMode) ? DashMetrics.dailyVisibleCount : Math.max(1, Math.min(daily ? DashMetrics.dailyVisibleCount : DashMetrics.chartHourlyCount, Math.floor(width / (DesignSystem.tahoe && !daily ? 76 : DashMetrics.gridRowUnit))))
     property int startIndex: daily ? 0 : (WeatherService.weather.currentHourIndex ?? new Date().getHours())
     readonly property var forecasts: (daily ? WeatherService.weather.forecast : WeatherService.weather.hourlyForecast) ?? []
     readonly property int maxStart: Math.max(0, forecasts.length - visibleCount)
     readonly property int start: Math.max(0, Math.min(maxStart, startIndex))
 
-    // [patch lokal] macos tahoe ui mode
-    radius: Theme.macTahoeActive ? 18 : Theme.cornerRadiusXL
-    color: DashMetrics.cardColor
-    border.width: Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth
-    border.color: Theme.macTahoeActive ? Theme.macGlassBorderColor : Theme.outlineMedium
+    radius: DashMetrics.surfaceRadius
+    color: DashMetrics.panelCardColor
+    border.width: DashMetrics.cardBorderWidth
+    border.color: DashMetrics.cardBorderColor
 
     function step(delta) {
         const next = Math.max(0, Math.min(maxStart, start + delta));
@@ -39,8 +39,10 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: Theme.spacingM
-        height: Theme.buttonHeightS
+        anchors.leftMargin: Theme.spacingM
+        anchors.rightMargin: Theme.spacingM
+        anchors.topMargin: DesignSystem.tahoe ? Theme.spacingS + 2 : Theme.spacingM
+        height: DesignSystem.tahoe ? 24 : Theme.buttonHeightS
 
         Row {
             id: title
@@ -49,22 +51,23 @@ Rectangle {
             anchors.right: actions.left
             anchors.rightMargin: Theme.spacingS
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.spacingS
+            spacing: DesignSystem.tahoe ? 6 : Theme.spacingS
 
             DIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 name: root.daily ? "calendar_month" : "schedule"
-                size: Theme.iconSize
-                color: Theme.onSurface
+                size: DesignSystem.tahoe ? Theme.iconSizeSmall : Theme.iconSize
+                color: DesignSystem.tahoe ? DesignSystem.textMuted : Theme.onSurface
             }
 
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, title.width - Theme.iconSize - title.spacing)
-                text: root.daily ? I18n.tr("Daily") : I18n.tr("Hourly")
-                font.pixelSize: Theme.fontSizeLarge
-                font.weight: Theme.fontWeightMedium
-                color: Theme.onSurface
+                width: Math.max(0, title.width - (DesignSystem.tahoe ? Theme.iconSizeSmall : Theme.iconSize) - title.spacing)
+                text: DesignSystem.tahoe ? (root.daily ? I18n.tr("7-Day Forecast") : I18n.tr("Hourly Forecast")).toUpperCase() : (root.daily ? I18n.tr("Daily") : I18n.tr("Hourly"))
+                font.pixelSize: DesignSystem.tahoe ? Math.max(10, Theme.fontSizeSmall - 1) : Theme.fontSizeLarge
+                font.weight: DesignSystem.tahoe ? Font.DemiBold : Theme.fontWeightMedium
+                font.letterSpacing: DesignSystem.tahoe ? 0.6 : 0
+                color: DesignSystem.tahoe ? DesignSystem.textMuted : Theme.onSurface
                 elide: Text.ElideRight
             }
         }
@@ -74,10 +77,11 @@ Rectangle {
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.spacingXS
+            spacing: DesignSystem.tahoe ? 2 : Theme.spacingXS
+            visible: !DesignSystem.tahoe || root.maxStart > 0
 
             DActionButton {
-                buttonSize: Theme.buttonHeightS
+                buttonSize: DesignSystem.tahoe ? 22 : Theme.buttonHeightS
                 iconName: I18n.isRtl ? "chevron_right" : "chevron_left"
                 Accessible.name: I18n.tr("Previous")
                 enabled: root.start > 0
@@ -85,6 +89,7 @@ Rectangle {
             }
 
             DActionButton {
+                visible: !DesignSystem.tahoe
                 buttonSize: Theme.buttonHeightS
                 iconName: "today"
                 Accessible.name: I18n.tr("Today")
@@ -92,7 +97,7 @@ Rectangle {
             }
 
             DActionButton {
-                buttonSize: Theme.buttonHeightS
+                buttonSize: DesignSystem.tahoe ? 22 : Theme.buttonHeightS
                 iconName: I18n.isRtl ? "chevron_left" : "chevron_right"
                 Accessible.name: I18n.tr("Next")
                 enabled: root.start < root.maxStart
@@ -101,13 +106,44 @@ Rectangle {
         }
     }
 
-    Loader {
+    Rectangle {
+        id: tahoeDivider
+        visible: DesignSystem.tahoe
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: header.bottom
+        anchors.leftMargin: Theme.spacingM
+        anchors.rightMargin: Theme.spacingM
+        anchors.topMargin: 6
+        height: 1
+        color: DesignSystem.dividerColor
+    }
+
+    Loader {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: DesignSystem.tahoe ? tahoeDivider.bottom : header.bottom
         anchors.bottom: parent.bottom
         active: root.live
-        sourceComponent: root.chartMode ? chart : cards
+        sourceComponent: !root.chartMode ? cards : (DesignSystem.tahoe ? (root.daily ? tahoeDaily : tahoeHourly) : chart)
+    }
+
+    Component {
+        id: tahoeDaily
+        WeatherDailyList {
+            visibleCount: root.visibleCount
+            startIndex: root.start
+            onPageRequested: delta => root.step(delta)
+        }
+    }
+
+    Component {
+        id: tahoeHourly
+        WeatherHourlyStrip {
+            visibleCount: root.visibleCount
+            startIndex: root.start
+            onPageRequested: delta => root.step(delta)
+        }
     }
 
     Component {

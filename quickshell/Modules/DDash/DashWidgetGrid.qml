@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Widgets
 import qs.Modules.ControlCenter.Widgets
 import qs.Modules.Settings.Widgets
@@ -18,7 +19,7 @@ Item {
     property bool editMode: false
     property bool live: Window.window?.visible ?? false
     property int columns: width < Theme.smallBreakpoint ? 2 : 4
-    property real cardRadius: Theme.cornerRadiusXL
+    property real cardRadius: DashMetrics.surfaceRadius
     property var transientSurfaceTracker: null
     readonly property var widgets: WidgetUtils.resolve(definitions, DashRegistry.widgetLayout(entryId))
     readonly property var addable: definitions.filter(d => !widgets.some(w => w.id === d.id))
@@ -243,7 +244,7 @@ Item {
 
         SettingsGroup {
             width: parent.width
-            slotColor: Theme.chipSurface
+            slotColor: DesignSystem.material ? Theme.chipSurface : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.cardBg)
 
             Repeater {
                 model: WidgetUtils.optionSpecs(optionsSheet.spec)

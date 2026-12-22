@@ -6,6 +6,8 @@ import Quickshell.Wayland
 import qs.Common
 import qs.Services
 import qs.Widgets
+import qs.DCommon.Design
+import qs.DCommon.Widgets as SharedWidgets
 import "../../Common/FluidGeometry.js" as FluidGeometry
 
 Item {
@@ -64,10 +66,25 @@ Item {
     property color borderColor: modalHandle.borderColor
     property real borderWidth: modalHandle.borderWidth
     property real cornerRadius: modalHandle.cornerRadius
-    readonly property color effectiveBackgroundColor: frameOwnsConnectedChrome ? Theme.connectedSurfaceColor : backgroundColor
-    readonly property color effectiveBorderColor: frameOwnsConnectedChrome ? Theme.withAlpha(borderColor, 0) : borderColor
-    readonly property real effectiveBorderWidth: frameOwnsConnectedChrome ? 0 : borderWidth
-    readonly property real effectiveCornerRadius: frameOwnsConnectedChrome ? Theme.connectedSurfaceRadius : cornerRadius
+    readonly property bool paperModeActive: DesignSystem.paper && !frameOwnsConnectedChrome && backgroundColor.a > 0
+    readonly property bool hasUserBlurBorder: (SettingsData.blurBorderEnabled ?? false) && BlurService.borderWidth > 0
+    readonly property real paperBuffer: paperModeActive ? 8 : 0
+    readonly property color effectiveBackgroundColor: frameOwnsConnectedChrome ? Theme.connectedSurfaceColor : (paperModeActive ? "transparent" : backgroundColor)
+    readonly property color effectiveBorderColor: {
+        if (frameOwnsConnectedChrome || paperModeActive)
+            return Theme.withAlpha(borderColor, 0);
+        if (!DesignSystem.material && hasUserBlurBorder)
+            return BlurService.borderColor;
+        return borderColor;
+    }
+    readonly property real effectiveBorderWidth: {
+        if (frameOwnsConnectedChrome || paperModeActive)
+            return 0;
+        if (!DesignSystem.material && hasUserBlurBorder)
+            return BlurService.borderWidth;
+        return borderWidth;
+    }
+    readonly property real effectiveCornerRadius: frameOwnsConnectedChrome ? Theme.connectedSurfaceRadius : (paperModeActive ? 0 : cornerRadius)
     property bool enableShadow: modalHandle.enableShadow
     property alias modalFocusScope: focusScope
     property Item handleFocusScope: null
@@ -415,7 +432,7 @@ Item {
 
     readonly property var shadowLevel: Theme.elevationLevel3
     readonly property real shadowFallbackOffset: Theme.spacingS
-    readonly property real shadowRenderPadding: (root.enableShadow && Theme.elevationEnabled && SettingsData.modalElevationEnabled) ? Theme.elevationRenderPadding(shadowLevel, Theme.elevationLightDirection, shadowFallbackOffset, 8, 16) : 0
+    readonly property real shadowRenderPadding: Math.max(root.paperBuffer, (root.enableShadow && !DesignSystem.paper && DesignSystem.elevationEnabled && Theme.elevationEnabled && SettingsData.modalElevationEnabled) ? Theme.elevationRenderPadding(shadowLevel, Theme.elevationLightDirection, shadowFallbackOffset, 8, 16) : 0)
     readonly property real shadowMotionPadding: animationType === "slide" ? 30 : Math.max(0, animationOffset)
     readonly property real shadowBuffer: Theme.snap(shadowRenderPadding + shadowMotionPadding, dpr)
     readonly property real alignedWidth: Theme.px(modalWidth, dpr)
@@ -546,8 +563,8 @@ Item {
 
         WindowBlur {
             targetWindow: contentWindow
-            blurEnabled: !root.frameOwnsConnectedChrome
-            surfaceColor: root.effectiveBackgroundColor
+            blurEnabled: !root.frameOwnsConnectedChrome && !DesignSystem.paper
+            surfaceColor: root.paperModeActive ? Theme.withAlpha(DesignSystem.popupBg, 1) : root.effectiveBackgroundColor
             readonly property real s: Math.min(1, modalContainer.scaleValue)
             readonly property real op: Math.max(0, Math.min(1, (morph.value - 0.06) * 2))
             readonly property real visibleScale: root.connected ? s : s * op
@@ -810,8 +827,26 @@ Item {
                             NumberAnimation {
                                 duration: root.connected ? Math.round(Theme.variantDuration(root.animationDuration, root.shouldBeVisible) * Theme.variantOpacityDurationScale) : root.animationDuration
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: root.shouldBeVisible ? root.animationEnterCurve : root.animationExitCurve
+                                easing.bezierCurve: DesignSystem.material ? (root.shouldBeVisible ? root.animationEnterCurve : root.animationExitCurve) : (root.shouldBeVisible ? DesignSystem.emphasizedCurve : DesignSystem.standardCurve)
                             }
+                        }
+
+                        SharedWidgets.PaperSurface {
+                            parent: root._fluidMotionActive ? modalContainer : animatedContent
+                            anchors.fill: root._fluidMotionActive ? undefined : parent
+                            anchors.margins: root._fluidMotionActive ? 0 : -4
+                            x: root._fluidMotionActive ? root.fluidBody.x - 4 : 0
+                            y: root._fluidMotionActive ? root.fluidBody.y - 4 : 0
+                            width: root._fluidMotionActive ? root.fluidBody.width + 8 : animatedContent.width + 8
+                            height: root._fluidMotionActive ? root.fluidBody.height + 8 : animatedContent.height + 8
+                            visible: root.paperModeActive
+                            opacity: root._fluidMotionActive ? FluidGeometry.chromeOpacity(morph.value) : 1
+                            seed: 41.7
+                            roughness: Math.min(4.5, SettingsData.paperTearRoughness ?? 5.0)
+                            grainStrength: SettingsData.paperGrain ?? 0.04
+                            showTape: SettingsData.paperShowTape ?? true
+                            tapeCorner: "topRight"
+                            z: -1
                         }
 
                         ElevationShadow {
@@ -826,10 +861,10 @@ Item {
                             level: root.shadowLevel
                             fallbackOffset: root.shadowFallbackOffset
                             targetRadius: root.effectiveCornerRadius
-                            targetColor: root.frameOwnsConnectedChrome ? Theme.withAlpha(root.effectiveBackgroundColor, 0) : root.effectiveBackgroundColor
-                            borderColor: root.frameOwnsConnectedChrome ? Theme.withAlpha(root.effectiveBorderColor, 0) : root.effectiveBorderColor
-                            borderWidth: root.frameOwnsConnectedChrome ? 0 : root.effectiveBorderWidth
-                            shadowEnabled: !root.frameOwnsConnectedChrome && root.enableShadow && Theme.elevationEnabled && SettingsData.modalElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
+                            targetColor: root.frameOwnsConnectedChrome || root.paperModeActive ? Theme.withAlpha(root.effectiveBackgroundColor, 0) : root.effectiveBackgroundColor
+                            borderColor: root.frameOwnsConnectedChrome || root.paperModeActive ? Theme.withAlpha(root.effectiveBorderColor, 0) : root.effectiveBorderColor
+                            borderWidth: root.frameOwnsConnectedChrome || root.paperModeActive ? 0 : root.effectiveBorderWidth
+                            shadowEnabled: !root.frameOwnsConnectedChrome && !DesignSystem.paper && DesignSystem.elevationEnabled && root.enableShadow && Theme.elevationEnabled && SettingsData.modalElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
                         }
 
                         Rectangle {
@@ -842,9 +877,16 @@ Item {
                             opacity: root._fluidMotionActive ? FluidGeometry.chromeOpacity(morph.value) : 1
                             radius: root.effectiveCornerRadius
                             color: "transparent"
-                            border.color: root.frameOwnsConnectedChrome ? Theme.withAlpha(BlurService.borderColor, 0) : BlurService.borderColor
-                            border.width: root.frameOwnsConnectedChrome ? 0 : BlurService.borderWidth
+                            border.color: root.frameOwnsConnectedChrome || !DesignSystem.material ? Theme.withAlpha(BlurService.borderColor, 0) : BlurService.borderColor
+                            border.width: root.frameOwnsConnectedChrome || !DesignSystem.material ? 0 : BlurService.borderWidth
                             z: 100
+
+                            SharedWidgets.SnowSurface {
+                                anchors.fill: parent
+                                visible: (SettingsData.snowGlassEnabled ?? false) && !DesignSystem.paper && !root.frameOwnsConnectedChrome && contentWindow.visible
+                                cornerRadius: root.effectiveCornerRadius
+                                seed: 47.9
+                            }
                         }
 
                         FocusScope {

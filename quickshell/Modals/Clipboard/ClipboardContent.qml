@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Services
@@ -180,8 +181,8 @@ Item {
                 anchors.rightMargin: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter
                 iconName: "filter_list"
-                iconColor: modal.activeFilter !== "all" ? Theme.primary : Theme.surfaceText
-                backgroundColor: modal.activeFilter !== "all" ? Theme.primarySelected : Theme.withAlpha(Theme.primarySelected, 0)
+                iconColor: modal.activeFilter !== "all" ? DesignSystem.accentColor : DesignSystem.textColor
+                backgroundColor: modal.activeFilter !== "all" ? (DesignSystem.material ? Theme.primarySelected : DesignSystem.selectedFill) : Theme.withAlpha(Theme.primarySelected, 0)
                 tooltipText: I18n.tr("Filter by type", "Clipboard history type filter button tooltip")
                 onClicked: filterMenuLoader.item?.openDropdownMenu()
             }
@@ -239,7 +240,7 @@ Item {
             model: clipboardContent.modal.activeTab === "saved" ? savedModel : recentsModel
 
             currentIndex: clipboardContent.modal ? clipboardContent.modal.selectedIndex : 0
-            spacing: Theme.groupedListGap
+            spacing: DesignSystem.groupedListGap
             interactive: true
             flickDeceleration: 1500
             maximumFlickVelocity: 2000
@@ -276,7 +277,7 @@ Item {
                 text: !clipboardContent.modal.clipboardAvailable ? I18n.tr("Connecting to clipboard service...") : clipboardContent.modal.activeTab === "saved" ? I18n.tr("No saved clipboard entries") : I18n.tr("No recent clipboard entries found")
                 anchors.centerIn: parent
                 font.pixelSize: Theme.fontSizeMedium
-                color: Theme.surfaceVariantText
+                color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                 visible: clipboardContent.entries.length === 0
             }
 

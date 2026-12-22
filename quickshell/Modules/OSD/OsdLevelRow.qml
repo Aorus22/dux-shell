@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Item {
@@ -15,9 +16,9 @@ Item {
     property string iconLabel: ""
     property bool iconInteractive: false
     property bool tonalIcon: true
-    property color iconColor: Theme.onSecondaryContainer
-    property color iconBackgroundColor: Theme.secondaryContainer
-    property color fillColor: Theme.primary
+    property color iconColor: DesignSystem.material ? Theme.onSecondaryContainer : DesignSystem.textColor
+    property color iconBackgroundColor: DesignSystem.material ? Theme.secondaryContainer : DesignSystem.controlFill
+    property color fillColor: DesignSystem.accentColor
     property int value: 0
     property int minimum: 0
     property int maximum: 100
@@ -120,9 +121,9 @@ Item {
             anchors.fill: parent
             text: !root.showEndIcon && root.displayText.length > 0 ? root.displayText : Math.round(root.value) + root.unit
             reserveText: Math.round(root.maximum) + root.unit
-            color: !root.showEndIcon ? Theme.onSurface : root.sliderEnabled ? root.fillColor : Theme.onSurface_38
+            color: !root.showEndIcon ? DesignSystem.textColor : root.sliderEnabled ? root.fillColor : Theme.onSurface_38
             font.pixelSize: Theme.fontSizeSmall
-            font.weight: Theme.fontWeightMedium
+            font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.controlFontWeight
             horizontalAlignment: root.vertical || root.showEndIcon ? Text.AlignHCenter : Text.AlignRight
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight

@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Window
 import qs.Common
+import qs.DCommon.Design
+import qs.DCommon.Widgets
 
 Item {
     id: root
@@ -107,10 +109,22 @@ Item {
             width: Math.min(Theme.smallBreakpoint, parent.width - Theme.spacingL * 2)
             height: dialogContent.implicitHeight + Theme.spacingL * 2
             anchors.centerIn: parent
-            radius: Theme.windowRadius
-            color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-            border.color: Theme.outlineMedium
-            border.width: Theme.layerOutlineWidth
+            radius: DesignSystem.paper ? 0 : (DesignSystem.material ? Theme.windowRadius : DesignSystem.dialogRadius)
+            color: DesignSystem.paper ? "transparent" : (DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.popupBg)
+            border.color: DesignSystem.paper ? "transparent" : (DesignSystem.material ? Theme.outlineMedium : (DesignSystem.tahoe && DesignSystem.tahoeTinted ? Theme.macGlassBorderColor : DesignSystem.borderColor))
+            border.width: DesignSystem.paper ? 0 : (DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth)
+
+            PaperSurface {
+                anchors.fill: parent
+                anchors.margins: -4
+                visible: DesignSystem.paper
+                seed: 53.2
+                roughness: Math.min(4.5, SettingsData.paperTearRoughness ?? 5.0)
+                grainStrength: SettingsData.paperGrain ?? 0.04
+                showTape: SettingsData.paperShowTape ?? true
+                tapeCorner: "topRight"
+                z: -1
+            }
 
             MouseArea {
                 anchors.fill: parent

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 
@@ -55,14 +56,13 @@ Rectangle {
             }
         ];
     }
-    // [patch lokal] macos tahoe ui mode
-    readonly property color foreground: Theme.macTahoeActive ? Theme.macGlassTextColor : (isCurrent ? Theme.onPrimaryContainer : Theme.surfaceText)
-    readonly property color muted: Theme.macTahoeActive ? Theme.onSurfaceVariant : (isCurrent ? Theme.withAlpha(Theme.onPrimaryContainer, DashMetrics.mutedAlpha) : Theme.onSurfaceVariant)
+    readonly property color foreground: DesignSystem.tahoe ? DesignSystem.textColor : (DesignSystem.material ? (isCurrent ? Theme.onPrimaryContainer : Theme.surfaceText) : DesignSystem.textColor)
+    readonly property color muted: DesignSystem.tahoe ? DesignSystem.textMuted : (DesignSystem.material ? (isCurrent ? Theme.withAlpha(Theme.onPrimaryContainer, DashMetrics.mutedAlpha) : Theme.onSurfaceVariant) : DesignSystem.textMuted)
 
-    radius: Theme.macTahoeActive ? 14 : Theme.cornerRadiusL
-    color: Theme.macTahoeActive ? (isCurrent ? Theme.macGlassControlFillStrong : Theme.macGlassControlFill) : (isCurrent ? Theme.foregroundColor(Theme.primaryContainer, false) : DashMetrics.chipColor)
-    border.width: Theme.macTahoeActive ? 1 : 0
-    border.color: Theme.macTahoeActive ? (isCurrent ? Theme.macGlassBorderStrong : Theme.macGlassBorderColor) : "transparent"
+    radius: DesignSystem.material ? Theme.cornerRadiusL : (DesignSystem.tahoe ? 14 : DesignSystem.cardRadius)
+    color: DesignSystem.tahoe ? (isCurrent ? Theme.macGlassControlFillStrong : Theme.macGlassControlFill) : (DesignSystem.material ? (isCurrent ? Theme.foregroundColor(Theme.primaryContainer, false) : DashMetrics.chipColor) : (isCurrent ? DesignSystem.selectedFill : DashMetrics.chipColor))
+    border.width: DesignSystem.material ? 0 : DesignSystem.borderWidth
+    border.color: isCurrent ? DashMetrics.cardBorderStrong : DashMetrics.cardBorderColor
 
     Column {
         anchors.centerIn: parent
@@ -83,7 +83,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             name: root.forecastData ? WeatherService.getWeatherIcon(root.forecastData.wCode || 0, root.forecastData.isDay ?? true) : "cloud"
             size: Theme.iconSizeLarge
-            color: root.isCurrent ? root.foreground : Theme.primary
+            color: root.isCurrent ? (DesignSystem.tahoeSemantic ? Theme.primary : root.foreground) : (DesignSystem.tahoeSemantic ? DesignSystem.textMuted : Theme.primary)
             visible: root.forecastData !== null
         }
 

@@ -69,7 +69,8 @@ PanelWindow {
     readonly property real morphProgress: morphSettled ? morph.target : morph.value
     readonly property real progress: Math.max(0, Math.min(1, morphProgress))
     readonly property rect body: FluidGeometry.limitOvershoot(morphRect(compactLocal, sheetLocal, morphProgress), sheetLocal, Theme.fluidOvershootLimit)
-    readonly property real surfaceRadius: host.surfaceRadius + (Theme.windowRadius - host.surfaceRadius) * progress
+    readonly property real surfaceRadius: host.surfaceRadius + (PopoutMetrics.clipRadius - host.surfaceRadius) * progress
+    readonly property color sheetSurfaceColor: Theme.clearGlassSurfaceActive ? Theme.clearGlassSurfaceColor : (PopoutMetrics.isMaterial ? Theme.withAlpha(root.host.surfaceColor, Theme.effectivePopupAlpha) : PopoutMetrics.solidSurfaceColor)
 
     signal presented
     signal dismissed
@@ -158,8 +159,8 @@ PanelWindow {
 
     WindowBlur {
         targetWindow: root
-        // [patch lokal] clear-glass-surface v4
-        surfaceColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : root.host.surfaceColor, Theme.popupTransparency)
+        blurEnabled: PopoutMetrics.blurAllowed
+        surfaceColor: PopoutMetrics.isPaper ? PopoutMetrics.blurSurfaceColor : root.sheetSurfaceColor
         blurX: surface.x
         blurY: surface.y
         blurWidth: surface.opacity < 1 ? 0 : surface.width
@@ -210,10 +211,10 @@ PanelWindow {
                 level: Theme.elevationLevel2
                 fallbackOffset: Theme.spacingXS
                 targetRadius: root.surfaceRadius
-                targetColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : root.host.surfaceColor, Theme.popupTransparency)
-                borderColor: Theme.outlineVariant
-                borderWidth: 0
-                shadowEnabled: Theme.elevationEnabled && SettingsData.popoutElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
+                targetColor: root.sheetSurfaceColor
+                borderColor: PopoutMetrics.solidBorderColor
+                borderWidth: PopoutMetrics.solidBorderWidth
+                shadowEnabled: PopoutMetrics.shadowEnabled
             }
 
             MouseArea {

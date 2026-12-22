@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 import qs.Modules.DDash.Weather
@@ -93,7 +94,164 @@ Item {
         live: root.live && root.available
         editMode: root.editMode
         visible: root.available || root.editMode
-        definitions: [
+        definitions: DesignSystem.tahoe ? [
+            {
+                id: "conditions",
+                text: I18n.tr("Current conditions", "Weather dashboard widget"),
+                icon: "partly_cloudy_day",
+                component: conditions,
+                w: 4,
+                h: 1,
+                minW: 2,
+                minH: 1,
+                maxW: 4,
+                maxH: 3,
+                options: [DashRegistry.toneOption("primary"), DashRegistry.toggle("city", I18n.tr("Show city"), false)]
+            },
+            {
+                id: "hourly",
+                text: I18n.tr("Hourly", "adjective, hourly weather forecast widget title"),
+                icon: "schedule",
+                component: hourly,
+                w: 4,
+                h: 2,
+                minW: 2,
+                minH: 2,
+                maxW: 4,
+                maxH: 4,
+                options: root.forecastOptions
+            },
+            {
+                id: "daily",
+                text: I18n.tr("Daily", "adjective, daily weather forecast widget title"),
+                icon: "calendar_month",
+                component: daily,
+                w: 2,
+                h: 3,
+                minW: 2,
+                minH: 2,
+                maxW: 4,
+                maxH: 4,
+                options: root.forecastOptions
+            },
+            {
+                id: "readings",
+                text: I18n.tr("Readings", "weather widget title, grid of current measurements"),
+                icon: "grid_view",
+                component: readings,
+                w: 2,
+                h: 3,
+                minW: 2,
+                minH: 1,
+                maxW: 4,
+                maxH: 3,
+                options: [DashRegistry.toneOption()]
+            },
+            {
+                id: "sun",
+                text: I18n.tr("Sun", "Weather daylight widget title"),
+                icon: "sunny",
+                component: sun,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 4,
+                maxH: 3,
+                options: [DashRegistry.toneOption()],
+                enabled: false
+            },
+            {
+                id: "moon",
+                text: I18n.tr("Moon", "Weather moon position widget title"),
+                icon: "dark_mode",
+                component: moon,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 4,
+                maxH: 3,
+                options: [DashRegistry.toneOption()],
+                enabled: false
+            },
+            {
+                id: "humidity",
+                text: I18n.tr("Humidity"),
+                icon: "humidity_low",
+                component: metric,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 2,
+                maxH: 3,
+                options: root.metricOptions,
+                enabled: false
+            },
+            {
+                id: "wind",
+                text: I18n.tr("Wind"),
+                icon: "air",
+                component: metric,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 2,
+                maxH: 3,
+                options: root.metricOptions,
+                enabled: false
+            },
+            {
+                id: "pressure",
+                text: I18n.tr("Pressure"),
+                icon: "speed",
+                component: metric,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 2,
+                maxH: 3,
+                options: root.metricOptions,
+                enabled: false
+            },
+            {
+                id: "precipitation",
+                text: I18n.tr("Precipitation"),
+                icon: "rainy",
+                component: metric,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 2,
+                maxH: 3,
+                options: root.metricOptions,
+                enabled: false
+            },
+            {
+                id: "visibility",
+                text: I18n.tr("Visibility", "weather visibility distance metric", true),
+                icon: "visibility",
+                component: metric,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 2,
+                maxH: 3,
+                options: root.metricOptions,
+                enabled: false
+            },
+            {
+                id: "uv",
+                text: I18n.tr("UV Index"),
+                icon: "light_mode",
+                component: metric,
+                w: 1,
+                h: 2,
+                minH: 2,
+                maxW: 2,
+                maxH: 3,
+                options: root.metricOptions,
+                enabled: false
+            }
+        ] : [
             {
                 id: "conditions",
                 text: I18n.tr("Current conditions", "Weather dashboard widget"),
@@ -257,7 +415,7 @@ Item {
         id: conditions
         WeatherHero {
             showCity: widgetOptions.city === true
-            showSunTimes: true
+            showSunTimes: !DesignSystem.tahoe
         }
     }
 

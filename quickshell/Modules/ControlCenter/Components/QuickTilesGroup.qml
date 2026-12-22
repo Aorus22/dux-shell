@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Modules.ControlCenter
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import "../utils/widgets.js" as WidgetUtils
 
@@ -21,14 +22,50 @@ Item {
     readonly property string groupId: widgetData?.instanceId ?? ""
     // Not `bare`: the grid's tile loader writes that name into any tile that has it.
     readonly property bool membersBare: widgetData?.background === false
-    readonly property real gap: membersBare ? 0 : CcMetrics.quickTileGap
+    readonly property bool showTray: !CcMetrics.isMaterial && !membersBare && (members.length > 0 || gapSlot >= 0)
+    readonly property bool showDividers: !membersBare && !CcMetrics.isMaterial
+    readonly property real gap: membersBare ? 0 : (CcMetrics.isMaterial ? Theme.spacingXS : Math.max(CcMetrics.quickTileGap, Theme.spacingS))
     readonly property bool editMode: host?.editMode ?? false
     readonly property var members: WidgetUtils.groupMembers(SettingsData.controlCenterWidgets || [], groupId).filter(member => !!host?.model?.componentForWidget(member.widget))
     readonly property bool receiving: groupId !== "" && host?.hoverGroup === groupId
     // Members keep their own input in edit mode so they can be dragged out instead of moving the group.
     readonly property Item passthrough: memberRow
-    readonly property real bodyRadius: CcMetrics.pillRadius(width, Math.min(height, CcMetrics.tileHeight))
+    readonly property real trayPaddingH: CcMetrics.isTahoe || CcMetrics.isPaper ? Theme.spacingS : Theme.spacingXS
+    readonly property real trayHeight: Math.min(height, CcMetrics.iconBoxSize + (CcMetrics.isTahoe || CcMetrics.isPaper ? Theme.spacingXS * 2 : Theme.spacingXS))
+    readonly property real trayWidth: Math.min(width, Math.max(0, Math.max(0, memberRow.implicitWidth - gap) + trayPaddingH * 2))
+    readonly property real bodyRadius: {
+        if (CcMetrics.isPaper)
+            return Math.min(DesignSystem.cardRadius, Math.min(height, trayHeight) / 2);
+        if (CcMetrics.isAdwaita)
+            return Math.min(DesignSystem.cardRadius, Math.min(height, trayHeight) / 2);
+        return CcMetrics.pillRadius(width, Math.min(height, CcMetrics.tileHeight));
+    }
     readonly property bool memberDragging: liftedIndex >= 0
+    readonly property color trayFill: {
+        if (CcMetrics.isTahoe)
+            return Theme.macGlassControlFill;
+        if (CcMetrics.isAdwaita)
+            return DesignSystem.cardBg;
+        if (CcMetrics.isPaper)
+            return DesignSystem.cardBg;
+        return Theme.surfaceContainerHigh;
+    }
+    readonly property color trayBorder: {
+        if (CcMetrics.isTahoe)
+            return Theme.macGlassBorderColor;
+        if (CcMetrics.isAdwaita)
+            return DesignSystem.borderColor;
+        if (CcMetrics.isPaper)
+            return DesignSystem.borderStrong;
+        return CcMetrics.surfaceBorderColor;
+    }
+    readonly property color dividerColor: {
+        if (CcMetrics.isTahoe)
+            return Theme.macGlassBorderColor;
+        if (CcMetrics.isPaper)
+            return DesignSystem.borderStrong;
+        return DesignSystem.dividerColor;
+    }
 
     property int liftedIndex: -1
     property real liftedWidth: 0
@@ -127,6 +164,40 @@ Item {
         });
     }
 
+    PaperCutout {
+        anchors.centerIn: parent
+        width: root.trayWidth
+        height: root.trayHeight
+        visible: root.showTray && CcMetrics.isPaper
+        fillColor: root.trayFill
+        outlined: true
+        seed: 17
+    }
+
+    Rectangle {
+        id: groupTray
+
+        anchors.centerIn: parent
+        width: root.trayWidth
+        height: root.trayHeight
+        radius: root.bodyRadius
+        color: root.trayFill
+        border.width: CcMetrics.isMaterial ? CcMetrics.surfaceBorderWidth : 1
+        border.color: root.trayBorder
+        visible: root.showTray && !CcMetrics.isPaper
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: parent.radius * 0.6
+            anchors.rightMargin: parent.radius * 0.6
+            height: 1
+            color: Theme.withAlpha("#ffffff", CcMetrics.isLight ? 0.35 : 0.14)
+            visible: CcMetrics.isTahoe
+        }
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: root.bodyRadius
@@ -180,6 +251,8 @@ Item {
                 readonly property int position: index - (root.liftedIndex >= 0 && index > root.members.findIndex(other => other.index === root.liftedIndex) ? 1 : 0)
                 readonly property bool gapBefore: !lifted && root.gapSlot === position
                 readonly property real ownWidth: loader.item?.quickWidth ?? CcMetrics.iconBoxSize
+                readonly property int remainingCount: root.members.length - (root.liftedIndex >= 0 ? 1 : 0)
+                readonly property bool showTrailingDivider: root.showDividers && !lifted && position < remainingCount - 1 && root.gapSlot !== position + 1 && root.gap > 0
                 property point grabOffset: Qt.point(0, 0)
 
                 width: (gapBefore ? root.gapWidth + root.gap : 0) + (lifted ? 0 : ownWidth + root.gap)
@@ -202,6 +275,16 @@ Item {
                     radius: Theme.fullRadius(width, height)
                     color: Theme.withAlpha(Theme.primary, Theme.stateLayerDrag)
                     visible: member.gapBefore
+                }
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: I18n.isRtl ? Math.round((root.gap - width) / 2) : Math.round(member.width - root.gap / 2 - width / 2)
+                    width: 1
+                    height: Math.max(Theme.iconSizeSmall, parent.height * (CcMetrics.isTahoe ? 0.46 : 0.56))
+                    color: root.dividerColor
+                    opacity: CcMetrics.isPaper ? 0.65 : 0.85
+                    visible: member.showTrailingDivider
                 }
 
                 Item {
@@ -236,7 +319,7 @@ Item {
                         savedIndex: member.modelData.index
                         compact: true
                         small: true
-                        bare: root.membersBare
+                        bare: CcMetrics.isMaterial ? root.membersBare : true
                     }
 
                     DragHandler {

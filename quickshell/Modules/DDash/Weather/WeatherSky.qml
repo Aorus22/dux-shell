@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Shapes
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 
@@ -39,10 +40,10 @@ Rectangle {
     }
 
     implicitHeight: DashMetrics.gridRowUnit * 2 + DashMetrics.gridGap
-    radius: Theme.cornerRadiusXL
-    color: toneColors.surfaceColor
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    radius: DashMetrics.surfaceRadius
+    color: DesignSystem.material ? toneColors.surfaceColor : (DesignSystem.tahoe ? (DesignSystem.tahoeSemantic ? DashMetrics.panelCardColor : toneColors.surfaceColor) : (toneColors.tinted ? toneColors.surfaceColor : DesignSystem.cardBg))
+    border.width: DashMetrics.cardBorderWidth
+    border.color: DashMetrics.cardBorderColor
 
     DTone {
         id: toneColors
@@ -111,7 +112,18 @@ Rectangle {
             y: root.moon ? parent.height / 2 : parent.height - height
             width: parent.width
             height: Theme.dividerWidth
-            color: Theme.outlineVariant
+            color: DesignSystem.tahoe ? DesignSystem.dividerColor : Theme.outlineVariant
+        }
+
+        Rectangle {
+            readonly property real progress: I18n.isRtl ? 1 - root.dayProgress : root.dayProgress
+            x: arc.width * progress - width / 2
+            y: arc.height * (1 - 4 * progress * (1 - progress)) - height / 2
+            width: 12
+            height: 12
+            radius: 6
+            color: DesignSystem.tahoeSemantic ? "#ffd60a" : DesignSystem.accentColor
+            visible: DesignSystem.tahoe && !root.moon && root.hasSunTimes && root.currentDate.getTime() >= root.sunriseTime && root.currentDate.getTime() <= root.sunsetTime
         }
 
         DMaterialShape {
@@ -122,7 +134,7 @@ Rectangle {
             height: width
             shape: "sunny"
             color: toneColors.accentColor
-            visible: !root.moon && root.hasSunTimes && root.currentDate.getTime() >= root.sunriseTime && root.currentDate.getTime() <= root.sunsetTime
+            visible: !DesignSystem.tahoe && !root.moon && root.hasSunTimes && root.currentDate.getTime() >= root.sunriseTime && root.currentDate.getTime() <= root.sunsetTime
         }
 
         DSparkline {

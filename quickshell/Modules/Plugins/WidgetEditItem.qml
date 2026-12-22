@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Widgets
 
@@ -220,7 +221,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: -parent.chromeOutset
                 visible: root.selected
-                cornerRadius: Theme.cornerRadius
+                cornerRadius: DesignSystem.cardRadius
                 dragging: dragArea.pressed
                 removable: root.removable
                 hasOptions: true

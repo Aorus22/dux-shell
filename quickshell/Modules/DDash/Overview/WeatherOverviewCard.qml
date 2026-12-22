@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 import qs.Modules.DDash.Weather
@@ -140,13 +141,14 @@ Card {
             width: Math.min(parent.width * 0.5, parent.height * 0.42)
             height: width
             shape: Visuals.conditionShape(WeatherService.weather.wCode, WeatherService.weather.isDay)
-            color: root.chipColor
+            color: DesignSystem.tahoe ? "transparent" : root.chipColor
 
             DIcon {
                 anchors.centerIn: parent
                 name: root.iconName
-                size: parent.width * 0.55
-                color: root.accentColor
+                size: DesignSystem.tahoe ? parent.width * 0.72 : parent.width * 0.55
+                filled: DesignSystem.tahoe
+                color: DesignSystem.tahoe ? DesignSystem.textColor : root.accentColor
                 visible: root.available || !WeatherService.weather.loading
             }
 
@@ -182,10 +184,10 @@ Card {
                 width: parent.width
                 text: root.tempText
                 font.pixelSize: root.available ? Math.min(Theme.fontSizeDisplay * 1.5, stackedLayout.height * 0.32) : Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
+                font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightMedium
                 minimumPixelSize: Theme.fontSizeXLarge
                 fontSizeMode: Text.HorizontalFit
-                color: root.contentColor
+                color: DesignSystem.tahoe ? DesignSystem.textColor : root.contentColor
                 elide: Text.ElideRight
             }
 
@@ -243,13 +245,14 @@ Card {
             width: Math.min(DashMetrics.weatherChipSize, root.height - root.pad * 2)
             height: width
             shape: Visuals.conditionShape(WeatherService.weather.wCode, WeatherService.weather.isDay)
-            color: root.chipColor
+            color: DesignSystem.tahoe ? "transparent" : root.chipColor
 
             DIcon {
                 anchors.centerIn: parent
                 name: root.iconName
-                size: Theme.iconSize
-                color: root.accentColor
+                size: DesignSystem.tahoe ? Math.min(Theme.iconSizeLarge + 4, parent.width * 0.85) : Theme.iconSize
+                filled: DesignSystem.tahoe
+                color: DesignSystem.tahoe ? DesignSystem.textColor : root.accentColor
             }
         }
 
@@ -285,8 +288,8 @@ Card {
             anchors.verticalCenter: parent.verticalCenter
             text: root.available ? root.tempText : ""
             font.pixelSize: DashMetrics.weatherTempSize
-            font.weight: Theme.fontWeightMedium
-            color: root.contentColor
+            font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightMedium
+            color: DesignSystem.tahoe ? DesignSystem.textColor : root.contentColor
         }
     }
 }

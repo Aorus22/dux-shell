@@ -4,6 +4,7 @@ import QtQuick
 import qs.Common
 import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Details
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import "../utils/sections.js" as Sections
 
@@ -143,13 +144,24 @@ FocusScope {
     }
 
     Rectangle {
+        visible: CcMetrics.isPaper
+        z: -1
+        x: DesignSystem.shadowOffsetX
+        y: CcMetrics.gridGap + DesignSystem.shadowOffsetY
+        width: parent.width
+        height: Math.max(0, parent.height - CcMetrics.gridGap * 2)
+        radius: CcMetrics.cardRadius
+        color: DesignSystem.shadowColor
+    }
+
+    Rectangle {
         y: CcMetrics.gridGap
         width: parent.width
         height: Math.max(0, parent.height - CcMetrics.gridGap * 2)
-        radius: CcMetrics.tallTileRadius
+        radius: CcMetrics.cardRadius
         color: CcMetrics.dialogColor
-        border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        border.width: CcMetrics.surfaceBorderWidth
+        border.color: CcMetrics.surfaceBorderColor
 
         Item {
             id: panel
@@ -182,8 +194,8 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.title
                     font.pixelSize: CcMetrics.detailTitleSize
-                    font.weight: Theme.fontWeightMedium
-                    color: Theme.surfaceText
+                    font.weight: CcMetrics.headerFontWeight
+                    color: CcMetrics.tileInactiveContent
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignLeft
                 }
@@ -205,9 +217,18 @@ FocusScope {
                     buttonSize: CcMetrics.headerActionSize
                     iconName: "close"
                     iconSize: CcMetrics.headerActionIconSize
-                    iconColor: Theme.surfaceText
+                    iconColor: CcMetrics.tileInactiveContent
                     Accessible.name: I18n.tr("Close")
                     onClicked: root.backRequested()
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: DesignSystem.dividerWidth
+                    color: CcMetrics.rowDividerColor
+                    visible: !CcMetrics.isMaterial
                 }
             }
 

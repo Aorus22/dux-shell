@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import Quickshell
 import Quickshell.Wayland
 import qs.Common
@@ -40,7 +41,7 @@ PanelWindow {
         const point = surfaceContext?.screenPoint(anchorItem, anchorItem.width / 2, anchorItem.height / 2);
         if (!point)
             return;
-        const extent = (surfaceContext?.thickness ?? dockVisibleHeight) / 2 + Theme.spacingS;
+        const extent = (surfaceContext?.thickness ?? dockVisibleHeight) / 2 + PopoutMetrics.menuPadding;
         switch (root.options.position) {
         case SettingsData.Position.Left:
             anchorPos = Qt.point(point.x + extent, point.y);
@@ -74,12 +75,12 @@ PanelWindow {
 
     WindowBlur {
         targetWindow: root
-        surfaceColor: menuContainer.color
+        surfaceColor: PopoutMetrics.blurSurfaceColor
         blurX: menuContainer.x
         blurY: menuContainer.y
         blurWidth: root.visible ? menuContainer.width : 0
         blurHeight: root.visible ? menuContainer.height : 0
-        blurRadius: Theme.windowRadius
+        blurRadius: PopoutMetrics.surfaceRadius
     }
 
     WlrLayershell.namespace: root.layerNamespace
@@ -121,12 +122,12 @@ PanelWindow {
             return Math.min(root.height - height - 10, root.anchorPos.y);
         }
 
-        width: Math.min(root.menuMaxWidth, Math.max(root.menuMinWidth, menuColumn.implicitWidth + Theme.spacingS * 2))
-        height: menuColumn.implicitHeight + Theme.spacingS * 2
-        color: Theme.floatingSurface
-        radius: Theme.windowRadius
-        border.color: BlurService.borderColor
-        border.width: BlurService.borderWidth
+        width: Math.min(root.menuMaxWidth, Math.max(root.menuMinWidth, menuColumn.implicitWidth + PopoutMetrics.menuPadding * 2))
+        height: menuColumn.implicitHeight + PopoutMetrics.menuPadding * 2
+        color: PopoutMetrics.solidSurfaceColor
+        radius: PopoutMetrics.surfaceRadius
+        border.color: PopoutMetrics.solidBorderColor
+        border.width: PopoutMetrics.solidBorderWidth
 
         opacity: root.visible ? 1 : 0
         visible: opacity > 0
@@ -145,17 +146,18 @@ PanelWindow {
             anchors.rightMargin: -2
             anchors.bottomMargin: -4
             radius: parent.radius
-            color: Qt.rgba(0, 0, 0, 0.15)
+            visible: PopoutMetrics.shadowEnabled
+            color: DesignSystem.shadowColor
             z: -1
         }
 
         Column {
             id: menuColumn
-            width: parent.width - Theme.spacingS * 2
+            width: parent.width - PopoutMetrics.menuPadding * 2
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            anchors.topMargin: Theme.spacingS
-            spacing: 1
+            anchors.topMargin: PopoutMetrics.menuPadding
+            spacing: PopoutMetrics.menuItemSpacing
         }
     }
 

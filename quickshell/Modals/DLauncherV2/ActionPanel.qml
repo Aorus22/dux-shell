@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2.Components
 
@@ -122,26 +123,26 @@ Rectangle {
 
     width: parent?.width ?? Theme.fieldDefaultWidth
     height: expanded && hasActions ? LauncherMetrics.rowHeight : 0
-    color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
-    radius: Theme.cornerRadius
+    color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
 
     clip: true
 
     Behavior on height {
         NumberAnimation {
             id: heightAnimation
-            duration: Theme.shortDuration
-            easing.type: Theme.standardEasing
+            duration: DesignSystem.material ? Theme.shortDuration : DesignSystem.animShort
+            easing.type: DesignSystem.standardEasing
         }
     }
 
     Rectangle {
         anchors.top: parent.top
         width: parent.width
-        height: Theme.outlineWidth
-        color: Theme.outlineMedium
+        height: DesignSystem.dividerWidth
+        color: DesignSystem.material ? Theme.outlineMedium : DesignSystem.dividerColor
     }
 
     Item {

@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Modules.Notifications
 import qs.Widgets
 
@@ -11,9 +12,9 @@ Rectangle {
 
     implicitHeight: hintsLoader.height + Theme.spacingM * 2
     radius: NotificationMetrics.menuRadius
-    color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-    border.color: Theme.primary
-    border.width: Theme.outlineWidthFocused
+    color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.popupBg
+    border.color: DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.accentColor
+    border.width: DesignSystem.paper ? DesignSystem.borderWidth : Theme.outlineWidthFocused
     opacity: showHints ? 1 : 0
     visible: opacity > 0
     z: 100

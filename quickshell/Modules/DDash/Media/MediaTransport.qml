@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.Modules.DDash
 import "../../../DCommon/Common/FocusNavigation.js" as FocusNavigation
 
@@ -18,7 +19,7 @@ RowLayout {
     readonly property bool hasControls: !!presentation
     readonly property var pressSpring: Theme.springPreset("fast", Theme.expressiveDurations.expressiveFastSpatial)
 
-    spacing: Theme.spacingS
+    spacing: DesignSystem.tahoe ? Theme.spacingM : Theme.spacingS
     implicitHeight: root.buttonSize
     height: implicitHeight
     LayoutMirroring.enabled: false
@@ -29,25 +30,25 @@ RowLayout {
     TransportButton {
         id: previousButton
         mediaAction: "previous"
-        containerColor: MediaAccentService.accentContainer
-        contentColor: MediaAccentService.onAccentContainer
+        containerColor: DesignSystem.tahoe ? "transparent" : MediaAccentService.accentContainer
+        contentColor: DesignSystem.tahoe ? DesignSystem.textColor : MediaAccentService.onAccentContainer
     }
 
     TransportButton {
         id: playButton
         mediaAction: "play"
         size: "m"
-        weight: Theme.macTahoeActive ? 1 : DashMetrics.mediaPlayWidthRatio
-        iconSize: Math.round(root.buttonSize * (Theme.macTahoeActive ? 32 : Theme.iconSizeLarge) / Theme.buttonHeightM)
-        containerColor: Theme.macTahoeActive ? "transparent" : MediaAccentService.accentSecondaryContainer
-        contentColor: Theme.macTahoeActive ? Theme.macGlassTextColor : MediaAccentService.onAccentSecondaryContainer
+        weight: DesignSystem.material ? DashMetrics.mediaPlayWidthRatio : 1
+        iconSize: Math.round(root.buttonSize * (DesignSystem.tahoe ? 34 : Theme.iconSizeLarge) / Theme.buttonHeightM)
+        containerColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? MediaAccentService.accentSecondaryContainer : DesignSystem.accentColor)
+        contentColor: DesignSystem.tahoe ? DesignSystem.textColor : (DesignSystem.material ? MediaAccentService.onAccentSecondaryContainer : DesignSystem.onAccentColor)
     }
 
     TransportButton {
         id: nextButton
         mediaAction: "next"
-        containerColor: MediaAccentService.accentContainer
-        contentColor: MediaAccentService.onAccentContainer
+        containerColor: DesignSystem.tahoe ? "transparent" : MediaAccentService.accentContainer
+        contentColor: DesignSystem.tahoe ? DesignSystem.textColor : MediaAccentService.onAccentContainer
     }
 
     component TransportButton: MediaTransportButton {
@@ -58,24 +59,24 @@ RowLayout {
 
         player: root.player
         keepNavigation: true
-        Layout.fillWidth: true
-        Layout.preferredWidth: Theme.minimumTouchTargetSize * widthSpring.value
+        Layout.fillWidth: !DesignSystem.tahoe
+        Layout.preferredWidth: DesignSystem.tahoe ? root.buttonSize : Theme.minimumTouchTargetSize * widthSpring.value
         Layout.minimumWidth: Theme.iconSizeMedium + Theme.spacingXS * 2
         Layout.alignment: Qt.AlignVCenter
-        round: false
+        round: DesignSystem.tahoe && mediaAction === "play"
         buttonSize: root.buttonSize
-        iconSize: Math.round(root.buttonSize * Theme.iconSize / Theme.buttonHeightM)
+        iconSize: Math.round(root.buttonSize * (DesignSystem.tahoe ? 24 : Theme.iconSize) / Theme.buttonHeightM)
         iconFilled: true
-        radius: Theme.buttonRadius(width, height, buttonSize, pressed, true)
-        variant: Theme.macTahoeActive ? "standard" : "tonal"
-        containerColor: Theme.macTahoeActive ? "transparent" : MediaAccentService.accentSecondaryContainer
-        contentColor: Theme.macTahoeActive ? Theme.macGlassTextColor : MediaAccentService.onAccentSecondaryContainer
+        radius: DesignSystem.tahoe ? height / 2 : (DesignSystem.material ? Theme.buttonRadius(width, height, buttonSize, pressed, true) : DesignSystem.controlRadiusFor(height, DesignSystem.pillControls))
+        variant: DesignSystem.tahoe ? "standard" : "tonal"
+        containerColor: DesignSystem.tahoe ? "transparent" : (DesignSystem.material ? MediaAccentService.accentSecondaryContainer : DesignSystem.controlFill)
+        contentColor: DesignSystem.tahoe ? DesignSystem.textColor : (DesignSystem.material ? MediaAccentService.onAccentSecondaryContainer : DesignSystem.textColor)
 
         onTargetWeightChanged: widthSpring.retarget(targetWeight)
 
         SpringMotion {
             id: widthSpring
-            enabled: !Theme.macTahoeActive && root.visible && root.player.live && !Theme.springMotionDisabled
+            enabled: DesignSystem.material && root.visible && root.player.live && !Theme.springMotionDisabled
             stiffness: root.pressSpring.stiffness
             damping: root.pressSpring.damping
             Component.onCompleted: snapTo(button.targetWeight)

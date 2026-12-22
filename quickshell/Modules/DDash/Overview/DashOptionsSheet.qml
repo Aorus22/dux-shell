@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Services
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.Settings.Widgets
 import qs.Modules.ControlCenter.Widgets
@@ -33,7 +34,7 @@ CcSheetDialog {
 
     SettingsGroup {
         width: parent.width
-        slotColor: Theme.chipSurface
+        slotColor: DesignSystem.material ? Theme.chipSurface : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.cardBg)
 
         Repeater {
             model: root.specs

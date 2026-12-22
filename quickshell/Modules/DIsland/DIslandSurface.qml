@@ -54,7 +54,7 @@ Item {
     property string chrome: "own"
     // Flush with the screen edge, with concave flares where it meets it.
     property bool notch: false
-    property real notchRadius: Theme.windowRadius
+    property real notchRadius: PopoutMetrics.surfaceRadius
     property color bandColor: Theme.hostSurface
     property bool compactBackground: false
     property color compactBackgroundColor: "transparent"
@@ -386,8 +386,8 @@ Item {
         height: root.currentVisualHeight
         // Embedded, the band already paints the in-band strip; overhangFill draws the rest, so a translucent band never double-alphas.
         color: root.embedded ? "transparent" : root.effectiveSurfaceColor
-        border.width: root.notificationAccentColor !== "transparent" ? 1.5 : root.embedded ? 0 : (root.highContrast ? 2 : (root.popupStyled && !root.notch ? BlurService.borderWidth : 0))
-        border.color: root.notificationAccentColor !== "transparent" ? root.notificationAccentColor : (root.highContrast ? Theme.outlineStrong : (root.popupStyled && !root.notch ? BlurService.borderColor : "transparent"))
+        border.width: root.notificationAccentColor !== "transparent" ? 1.5 : root.embedded ? 0 : (root.highContrast ? 2 : (root.popupStyled && !root.notch ? PopoutMetrics.solidBorderWidth : 0))
+        border.color: root.notificationAccentColor !== "transparent" ? root.notificationAccentColor : (root.highContrast ? Theme.outlineStrong : (root.popupStyled && !root.notch ? PopoutMetrics.solidBorderColor : "transparent"))
 
         Behavior on color {
             ColorAnimation {

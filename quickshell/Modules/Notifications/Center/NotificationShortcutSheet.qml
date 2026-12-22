@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.Notifications
 import "../NotificationShortcuts.js" as Shortcuts
@@ -139,10 +140,10 @@ FocusScope {
         anchors.bottomMargin: root.bottomInset
         width: Math.min(parent.width, Math.max(title.implicitWidth, root.tileActions.length * (NotificationMetrics.shortcutTileWidth + Theme.spacingS) - Theme.spacingS) + Theme.spacingL * 2)
         height: Math.min(content.implicitHeight + Theme.spacingL * 2, Math.max(0, root.height - root.bottomInset - Theme.spacingS))
-        radius: Theme.cornerRadiusXL
-        color: Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
-        border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        radius: DesignSystem.material ? Theme.cornerRadiusXL : DesignSystem.dialogRadius
+        color: DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root)) : DesignSystem.popupBg
+        border.width: NotificationMetrics.cardBorderWidth
+        border.color: NotificationMetrics.cardBorderColor
         opacity: root.progress
         scale: Theme.popupEnterScale + (1 - Theme.popupEnterScale) * root.progress
         transformOrigin: root.alignEnd !== I18n.isRtl ? Item.BottomRight : Item.BottomLeft

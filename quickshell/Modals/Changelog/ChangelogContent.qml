@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.Settings.Widgets
@@ -232,7 +233,7 @@ Column {
         height: migrateNote.implicitHeight + pad * 2
         tone: "tertiary"
         pad: Theme.spacingL
-        restRadius: Theme.groupedListOuterRadius
+        restRadius: DesignSystem.material ? Theme.groupedListOuterRadius : DesignSystem.cardRadius
 
         Row {
             id: migrateNote

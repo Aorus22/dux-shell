@@ -3,13 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.DCommon.Design
 
 Singleton {
     // Dense floor: the 36px row preview needs the room
     readonly property real rowHeight: Math.max(Theme.listItemHeight + Theme.densityStepM, Theme.buttonHeightS + Theme.spacingXS)
     readonly property real rowPadding: Theme.spacingL + Theme.densityStepS
     // Never below the hairline gap, so rows never touch
-    readonly property real rowGap: Theme.groupedListGap + Math.max(0, Theme.densityStepXS)
+    readonly property real rowGap: DesignSystem.groupedListGap + Math.max(0, Theme.densityStepXS)
     readonly property real tileSize: Theme.launcherTileSize
     readonly property real tileGap: Theme.spacingXS
     readonly property real tileLabelHeight: Theme.spacingXL
@@ -99,13 +100,14 @@ Singleton {
     }
 
     function spotlightRadius(width) {
-        return Theme.fullRadius(width, pillHeight);
+        return DesignSystem.pillControls ? Theme.fullRadius(width, pillHeight) : DesignSystem.searchRadius;
     }
 
     function spotlightBottomRadius(width, contentHeight) {
         const pill = spotlightRadius(width);
-        const t = Math.max(0, Math.min(1, (contentHeight - pillHeight) / Math.max(1, Theme.windowRadius)));
-        return pill + (Theme.windowRadius - pill) * t;
+        const target = DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius;
+        const t = Math.max(0, Math.min(1, (contentHeight - pillHeight) / Math.max(1, target)));
+        return pill + (target - pill) * t;
     }
 
     function spotlightY(screenHeight, insetTop, insetBottom) {

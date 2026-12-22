@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.DCommon.Design
 import qs.Modules.ControlCenter
 
 Singleton {
@@ -141,12 +142,18 @@ Singleton {
     readonly property real gridGap: CcMetrics.gridGap
     readonly property real tabMinHeight: heightForRows(minimumTabRows)
     readonly property real tabDefaultHeight: heightForRows(defaultTabRows)
-    // [patch lokal] macos tahoe ui mode
-    readonly property real cardRadius: Theme.macTahoeActive ? 16 : Theme.cornerRadius
-    readonly property real surfaceRadius: Theme.macTahoeActive ? 18 : Theme.cornerRadiusXL
+    // [patch lokal] unified design style (adwaita | material | tahoe | paper)
+    readonly property real cardRadius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+    readonly property real surfaceRadius: DesignSystem.material ? Theme.cornerRadiusXL : DesignSystem.popupRadius
     readonly property real mutedAlpha: 0.72
-    readonly property color cardColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.foregroundColor(Theme.cardSurface, false)
-    readonly property color chipColor: Theme.macTahoeActive ? Theme.macGlassTrackFill : Theme.foregroundColor(Theme.chipSurface, false)
+    // Keep inner dashboard cards distinct from the outer popover surface.
+    readonly property color panelCardColor: cardColor
+    readonly property color cardColor: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, false) : (DesignSystem.tahoe ? Theme.macGlassTrackFill : DesignSystem.cardBg)
+    readonly property color chipColor: DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface, false) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.fieldBg)
+    readonly property real cardBorderWidth: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+    readonly property color cardBorderColor: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.tahoe ? Theme.macGlassBorderColor : DesignSystem.borderColor)
+    readonly property color cardBorderStrong: DesignSystem.material ? Theme.outlineVariant : (DesignSystem.tahoe ? Theme.macGlassBorderStrong : DesignSystem.borderStrong)
+    readonly property real groupedListGap: DesignSystem.groupedListGap
     readonly property real optionSheetWidth: 440
 
     readonly property real avatarSize: Theme.buttonHeightM
@@ -208,7 +215,7 @@ Singleton {
     readonly property real mediaArtSize: 150
     readonly property real mediaArtSizeDash: 336
     readonly property real mediaArtSizeMaterial: 200
-    readonly property real mediaInnerRadius: Math.max(Theme.cornerRadiusXS, surfaceRadius - mediaCardMargin - Theme.layerOutlineWidth)
+    readonly property real mediaInnerRadius: Math.max(DesignSystem.material ? Theme.cornerRadiusXS : DesignSystem.fieldRadius, surfaceRadius - mediaCardMargin - cardBorderWidth)
     readonly property real mediaArtSoftRadiusRatio: 0.3
     readonly property real mediaArtPlaceholderIcon: Theme.buttonHeightM
     readonly property real mediaArtColumnRatio: 0.5
@@ -312,7 +319,7 @@ Singleton {
     readonly property real carouselSideAlpha: 0.45
     readonly property real carouselAngle: 32
     readonly property real carouselBackdropAlpha: 0.16
-    readonly property real wallpaperThumbRadius: Theme.cornerRadiusM
+    readonly property real wallpaperThumbRadius: DesignSystem.material ? Theme.cornerRadiusM : Math.min(DesignSystem.cardRadius, 12)
     readonly property int wallpaperThumbCache: 256
     readonly property real wallpaperControlSize: Theme.buttonHeightXS
     readonly property real wallpaperControlIconSize: Theme.iconSizeMedium

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Modals.Common
 import qs.Services
@@ -162,10 +163,10 @@ DModal {
                 StyledRect {
                     width: parent.width
                     height: parent.height - 120
-                    radius: Theme.cornerRadius
-                    color: Theme.floatingWindowNestedSurface
-                    border.color: Theme.outlineMedium
-                    border.width: Theme.layerOutlineWidth
+                    radius: DesignSystem.cardRadius
+                    color: DesignSystem.cardBg
+                    border.color: DesignSystem.borderColor
+                    border.width: DesignSystem.borderWidth
                     clip: true
 
                     DFlickable {

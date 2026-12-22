@@ -27,6 +27,7 @@ CcTile {
 
     iconName: "bluetooth"
     iconBlinking: BluetoothService.connecting
+    accentRole: "primary"
 
     Ref {
         service: BatteryService

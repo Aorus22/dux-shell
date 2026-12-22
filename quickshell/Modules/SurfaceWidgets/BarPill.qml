@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
@@ -20,7 +21,7 @@ Item {
     property bool widgetBackground: !(barConfig?.noBackground ?? false)
     property bool noBackground: !widgetBackground
     // [patch lokal] paper mode: no bar pill backgrounds
-    readonly property bool paperNoPill: SettingsData.paperModeEnabled ?? false
+    readonly property bool paperNoPill: DesignSystem.paper || (SettingsData.paperModeEnabled ?? false)
     property var blurBarWindow: null
     property alias content: contentLoader.sourceComponent
     property bool isVerticalOrientation: axis?.isVertical ?? false
@@ -300,6 +301,21 @@ Item {
                     bottomLeftRadius: root.isVerticalOrientation ? segment.endRadius : segment.startRadius
                     bottomRightRadius: segment.endRadius
                     color: root.paperNoPill ? "transparent" : root.fillColor
+                    border.width: DesignSystem.tahoe && !root.noBackground && !root.paperNoPill && root.outlineThickness <= 0 ? 1 : 0
+                    border.color: Theme.macGlassBorderColor
+
+                    // Subtle Tahoe liquid-glass specular top-edge sheen
+                    Rectangle {
+                        visible: DesignSystem.tahoe && !root.noBackground && !root.paperNoPill && width > 20
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.topMargin: 1
+                        anchors.leftMargin: Math.min(fill.topLeftRadius, parent.width * 0.25)
+                        anchors.rightMargin: Math.min(fill.topRightRadius, parent.width * 0.25)
+                        height: 1
+                        color: Theme.withAlpha("#ffffff", DesignSystem.dark ? 0.18 : 0.55)
+                    }
                 }
 
                 StateLayer {
@@ -347,7 +363,7 @@ Item {
         SnowSurface {
             anchors.fill: parent
             z: 50
-            visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && !root.noBackground && root.fillColor.a > 0 && parent.width >= 16 && parent.height >= 16
+            visible: (SettingsData.snowGlassEnabled ?? false) && !(DesignSystem.paper || (SettingsData.paperModeEnabled ?? false)) && !root.noBackground && root.fillColor.a > 0 && parent.width >= 16 && parent.height >= 16
             compact: true
             cornerRadius: Math.max(root.topLeftRadius, root.topRightRadius)
             property real _snowSeed: Math.round(Math.random() * 1000) / 10

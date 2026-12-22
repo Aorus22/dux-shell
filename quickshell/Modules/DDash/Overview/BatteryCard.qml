@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.DDash
@@ -61,8 +62,8 @@ Card {
                 width: parent.width
                 text: root.levelText
                 font.pixelSize: root.tall ? Theme.fontSizeDisplay : Theme.fontSizeXXLarge
-                font.weight: Theme.fontWeightMedium
-                color: root.contentColor
+                font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightMedium
+                color: DesignSystem.tahoe ? DesignSystem.textColor : root.contentColor
                 elide: Text.ElideRight
             }
 
@@ -104,8 +105,8 @@ Card {
             width: parent.width
             text: root.levelText
             font.pixelSize: Theme.fontSizeXLarge
-            font.weight: Theme.fontWeightMedium
-            color: root.contentColor
+            font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightMedium
+            color: DesignSystem.tahoe ? DesignSystem.textColor : root.contentColor
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
         }

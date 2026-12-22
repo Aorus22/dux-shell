@@ -48,6 +48,8 @@ CcSliderRow {
     sliderLabel: I18n.tr("Brightness")
     iconLabel: I18n.tr("Configure")
     iconTooltip: targetDevice ? BrightnessService.deviceTitle(targetDevice) : ""
+    showDetailAction: root.host !== null
+    detailLabel: I18n.tr("Configure")
     sliderEnabled: BrightnessService.brightnessAvailable && targetDeviceName.length > 0
     minimum: BrightnessService.brightnessMinimum(targetDevice)
     maximum: BrightnessService.brightnessMaximum(targetDevice)

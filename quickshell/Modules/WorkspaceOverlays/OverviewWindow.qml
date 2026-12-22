@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
@@ -107,7 +108,7 @@ Item {
 
     ClippingRectangle {
         anchors.fill: parent
-        radius: Theme.cornerRadius
+        radius: DesignSystem.cardRadius
         color: "transparent"
 
         ScreencopyView {
@@ -118,7 +119,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.cornerRadius
+                radius: DesignSystem.cardRadius
                 color: pressed ? Theme.withAlpha(Theme.surfaceContainerHigh, 0.5) : hovered ? Theme.withAlpha(Theme.surfaceVariant, 0.3) : Theme.withAlpha(Theme.surfaceContainer, 0.1)
                 border.color: Theme.withAlpha(Theme.outline, 0.3)
                 border.width: 1

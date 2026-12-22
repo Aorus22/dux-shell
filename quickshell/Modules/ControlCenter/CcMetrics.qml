@@ -4,8 +4,19 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 
 Singleton {
+    // DesignSystem style flags (delegated to shared DCommon DesignSystem)
+    readonly property string designStyle: DesignSystem.style
+    readonly property bool isAdwaita: DesignSystem.adwaita
+    readonly property bool isMaterial: DesignSystem.material
+    readonly property bool isTahoe: DesignSystem.tahoe
+    readonly property bool isPaper: DesignSystem.paper
+    readonly property bool isLight: DesignSystem.isLightMode
+    readonly property bool tahoeTinted: DesignSystem.tahoeTinted
+    readonly property bool tahoeSemantic: DesignSystem.tahoeSemantic
+
     readonly property real sheetWidthDefault: sheetWidthFor(defaultColumns)
     readonly property int defaultColumns: 8
     readonly property int minimumColumns: 4
@@ -67,15 +78,17 @@ Singleton {
     // Keeps a half-row tile's icon box at buttonHeightXS at every density.
     readonly property real smallTilePadding: (touchTarget - Theme.buttonHeightXS) / 2
     readonly property real iconScale: SettingsData.controlCenterIconScale
-    readonly property real tileIconSize: (dense ? Theme.iconSizeMedium : Theme.iconSizeLarge) * iconScale
+    readonly property real tileIconSize: (isMaterial ? (dense ? Theme.iconSizeMedium : Theme.iconSizeLarge) : (dense ? Theme.iconSizeSmall : Theme.iconSizeMedium)) * iconScale
     readonly property real iconBoxSize: touchTarget * iconScale
+    // Balanced circular badge inside full-height tiles so icons don't dominate or crowd labels.
+    readonly property real tileBadgeSize: Math.round(Math.min(touchTarget, tileHeight - tilePadding * 2) * (dense ? 0.80 : 0.75) * iconScale)
     readonly property real tileActiveRadius: Theme.scaledRadius(24, tileHeight / 2)
     readonly property real tallTileRadius: Theme.cornerRadiusXL
     readonly property real iconBoxActiveRadius: Theme.cornerRadiusL
-    readonly property real iconBoxIconSize: (dense ? Theme.iconSizeMedium : Theme.iconSize) * iconScale
+    readonly property real iconBoxIconSize: (isMaterial ? (dense ? Theme.iconSizeMedium : Theme.iconSize) : (dense ? Theme.iconSizeSmall : Theme.iconSizeMedium)) * iconScale
     readonly property real tallMeterThickness: 28
     readonly property real pillMeterThickness: Math.round(18 * iconScale)
-    readonly property real tileTextGap: Theme.spacingM
+    readonly property real tileTextGap: isTahoe || isAdwaita ? Theme.spacingS + Theme.spacingXXS : Theme.spacingM
     // Compact and below shrink rows, so labels drop a font step to fit.
     readonly property bool denseTileText: Theme.densityLevel < 0
     readonly property real smallRowHeight: Math.min(iconBoxSize, tileHeight)
@@ -115,7 +128,14 @@ Singleton {
     readonly property real detailContentGap: Theme.spacingS
     readonly property real sectionLabelTopGap: Theme.spacingS
     readonly property real sectionLabelBottomGap: Theme.spacingXS
-    readonly property color rowColor: Theme.foregroundColor(Theme.cardSurface)
+    readonly property color rowColor: isMaterial ? Theme.foregroundColor(Theme.cardSurface) : (isTahoe ? Theme.macGlassControlFill : DesignSystem.cardBg)
+    readonly property color rowDividerColor: isMaterial ? Theme.withAlpha(Theme.outline, SettingsData.sectionDividerOpacity) : (isTahoe ? Theme.macGlassBorderColor : DesignSystem.dividerColor)
+    readonly property real cardRadius: isMaterial ? tallTileRadius : DesignSystem.cardRadius
+    readonly property real controlRadius: isMaterial ? Theme.cornerRadiusM : DesignSystem.controlRadius
+    readonly property int headerFontWeight: isMaterial ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+    readonly property int controlFontWeight: isMaterial ? Theme.fontWeightMedium : DesignSystem.controlFontWeight
+    readonly property real surfaceBorderWidth: isMaterial ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+    readonly property color surfaceBorderColor: isMaterial ? Theme.outlineMedium : (isTahoe ? Theme.macGlassBorderColor : (isPaper ? DesignSystem.borderStrong : DesignSystem.borderColor))
     readonly property int maxPins: 3
     readonly property real statusDotSize: 8
     readonly property real spinnerStroke: 2
@@ -145,17 +165,115 @@ Singleton {
     readonly property real brightnessExponentStep: 0.1
     readonly property int overlayZ: 10000
     readonly property real popupEnterScale: 0.92
-    readonly property color dialogColor: Theme.foregroundColor(Theme.hostSurface)
+    readonly property color dialogColor: isTahoe ? Theme.macGlassContentPaneColor : (isMaterial ? Theme.foregroundColor(Theme.hostSurface) : DesignSystem.popupBg)
     readonly property bool hideCoveredContent: BlurService.enabled && Theme.connectedSurfaceBlurEnabled && dialogColor.a < 1
 
-    readonly property color tileActiveColor: Theme.ccTileActiveBg
-    readonly property color tileActiveContent: Theme.ccTileActiveText
-    readonly property color tileInactiveColor: Theme.ccPillInactiveBg
-    readonly property color iconBoxInactiveColor: Theme.ccIconBoxInactiveBg
-    readonly property color tileInactiveContent: Theme.surfaceText
-    readonly property color tileInactiveSubtitle: Theme.surfaceVariantText
-    readonly property color tileInactiveIcon: Theme.primary
+    readonly property color tileActiveColor: {
+        if (isTahoe) {
+            if (tahoeSemantic)
+                return Theme.macGlassControlFillStrong;
+            return Theme.withAlpha(Theme.primary, isLight ? (tahoeTinted ? 0.20 : 0.14) : (tahoeTinted ? 0.26 : 0.20));
+        }
+        if (isAdwaita)
+            return Theme.withAlpha(Theme.primary, isLight ? 0.14 : 0.22);
+        if (isPaper)
+            return DesignSystem.selectedFill;
+        return Theme.ccTileActiveBg;
+    }
+    readonly property color tileActiveContent: {
+        if (isTahoe)
+            return Theme.macGlassTextColor;
+        if (isAdwaita || isPaper)
+            return DesignSystem.textColor;
+        return Theme.ccTileActiveText;
+    }
+    readonly property color tileActiveSubtitle: {
+        if (isTahoe || isAdwaita || isPaper)
+            return DesignSystem.textMuted;
+        return Theme.withAlpha(Theme.ccTileActiveText, 0.82);
+    }
+    readonly property color tileActiveIcon: {
+        if (isTahoe || isAdwaita || isPaper)
+            return Theme.primary;
+        return Theme.ccTileActiveText;
+    }
+    readonly property color tileActiveBorderColor: {
+        if (isTahoe)
+            return tahoeSemantic ? Theme.macGlassBorderStrong : Theme.withAlpha(Theme.primary, isLight ? 0.32 : 0.38);
+        if (isAdwaita)
+            return Theme.withAlpha(Theme.primary, isLight ? 0.34 : 0.40);
+        if (isPaper)
+            return DesignSystem.borderStrong;
+        return Theme.outlineMedium;
+    }
+    readonly property color tileInactiveColor: {
+        if (isTahoe)
+            return Theme.macGlassControlFill;
+        if (isAdwaita || isPaper)
+            return DesignSystem.cardBg;
+        return Theme.ccPillInactiveBg;
+    }
+    readonly property color tileInactiveBorderColor: surfaceBorderColor
+    readonly property color iconBoxActiveColor: {
+        if (isTahoe)
+            return Theme.withAlpha(Theme.primary, isLight ? 0.16 : 0.22);
+        if (isAdwaita)
+            return Theme.withAlpha(Theme.primary, isLight ? 0.16 : 0.24);
+        if (isPaper)
+            return Theme.withAlpha(Theme.primary, isLight ? 0.16 : 0.22);
+        return Theme.ccTileActiveBg;
+    }
+    readonly property color iconBoxActiveBorderColor: {
+        if (isTahoe || isAdwaita)
+            return Theme.withAlpha(Theme.primary, isLight ? 0.34 : 0.40);
+        if (isPaper)
+            return DesignSystem.borderStrong;
+        return "transparent";
+    }
+    readonly property color iconBoxActiveContent: {
+        if (isTahoe || isAdwaita || isPaper)
+            return Theme.primary;
+        return Theme.ccTileActiveText;
+    }
+    readonly property color iconBoxInactiveColor: {
+        if (isTahoe)
+            return Theme.withAlpha(Theme.macGlassTextColor, isLight ? (tahoeTinted ? 0.10 : 0.07) : (tahoeTinted ? 0.15 : 0.11));
+        if (isAdwaita || isPaper)
+            return DesignSystem.controlFill;
+        return Theme.ccIconBoxInactiveBg;
+    }
+    readonly property color iconBoxInactiveBorderColor: isMaterial ? Theme.outlineMedium : surfaceBorderColor
+    readonly property color tileInactiveContent: isTahoe ? Theme.macGlassTextColor : (isMaterial ? Theme.surfaceText : DesignSystem.textColor)
+    readonly property color tileInactiveSubtitle: isMaterial ? Theme.surfaceVariantText : DesignSystem.textMuted
+    readonly property color tileInactiveIcon: isTahoe ? Theme.withAlpha(Theme.macGlassTextColor, isLight ? 0.78 : 0.82) : (isAdwaita ? DesignSystem.textMuted : (isPaper ? DesignSystem.textColor : Theme.primary))
     readonly property color bareActiveIcon: Theme.primary
+
+    function tileRadiusFor(width, height, tall) {
+        if (isTahoe) {
+            if (tall)
+                return Math.min(DesignSystem.cardRadius, width / 2, height / 2);
+            return width <= height * 1.15 ? Math.min(width, height) / 2 : Math.min(DesignSystem.cardRadius - 2, height / 2);
+        }
+        if (isAdwaita) {
+            if (tall)
+                return Math.min(DesignSystem.cardRadius, width / 2, height / 2);
+            return width <= height * 1.15 ? Math.min(width, height) / 2 : Math.min(DesignSystem.cardRadius, height / 2);
+        }
+        if (isPaper)
+            return Math.min(DesignSystem.cardRadius, width / 2, height / 2);
+        return tall ? Math.min(tallTileRadius, width / 2, height / 2) : pillRadius(width, height);
+    }
+
+    function iconBoxRadiusFor(size, pressed) {
+        if (isMaterial) {
+            if (pressed && Theme.shapeMorph)
+                return Math.min(Theme.cornerRadiusS, size / 2);
+            return pillRadius(size, size);
+        }
+        if (isPaper)
+            return Math.min(DesignSystem.controlRadius, size / 2);
+        return size / 2;
+    }
     readonly property real quickBarePadding: Theme.spacingL
     readonly property real quickBareWidth: iconBoxIconSize + quickBarePadding
     readonly property real quickTileGap: Theme.spacingXS

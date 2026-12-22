@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
@@ -32,7 +33,7 @@ Item {
 
         width: (parent.width - Theme.spacingM) / 2
         height: tileColumn.implicitHeight + Theme.spacingM * 2
-        radius: Theme.cornerRadius
+        radius: DesignSystem.controlRadiusFor(height, false)
         color: SettingsMetrics.controlColor
         border.color: Theme.floatingWindowFieldBorderColor
         border.width: Theme.outlineWidth

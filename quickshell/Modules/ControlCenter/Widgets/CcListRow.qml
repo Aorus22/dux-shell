@@ -8,5 +8,5 @@ SettingsRow {
     paddingH: CcMetrics.rowPaddingH
     paddingV: CcMetrics.rowPaddingV
     rowColor: CcMetrics.rowColor
-    iconColor: active ? Theme.accentOnSelectedContainer : Theme.surfaceText
+    iconColor: active ? (CcMetrics.isTahoe ? Theme.onPrimary : (CcMetrics.isAdwaita || CcMetrics.isPaper ? Theme.primary : Theme.accentOnSelectedContainer)) : CcMetrics.tileInactiveIcon
 }

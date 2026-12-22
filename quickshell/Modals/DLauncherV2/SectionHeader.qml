@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modals.DLauncherV2.Components
@@ -71,7 +72,7 @@ Item {
                 visible: root.hasAppCategories || (labelContent._iconVisible && labelContent._iconType !== "image")
                 name: root.hasAppCategories ? AppSearchService.getCategoryIcon(root.categoryLabel) : (root.section?.icon ?? "folder")
                 size: Theme.iconSizeSmall
-                color: Theme.primary
+                color: DesignSystem.material ? Theme.primary : (DesignSystem.adwaita || DesignSystem.paper ? DesignSystem.textColor : DesignSystem.accentColor)
             }
 
             Loader {
@@ -99,8 +100,8 @@ Item {
                 width: Math.min(implicitWidth, labelArea.width - (labelContent._iconSpaceReserved ? Theme.iconSizeSmall + Theme.spacingS : 0) - (chevron.visible ? chevron.width + Theme.spacingS : 0))
                 text: root.hasAppCategories ? root.categoryLabel : (root.section?.title ?? "")
                 font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                color: Theme.primary
+                font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                color: DesignSystem.material ? Theme.primary : (DesignSystem.adwaita || DesignSystem.paper ? DesignSystem.textColor : DesignSystem.accentColor)
                 elide: Text.ElideRight
             }
 
@@ -110,7 +111,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "arrow_drop_down"
                 size: Theme.iconSizeSmall
-                color: Theme.primary
+                color: DesignSystem.material ? Theme.primary : (DesignSystem.adwaita || DesignSystem.paper ? DesignSystem.textColor : DesignSystem.accentColor)
             }
         }
 

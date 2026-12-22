@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modals.DLauncherV2
 
@@ -24,8 +25,8 @@ Rectangle {
     property bool externalHighlight: false
     property color customTextColor: "transparent"
     readonly property color contentColor: isSelected
-        ? Theme.onSelectedContainer
-        : (customTextColor.a > 0 ? customTextColor : Theme.onSurface)
+        ? (DesignSystem.material ? Theme.onSelectedContainer : DesignSystem.textColor)
+        : (customTextColor.a > 0 ? customTextColor : DesignSystem.textColor)
     property var item: null
     property bool isSelected: false
     property bool isHovered: itemArea.containsMouse
@@ -60,19 +61,17 @@ Rectangle {
     // Active & hover states use tinted glass instead of solid fills.
     readonly property bool glass: Theme.blurLayersActive
 
-    radius: Theme.cornerRadiusL
+    radius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.cardRadius
     color: externalHighlight ? "transparent"
         : isSelected
-            ? (glass ? Theme.withAlpha(Theme.selectedContainer, 0.55)
-                     : Theme.selectedContainer)
-            : (glass ? Theme.withAlpha(Theme.cardSurface, Theme.popupTransparency)
-                     : Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)))
-    // [local patch] drop the 1px hairline in glass mode: the surface renders at
-    // logical resolution and is upscaled by the compositor, so 1px lines land on
-    // fractional pixels and look broken (same as widget cards). Glass edges now
-    // come from the compositor rim on this surface.
-    border.width: externalHighlight ? 0 : (glass ? 0 : Theme.layerOutlineWidth)
-    border.color: Theme.outlineMedium
+            ? (DesignSystem.material
+                ? (glass ? Theme.withAlpha(Theme.selectedContainer, 0.55) : Theme.selectedContainer)
+                : DesignSystem.selectedFill)
+            : (glass ? Theme.withAlpha(DesignSystem.material ? Theme.cardSurface : DesignSystem.cardBg, Theme.popupTransparency)
+                     : (DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg))
+    // Keep glass mode borderless except Tahoe's crisp glass rim.
+    border.width: externalHighlight ? 0 : (glass ? (DesignSystem.tahoe ? DesignSystem.borderWidth : 0) : (DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth))
+    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
     opacity: (root.item?.type === "dmenu" && root.item?.data?.nonSelectable) ? 0.5 : 1.0
 
     Rectangle {

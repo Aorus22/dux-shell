@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -91,20 +92,20 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(360, root.width - Theme.spacingL * 2)
         height: Math.min(settingsColumn.implicitHeight + Theme.spacingXL * 2, root.height - Theme.spacingL * 2)
-        radius: Theme.cornerRadius
-        color: Theme.withAlpha(Theme.cardSurface, Theme.notepadTransparency)
-        border.color: Theme.outlineMedium
-        border.width: Theme.layerOutlineWidth
+        radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.dialogRadius
+        color: DesignSystem.material ? Theme.withAlpha(Theme.cardSurface, Theme.notepadTransparency) : DesignSystem.popupBg
+        border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+        border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
         z: 100
 
         Rectangle {
-            anchors.fill: parent
-            anchors.topMargin: 4
-            anchors.leftMargin: 2
-            anchors.rightMargin: -2
-            anchors.bottomMargin: -4
+            visible: DesignSystem.paper || DesignSystem.material || DesignSystem.tahoe
+            x: DesignSystem.paper ? DesignSystem.shadowOffsetX : 2
+            y: DesignSystem.paper ? DesignSystem.shadowOffsetY : 4
+            width: parent.width
+            height: parent.height
             radius: parent.radius
-            color: Qt.rgba(0, 0, 0, 0.15)
+            color: DesignSystem.paper ? DesignSystem.shadowColor : Qt.rgba(0, 0, 0, 0.15)
             z: parent.z - 1
         }
 
@@ -133,15 +134,15 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: I18n.tr("Notepad Settings")
                         font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Theme.fontWeightMedium
-                        color: Theme.surfaceText
+                        font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                        color: DesignSystem.textColor
                     }
                 }
 
                 Rectangle {
                     width: parent.width
-                    height: 1
-                    color: Theme.outlineHeavy
+                    height: DesignSystem.dividerWidth
+                    color: DesignSystem.material ? Theme.outlineHeavy : DesignSystem.dividerColor
                 }
 
                 DToggle {
@@ -311,17 +312,17 @@ Item {
                             Rectangle {
                                 width: 60
                                 height: 32
-                                radius: Theme.cornerRadius
-                                color: Theme.chipSurface
-                                border.color: Theme.outlineHeavy
-                                border.width: 1
+                                radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadiusFor(height, false)
+                                color: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
+                                border.color: DesignSystem.material ? Theme.outlineHeavy : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                                border.width: DesignSystem.borderWidth
 
                                 StyledText {
                                     anchors.centerIn: parent
                                     text: SettingsData.notepadFontSize + "px"
                                     font.pixelSize: Theme.fontSizeSmall
-                                    font.weight: Theme.fontWeightMedium
-                                    color: Theme.surfaceText
+                                    font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.controlFontWeight
+                                    color: DesignSystem.textColor
                                 }
                             }
 
@@ -497,10 +498,10 @@ Item {
                 StyledRect {
                     width: parent.width
                     implicitHeight: shortcutsHeader.height + (shortcutsLoader.item ? shortcutsLoader.height + Theme.spacingM : 0)
-                    radius: Theme.cornerRadius
-                    color: root.shortcutsExpanded ? Theme.chipSurface : Theme.withAlpha(Theme.chipSurface, 0)
-                    border.color: root.shortcutsExpanded ? Theme.primary : Theme.outlineMedium
-                    border.width: root.shortcutsExpanded ? 2 : 1
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+                    color: root.shortcutsExpanded ? (DesignSystem.material ? Theme.chipSurface : DesignSystem.cardBg) : Theme.withAlpha(Theme.chipSurface, 0)
+                    border.color: root.shortcutsExpanded ? DesignSystem.accentColor : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                    border.width: root.shortcutsExpanded ? DesignSystem.focusedBorderWidth : DesignSystem.borderWidth
 
                     StateLayer {
                         anchors.fill: parent

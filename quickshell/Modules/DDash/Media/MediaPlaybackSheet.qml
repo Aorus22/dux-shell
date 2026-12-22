@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 import qs.Modules.Settings.Widgets
@@ -45,7 +46,7 @@ FocusScope {
     }
     readonly property Item focusTarget: focusTargets[0] ?? null
     // The list's edge fade reads this to blend into the sheet instead of a darker ancestor.
-    readonly property color surfaceColor: Theme.macTahoeActive ? "transparent" : Theme.surfaceContainer
+    readonly property color surfaceColor: DesignSystem.tahoe ? "transparent" : (DesignSystem.material ? Theme.surfaceContainer : DesignSystem.popupBg)
 
     visible: shown
     enabled: opened
@@ -135,7 +136,7 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.cornerRadiusXL
+        radius: DesignSystem.material ? Theme.cornerRadiusXL : DesignSystem.popupRadius
         color: root.surfaceColor
     }
 
@@ -200,7 +201,7 @@ FocusScope {
             SettingsGroup {
                 width: parent.width
                 visible: root.shownPanel === "players" && root.players.length > 0
-                slotColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
+                slotColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.cardBg)
                 customPaddingH: Theme.spacingL
                 customPaddingV: Theme.spacingM
 
@@ -248,7 +249,7 @@ FocusScope {
             SettingsGroup {
                 width: parent.width
                 visible: root.shownPanel === "devices" && root.sinks.length > 0
-                slotColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
+                slotColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.cardBg)
                 customPaddingH: Theme.spacingL
                 customPaddingV: Theme.spacingM
 
@@ -337,9 +338,9 @@ FocusScope {
 
         paddingH: Theme.spacingL
         paddingV: Theme.spacingM
-        rowColor: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
-        selectedRowColor: Theme.macTahoeActive ? Theme.macGlassControlFillStrong : (MediaAccentService.artAccent ? MediaAccentService.accentContainer : Theme.selectedContainer)
-        selectedContentColor: Theme.macTahoeActive ? Theme.macGlassTextColor : (MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.onSelectedContainer)
+        rowColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.cardBg)
+        selectedRowColor: DesignSystem.tahoe ? Theme.macGlassControlFillStrong : (DesignSystem.material ? (MediaAccentService.artAccent ? MediaAccentService.accentContainer : Theme.selectedContainer) : DesignSystem.selectedFill)
+        selectedContentColor: DesignSystem.tahoe ? DesignSystem.textColor : (DesignSystem.material ? (MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.onSelectedContainer) : DesignSystem.textColor)
         iconColor: active ? (MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.accentOnSelectedContainer) : MediaAccentService.accent
         clickable: !active
         Accessible.selected: active

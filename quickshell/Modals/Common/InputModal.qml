@@ -64,7 +64,6 @@ DModal {
     allowStacking: true
     modalWidth: Math.min(Theme.dialogMaxWidth, screenWidth - Theme.spacingXL * 2)
     modalHeight: contentLoader.item ? Math.min(contentLoader.item.implicitHeight, screenHeight - Theme.spacingXL * 2) : 200
-    enableShadow: true
     shouldHaveFocus: true
     onBackgroundClicked: cancelAndClose()
     onOpened: {

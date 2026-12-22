@@ -6,6 +6,7 @@ import Quickshell.Services.Notifications
 import qs.Common
 import qs.Modules.Notifications
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.DCommon.Common as DCommon
@@ -18,7 +19,7 @@ PanelWindow {
 
     WindowBlur {
         targetWindow: win
-        surfaceColor: Theme.notificationFloatingSurface
+        surfaceColor: DesignSystem.material ? Theme.notificationFloatingSurface : DesignSystem.popupBg
         readonly property real s: Math.min(1, content.scale) * Math.max(0, content.opacity)
         readonly property real innerW: Math.max(0, content.width - content.cardInset * 2)
         readonly property real innerH: Math.max(0, content.height - content.cardInset * 2)
@@ -355,8 +356,9 @@ PanelWindow {
     readonly property real maxPopupShadowBlurPx: Math.max((Theme.elevationLevel3 && Theme.elevationLevel3.blurPx !== undefined) ? Theme.elevationLevel3.blurPx : 12, (Theme.elevationLevel4 && Theme.elevationLevel4.blurPx !== undefined) ? Theme.elevationLevel4.blurPx : 16)
     readonly property real maxPopupShadowOffsetXPx: Math.max(Math.abs(Theme.elevationOffsetX(Theme.elevationLevel3)), Math.abs(Theme.elevationOffsetX(Theme.elevationLevel4)))
     readonly property real maxPopupShadowOffsetYPx: Math.max(Math.abs(Theme.elevationOffsetY(Theme.elevationLevel3, 6)), Math.abs(Theme.elevationOffsetY(Theme.elevationLevel4, 8)))
-    readonly property bool popupWindowShadowActive: Theme.elevationEnabled && SettingsData.notificationPopupShadowEnabled && !connectedFrameMode
-    readonly property real windowShadowPad: popupWindowShadowActive ? Theme.snap(Math.max(16, maxPopupShadowBlurPx + Math.max(maxPopupShadowOffsetXPx, maxPopupShadowOffsetYPx) + 8), dpr) : (((SettingsData.snowGlassEnabled ?? false) && (SettingsData.snowCapEnabled ?? true) && !(SettingsData.paperModeEnabled ?? false) && !connectedFrameMode) ? Theme.snap(16, dpr) : 0)
+    readonly property bool paperStyle: DesignSystem.paper || (SettingsData.paperModeEnabled ?? false)
+    readonly property bool popupWindowShadowActive: Theme.elevationEnabled && DesignSystem.elevationEnabled && SettingsData.notificationPopupShadowEnabled && !connectedFrameMode
+    readonly property real windowShadowPad: popupWindowShadowActive ? Theme.snap(Math.max(16, maxPopupShadowBlurPx + Math.max(maxPopupShadowOffsetXPx, maxPopupShadowOffsetYPx) + 8), dpr) : (((SettingsData.snowGlassEnabled ?? false) && (SettingsData.snowCapEnabled ?? true) && !paperStyle && !connectedFrameMode) ? Theme.snap(16, dpr) : 0)
     readonly property bool bleedsLeft: _frameEdgeSwipeDirection() < 0
     readonly property real edgeBleed: {
         if (isCenterPosition || !CompositorService.frameWindowVisibleForScreen(screen))
@@ -648,10 +650,9 @@ PanelWindow {
             sourceWidth: Math.max(0, content.width - (content.cardInset * 2))
             sourceHeight: Math.max(0, content.height - (content.cardInset * 2))
             targetRadius: win.connectedFrameMode ? Theme.connectedSurfaceRadius : NotificationMetrics.popupRadius
-            // [patch lokal] paper mode (labwc)
-            targetColor: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.notificationFloatingSurface
-            borderColor: win.notificationData && win.notificationData.urgency === NotificationUrgency.Critical ? Theme.withAlpha(Theme.primary, Theme.stateLayerPressed) : Theme.outlineVariant
-            borderWidth: win.notificationData && win.notificationData.urgency === NotificationUrgency.Critical ? Theme.outlineWidthFocused : 0
+            targetColor: win.paperStyle ? "transparent" : (DesignSystem.material ? Theme.notificationFloatingSurface : DesignSystem.popupBg)
+            borderColor: win.notificationData && win.notificationData.urgency === NotificationUrgency.Critical ? Theme.withAlpha(DesignSystem.accentColor, Theme.stateLayerPressed) : (DesignSystem.material ? Theme.outlineVariant : DesignSystem.borderColor)
+            borderWidth: win.notificationData && win.notificationData.urgency === NotificationUrgency.Critical ? Theme.outlineWidthFocused : (DesignSystem.paper ? 0 : (DesignSystem.material ? 0 : DesignSystem.borderWidth))
         }
 
         Rectangle {
@@ -663,10 +664,9 @@ PanelWindow {
             border.width: win.connectedFrameMode ? 0 : BlurService.borderWidth
             z: 100
 
-            // [patch lokal] snow glass (labwc)
             SnowSurface {
                 anchors.fill: parent
-                visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && win.cardShown
+                visible: (SettingsData.snowGlassEnabled ?? false) && !win.paperStyle && win.cardShown
                 cornerRadius: parent.radius
                 seed: 97.1
             }
@@ -679,11 +679,10 @@ PanelWindow {
             radius: win.connectedFrameMode ? Theme.connectedSurfaceRadius : NotificationMetrics.popupRadius
             color: "transparent"
 
-            // [patch lokal] paper mode (labwc)
             PaperSurface {
                 anchors.fill: parent
                 anchors.margins: -3
-                visible: SettingsData.paperModeEnabled ?? false
+                visible: win.paperStyle
                 seed: 91.3
                 roughness: Math.min(4.5, SettingsData.paperTearRoughness ?? 5.0)
                 grainStrength: SettingsData.paperGrain ?? 0.04
@@ -721,8 +720,8 @@ PanelWindow {
 
                     NotificationCard {
                         id: notificationCard
-                        surfaceColor: Theme.notificationFloatingSurface
-                        chipColor: Theme.notificationChipSurface
+                        surfaceColor: DesignSystem.material ? Theme.notificationFloatingSurface : DesignSystem.popupBg
+                        chipColor: DesignSystem.material ? Theme.notificationChipSurface : DesignSystem.controlFill
                         width: parent.width
                         height: win.inlineHeightAnimating ? Math.min(targetHeight, cardSurface.height - win.timeoutRailClearance) : targetHeight
                         notificationData: win.exitSnapshot ?? win.notificationData
@@ -737,6 +736,7 @@ PanelWindow {
                         animateHeight: false
                         outerRadius: win.connectedFrameMode ? Theme.connectedSurfaceRadius : NotificationMetrics.popupRadius
                         color: "transparent"
+                        border.width: 0
                         onExpandRequested: win.descriptionExpanded = !win.descriptionExpanded
                         onCloseRequested: win.dismissPopupReliably()
                         onDismissRequested: {
@@ -791,13 +791,13 @@ PanelWindow {
                 height: NotificationMetrics.railHeight
                 radius: Theme.fullRadius(width, height)
                 visible: active && progress > 0
-                color: Theme.secondaryContainer
+                color: DesignSystem.material ? Theme.secondaryContainer : DesignSystem.controlFill
 
                 Rectangle {
                     width: parent.width * timeoutBar.progress
                     height: parent.height
                     radius: Theme.fullRadius(width, height)
-                    color: Theme.primary
+                    color: DesignSystem.accentColor
                 }
 
                 Rectangle {
@@ -806,7 +806,7 @@ PanelWindow {
                     width: NotificationMetrics.railStopSize
                     height: width
                     radius: Theme.fullRadius(width, height)
-                    color: Theme.primary
+                    color: DesignSystem.accentColor
                 }
 
                 NumberAnimation {

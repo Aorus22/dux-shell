@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import Quickshell.Services.SystemTray
 import qs.Common
 import qs.Modules.DBar.Widgets
@@ -539,7 +540,7 @@ Item {
             anchors.centerIn: parent
             width: group.vertical ? root.slotSize : parent.width + Theme.spacingS
             height: group.vertical ? parent.height + Theme.spacingXS : root.slotSize
-            radius: group.vertical ? Theme.cornerRadius : Theme.fullRadius(width, height)
+            radius: DesignSystem.material ? (group.vertical ? Theme.cornerRadius : Theme.fullRadius(width, height)) : DesignSystem.controlRadiusFor(height, !group.vertical)
             color: groupArea.containsMouse ? Theme.surfaceTextHover : "transparent"
             visible: !group.isClock && !group.isTray && (group.vertical || !group.usesBattery)
         }

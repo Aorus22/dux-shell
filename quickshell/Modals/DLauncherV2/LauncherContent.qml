@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modals.DLauncherV2.Components
@@ -336,13 +337,13 @@ FocusScope {
 
             Rectangle {
                 anchors.fill: parent
-                anchors.topMargin: -Theme.windowRadius
+                anchors.topMargin: -(DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius)
 
                 visible: !(root.parentModal?.frameOwnsConnectedChrome ?? false) && !Theme.blurLayersActive
-                color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-                border.width: Theme.layerOutlineWidth
-                border.color: Theme.outlineMedium
-                radius: Theme.windowRadius
+                color: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+                border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+                border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                radius: DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius
             }
             DFilterChips {
                 id: modeChips
@@ -625,7 +626,7 @@ FocusScope {
                         Layout.minimumWidth: 0
                         visible: DSearchService.supportsTypeFilter
                         triggerHeight: fileFilterContent.height
-                        triggerRadius: Theme.fullRadius(width, triggerHeight)
+                        triggerRadius: DesignSystem.pillControls ? Theme.fullRadius(width, triggerHeight) : DesignSystem.controlRadiusFor(triggerHeight, false)
                         compactMode: true
                         dropdownWidth: width
                         maxPopupHeight: Theme.menuMaxHeight
@@ -664,7 +665,7 @@ FocusScope {
                         Layout.preferredWidth: 1
                         Layout.minimumWidth: 0
                         triggerHeight: fileFilterContent.height
-                        triggerRadius: Theme.fullRadius(width, triggerHeight)
+                        triggerRadius: DesignSystem.pillControls ? Theme.fullRadius(width, triggerHeight) : DesignSystem.controlRadiusFor(triggerHeight, false)
                         compactMode: true
                         dropdownWidth: width
                         maxPopupHeight: Theme.menuMaxHeight
@@ -701,8 +702,8 @@ FocusScope {
                         Layout.preferredWidth: 1
                         Layout.minimumWidth: 0
                         Layout.preferredHeight: fileFilterContent.height
-                        cornerRadius: Theme.fullRadius(width, height)
-                        backgroundColor: Theme.floatingWindowFieldColor
+                        cornerRadius: DesignSystem.pillControls ? Theme.fullRadius(width, height) : DesignSystem.fieldRadius
+                        backgroundColor: DesignSystem.material ? Theme.floatingWindowFieldColor : DesignSystem.fieldBg
                         placeholderText: I18n.tr("ext", "launcher file search placeholder, short for file extension")
                         font.pixelSize: Theme.fontSizeMedium
                         showClearButton: text.length > 0

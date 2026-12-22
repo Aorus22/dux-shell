@@ -15,6 +15,7 @@ CcTile {
         return I18n.tr("Until %1", "standalone tile status, %1 is a clock time").arg(Format.formatUntil(SessionData.idleInhibitedUntil, SettingsData.use24HourClock));
     }
     active: SessionService.idleInhibited || false
+    accentRole: "warning"
     showExpand: true
 
     onClicked: SessionService.toggleIdleInhibit(widgetData.durationMinutes)

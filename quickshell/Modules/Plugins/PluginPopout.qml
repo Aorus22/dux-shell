@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Widgets
 
 DPopout {
@@ -56,7 +57,7 @@ DPopout {
                 width: parent.width - PopoutMetrics.contentPadding * 2
                 x: PopoutMetrics.contentPadding
                 y: PopoutMetrics.contentPadding
-                spacing: Theme.spacingS
+                spacing: DesignSystem.spacingS
 
                 Loader {
                     id: popoutContentLoader

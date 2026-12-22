@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.DDash
@@ -12,7 +13,7 @@ import "../../../DCommon/Common/FocusNavigation.js" as FocusNavigation
 MediaChromeBase {
     id: root
 
-    readonly property real contentWidth: Math.max(0, width - (padding + Theme.layerOutlineWidth) * 2)
+    readonly property real contentWidth: Math.max(0, width - (padding + DashMetrics.cardBorderWidth) * 2)
     readonly property bool compact: width < Theme.smallBreakpoint
     // Whole pixels throughout: the lyrics draw through a layer, and a layer placed between pixels
     // resamples every glyph.
@@ -23,15 +24,15 @@ MediaChromeBase {
     readonly property bool miniArtVisible: lyricsShown && !compact
     readonly property real miniArtSize: 60
     readonly property bool cardBackgrounds: root.player.options?.cardBackgrounds ?? MediaOptions.defaults.cardBackgrounds
-    readonly property real cardPadding: cardBackgrounds ? Theme.spacingL : 0
+    readonly property real cardPadding: cardBackgrounds ? Theme.spacingL : (DesignSystem.tahoe ? Theme.spacingL : 0)
     // The transport takes what the artwork leaves over, so both columns end up about as tall.
     readonly property real deckFixedHeight: sourceRow.height + titleBlock.height + (seekBlock.visible ? seekBlock.height + Theme.spacingL : 0) + optionGroup.height + cardPadding * 2 + Theme.spacingXL * 2 + Theme.spacingL
-    readonly property real transportSize: Math.round(Math.max(Theme.buttonHeightM, Math.min(DashMetrics.mediaTransportMaxHeight, artworkSize - deckFixedHeight)))
+    readonly property real transportSize: DesignSystem.tahoe ? 52 : Math.round(Math.max(Theme.buttonHeightM, Math.min(DashMetrics.mediaTransportMaxHeight, artworkSize - deckFixedHeight)))
     readonly property real stageWidth: lyricsShown && !compact ? artColumnWidth : artworkSize
     readonly property real stageHeight: lyricsShown && !compact ? Math.max(artworkSize, deck.height) : artworkSize
     readonly property real columnHeight: compact ? stageHeight + Theme.spacingXL + deck.height : Math.max(stageHeight, deck.height)
 
-    surfaceColor: Theme.foregroundColor(Theme.hostSurface)
+    surfaceColor: DesignSystem.material ? Theme.foregroundColor(Theme.hostSurface) : DashMetrics.cardColor
     baseHeight: Math.max(DashMetrics.tabMinHeight, padding * 2 + columnHeight)
     focusTargets: [playerButton, openAppButton].concat(seekbar.canSeek && root.hasSeekbar ? [seekbar] : [], transport.focusTargets, optionGroup.segments)
     panelButtons: [playerButton, volumeButton, outputButton]
@@ -80,7 +81,7 @@ MediaChromeBase {
                 height: Theme.buttonHeightXS
 
                 Row {
-                    x: root.miniArtVisible ? 0 : Math.round((parent.width - width) / 2)
+                    x: (root.miniArtVisible || (DesignSystem.tahoe && !root.compact)) ? 0 : Math.round((parent.width - width) / 2)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.spacingS
                     visible: !!root.presentation
@@ -98,8 +99,8 @@ MediaChromeBase {
                         horizontalPadding: Theme.spacingM
                         iconName: sourceCount > 1 ? "swap_horiz" : "expand_more"
                         text: (root.presentation?.identity ?? "") + (sourceCount > 1 ? " · " + sourceCount : "")
-                        backgroundColor: sourceCount > 1 ? MediaAccentService.accentSecondaryContainer : Theme.surfaceContainerHigh
-                        textColor: sourceCount > 1 ? MediaAccentService.onAccentSecondaryContainer : Theme.surfaceText
+                        backgroundColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (sourceCount > 1 ? MediaAccentService.accentSecondaryContainer : Theme.surfaceContainerHigh)
+                        textColor: DesignSystem.tahoe ? DesignSystem.textColor : (sourceCount > 1 ? MediaAccentService.onAccentSecondaryContainer : Theme.surfaceText)
                         tooltipText: sourceCount > 1 ? I18n.tr("Players", "Media player selection") + " (" + sourceCount + ")" : I18n.tr("Players", "Media player selection")
                         Accessible.name: tooltipText + ": " + (root.presentation?.identity ?? "")
                         onClicked: root.player.togglePanel(panelId, playerButton)
@@ -115,8 +116,8 @@ MediaChromeBase {
                         variant: "tonal"
                         iconName: "open_in_new"
                         iconSize: Theme.iconSizeSmall
-                        containerColor: Theme.surfaceContainerHigh
-                        contentColor: Theme.onSurfaceVariant
+                        containerColor: DesignSystem.tahoe ? Theme.macGlassControlFill : Theme.surfaceContainerHigh
+                        contentColor: DesignSystem.tahoe ? DesignSystem.textMuted : Theme.onSurfaceVariant
                         focusRingColor: MediaAccentService.focusRing
                         tooltipText: I18n.tr("Open app", "Open the app playing this media")
                         onClicked: MediaAppOpener.openActive()
@@ -130,11 +131,11 @@ MediaChromeBase {
 
                 Rectangle {
                     anchors.fill: parent
-                    visible: root.cardBackgrounds && !Theme.macTahoeActive
-                    radius: DashMetrics.mediaInnerRadius
-                    color: DashMetrics.cardColor
-                    border.width: Theme.layerOutlineWidth
-                    border.color: Theme.outlineMedium
+                    visible: DesignSystem.tahoe || root.cardBackgrounds
+                    radius: DashMetrics.surfaceRadius
+                    color: DesignSystem.tahoe ? DashMetrics.panelCardColor : DashMetrics.cardColor
+                    border.width: DashMetrics.cardBorderWidth
+                    border.color: DashMetrics.cardBorderColor
                 }
 
                 Column {
@@ -158,9 +159,9 @@ MediaChromeBase {
                             id: fullSizeTitle
                             text: root.title
                             fontToken: root.titleFontToken
-                            font.weight: Font.Normal
-                            font.variableAxes: titleText.expressiveFont ? DashMetrics.mediaTitleFontAxes : ({})
-                            font.pixelSize: root.miniArtVisible ? Theme.fontSizeXXLarge : Theme.fontSizeDisplay
+                            font.weight: DesignSystem.tahoe ? Font.DemiBold : Font.Normal
+                            font.variableAxes: !DesignSystem.tahoe && titleText.expressiveFont ? DashMetrics.mediaTitleFontAxes : ({})
+                            font.pixelSize: DesignSystem.tahoe ? (root.miniArtVisible ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge) : (root.miniArtVisible ? Theme.fontSizeXXLarge : Theme.fontSizeDisplay)
                         }
 
                         FontMetrics {
@@ -179,17 +180,17 @@ MediaChromeBase {
 
                             MediaArtwork {
                                 anchors.fill: parent
-                                cornerRadius: Theme.cornerRadius
+                                cornerRadius: DashMetrics.cardRadius
                                 placeholderIconSize: Theme.iconSizeLarge
                                 artUrl: (TrackArtService.loading && TrackArtService.resolvedArtUrl === "") ? "" : root.artUrl
                             }
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Theme.cornerRadius
+                                radius: DashMetrics.cardRadius
                                 color: "transparent"
-                                border.width: Theme.layerOutlineWidth
-                                border.color: Theme.outlineVariant
+                                border.width: DashMetrics.cardBorderWidth
+                                border.color: DashMetrics.cardBorderColor
                             }
 
                             MouseArea {
@@ -211,9 +212,9 @@ MediaChromeBase {
                             ScrollingText {
                                 id: titleText
 
-                                readonly property bool expressiveFont: root.titleFontToken === "ui"
-                                readonly property real basePx: root.miniArtVisible ? Theme.fontSizeXXLarge : Theme.fontSizeDisplay
-                                readonly property real minPx: root.miniArtVisible ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge
+                                readonly property bool expressiveFont: !DesignSystem.tahoe && root.titleFontToken === "ui"
+                                readonly property real basePx: DesignSystem.tahoe ? (root.miniArtVisible ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge) : (root.miniArtVisible ? Theme.fontSizeXXLarge : Theme.fontSizeDisplay)
+                                readonly property real minPx: DesignSystem.tahoe ? Theme.fontSizeLarge : (root.miniArtVisible ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge)
                                 readonly property real fittedPixelSize: {
                                     if (fullSizeTitle.advanceWidth <= width)
                                         return basePx;
@@ -224,13 +225,13 @@ MediaChromeBase {
                                 height: Math.ceil(fullSizeTitleFont.height)
                                 text: root.title
                                 fontToken: root.titleFontToken
-                                color: Theme.surfaceText
+                                color: DesignSystem.tahoe ? DesignSystem.textColor : Theme.surfaceText
                                 font.pixelSize: fittedPixelSize
                                 // The bundled static weights share the family name and carry no axes, so
                                 // the regular weight selects the variable font and wght sets the weight.
-                                font.weight: Font.Normal
+                                font.weight: DesignSystem.tahoe ? Font.DemiBold : Font.Normal
                                 font.variableAxes: expressiveFont ? DashMetrics.mediaTitleFontAxes : ({})
-                                horizontalAlignment: root.miniArtVisible ? Text.AlignLeft : Text.AlignHCenter
+                                horizontalAlignment: (root.miniArtVisible || (DesignSystem.tahoe && !root.compact)) ? Text.AlignLeft : Text.AlignHCenter
                                 active: root.scrolling
                                 loop: true
                                 fadeEdges: true
@@ -241,9 +242,9 @@ MediaChromeBase {
                             ScrollingText {
                                 width: parent.width
                                 text: [root.artist, root.album].filter(Boolean).join(" · ") || " "
-                                color: Theme.onSurfaceVariant
+                                color: DesignSystem.tahoe ? DesignSystem.textMuted : Theme.onSurfaceVariant
                                 font.pixelSize: Theme.fontSizeMedium
-                                horizontalAlignment: root.miniArtVisible ? Text.AlignLeft : Text.AlignHCenter
+                                horizontalAlignment: (root.miniArtVisible || (DesignSystem.tahoe && !root.compact)) ? Text.AlignLeft : Text.AlignHCenter
                                 active: root.scrolling
                                 loop: true
                                 fadeEdges: true
@@ -273,13 +274,13 @@ MediaChromeBase {
                                 id: seekbar
                                 width: parent.width
                                 opacity: root.hasSeekbar ? 1 : 0
-                                height: DashMetrics.mediaSeekbarExpressiveHeight
+                                height: DesignSystem.tahoe ? 16 : DashMetrics.mediaSeekbarExpressiveHeight
                                 player: root.player
-                                accentTrackColor: MediaAccentService.accentRail
-                                waveLineWidth: DashMetrics.mediaSeekbarExpressiveLineWidth
-                                waveAmplitude: DashMetrics.mediaSeekbarExpressiveAmplitude
+                                accentTrackColor: DesignSystem.tahoe ? Theme.macGlassControlFillStrong : MediaAccentService.accentRail
+                                waveLineWidth: DesignSystem.tahoe ? 5 : DashMetrics.mediaSeekbarExpressiveLineWidth
+                                waveAmplitude: DesignSystem.tahoe ? 0 : DashMetrics.mediaSeekbarExpressiveAmplitude
                                 wavelength: DashMetrics.mediaSeekbarExpressiveWavelength
-                                showHandle: true
+                                showHandle: !DesignSystem.tahoe
                                 handleSize: DashMetrics.mediaSeekbarHandleSize
                                 handleDragWidth: DashMetrics.mediaSeekbarHandleDragWidth
                                 handleDragHeight: DashMetrics.mediaSeekbarHandleDragHeight
@@ -309,7 +310,8 @@ MediaChromeBase {
 
                         MediaTransport {
                             id: transport
-                            width: parent.width
+                            anchors.horizontalCenter: DesignSystem.tahoe ? parent.horizontalCenter : undefined
+                            width: DesignSystem.tahoe ? implicitWidth : parent.width
                             player: root.player
                             presentation: root.presentation
                             buttonSize: root.transportSize
@@ -321,12 +323,14 @@ MediaChromeBase {
 
                             readonly property var segments: [lyricsButton, shuffleButton, repeatButton, volumeButton, outputButton]
                             readonly property var shownSegments: segments.filter(segment => segment.visible)
-                            readonly property real segmentWidth: Theme.buttonHeightM
+                            readonly property real segmentWidth: DesignSystem.tahoe ? Theme.buttonHeightS : Theme.buttonHeightM
                             readonly property real outerRadius: Theme.fullRadius(Theme.buttonHeightS, Theme.buttonHeightS)
                             readonly property real innerRadius: Math.min(Theme.innerRadius("s"), outerRadius)
                             readonly property real pressedInnerRadius: Math.min(Theme.innerRadius("xs"), outerRadius)
 
                             function joinRadius(segment) {
+                                if (DesignSystem.tahoe)
+                                    return outerRadius;
                                 if (!Theme.shapeMorph)
                                     return innerRadius;
                                 if (segment.pressed)
@@ -335,16 +339,16 @@ MediaChromeBase {
                             }
 
                             function leadingRadius(segment) {
-                                return segment === shownSegments[0] ? outerRadius : joinRadius(segment);
+                                return DesignSystem.tahoe || segment === shownSegments[0] ? outerRadius : joinRadius(segment);
                             }
 
                             function trailingRadius(segment) {
-                                return segment === shownSegments[shownSegments.length - 1] ? outerRadius : joinRadius(segment);
+                                return DesignSystem.tahoe || segment === shownSegments[shownSegments.length - 1] ? outerRadius : joinRadius(segment);
                             }
 
                             anchors.horizontalCenter: parent.horizontalCenter
                             height: Theme.buttonHeightS
-                            spacing: Theme.groupedListGap
+                            spacing: DesignSystem.tahoe ? Theme.spacingS : DesignSystem.groupedListGap
                             LayoutMirroring.enabled: false
                             LayoutMirroring.childrenInherit: true
 
@@ -367,10 +371,10 @@ MediaChromeBase {
                                 player: root.player
                                 mediaAction: "shuffle"
                                 width: optionGroup.segmentWidth
-                                variant: "tonal"
+                                variant: DesignSystem.tahoe ? "standard" : "tonal"
                                 iconFilled: checked
-                                containerColor: checked ? MediaAccentService.accent : MediaAccentService.accentContainer
-                                contentColor: checked ? MediaAccentService.onAccent : MediaAccentService.onAccentContainer
+                                containerColor: DesignSystem.tahoe ? (checked ? Theme.macGlassControlFillStrong : "transparent") : (checked ? MediaAccentService.accent : MediaAccentService.accentContainer)
+                                contentColor: DesignSystem.tahoe ? (checked ? (DesignSystem.tahoeSemantic ? "#ff375f" : DesignSystem.accentColor) : DesignSystem.textMuted) : (checked ? MediaAccentService.onAccent : MediaAccentService.onAccentContainer)
 
                                 MediaSegmentShape {
                                     group: optionGroup
@@ -382,10 +386,10 @@ MediaChromeBase {
                                 player: root.player
                                 mediaAction: "repeat"
                                 width: optionGroup.segmentWidth
-                                variant: "tonal"
+                                variant: DesignSystem.tahoe ? "standard" : "tonal"
                                 iconFilled: checked
-                                containerColor: checked ? MediaAccentService.accent : MediaAccentService.accentContainer
-                                contentColor: checked ? MediaAccentService.onAccent : MediaAccentService.onAccentContainer
+                                containerColor: DesignSystem.tahoe ? (checked ? Theme.macGlassControlFillStrong : "transparent") : (checked ? MediaAccentService.accent : MediaAccentService.accentContainer)
+                                contentColor: DesignSystem.tahoe ? (checked ? (DesignSystem.tahoeSemantic ? "#ff375f" : DesignSystem.accentColor) : DesignSystem.textMuted) : (checked ? MediaAccentService.onAccent : MediaAccentService.onAccentContainer)
 
                                 MediaSegmentShape {
                                     group: optionGroup
@@ -401,11 +405,12 @@ MediaChromeBase {
 
                                 enabled: root.player.volumeAvailable
                                 iconName: root.player.getVolumeIcon()
-                                iconSize: Theme.iconSizeSmall
+                                iconSize: DesignSystem.tahoe ? Theme.iconSize : Theme.iconSizeSmall
                                 tooltipText: (root.player.usePlayerVolume ? I18n.tr("Media volume") : I18n.tr("Volume")) + ": " + Math.round(root.player.currentVolume * 100) + "%"
                                 onClicked: root.player.togglePanel(panelId, volumeButton)
 
                                 DRingGauge {
+                                    visible: !DesignSystem.tahoe
                                     anchors.centerIn: parent
                                     width: parent.height - Theme.spacingXS * 2
                                     height: width
@@ -453,10 +458,10 @@ MediaChromeBase {
         width: optionGroup.segmentWidth
         height: optionGroup.height
         focusRingColor: MediaAccentService.focusRing
-        variant: "tonal"
+        variant: DesignSystem.tahoe ? "standard" : "tonal"
         iconFilled: checked
-        containerColor: checked ? MediaAccentService.accent : MediaAccentService.accentContainer
-        contentColor: checked ? MediaAccentService.onAccent : MediaAccentService.onAccentContainer
+        containerColor: DesignSystem.tahoe ? (checked ? Theme.macGlassControlFillStrong : "transparent") : (checked ? MediaAccentService.accent : MediaAccentService.accentContainer)
+        contentColor: DesignSystem.tahoe ? (checked ? (DesignSystem.tahoeSemantic ? "#ff375f" : DesignSystem.accentColor) : DesignSystem.textMuted) : (checked ? MediaAccentService.onAccent : MediaAccentService.onAccentContainer)
 
         MediaSegmentShape {
             group: optionGroup

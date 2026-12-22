@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import Quickshell
 import Quickshell.Hyprland
 import qs.Common
@@ -281,7 +282,7 @@ Item {
 
         implicitWidth: workspaceGrid.implicitWidth + padding * 2
         implicitHeight: workspaceGrid.implicitHeight + padding * 2
-        radius: Theme.cornerRadius
+        radius: DesignSystem.cardRadius
         color: Theme.hostSurface
 
         ElevationShadow {
@@ -289,7 +290,7 @@ Item {
             z: -1
             level: Theme.elevationLevel2
             fallbackOffset: 4
-            targetRadius: Theme.cornerRadius
+            targetRadius: DesignSystem.cardRadius
             targetColor: Theme.hostSurface
             shadowOpacity: Theme.elevationLevel2 && Theme.elevationLevel2.alpha !== undefined ? Theme.elevationLevel2.alpha : 0.25
             shadowEnabled: Theme.elevationEnabled
@@ -316,7 +317,7 @@ Item {
                     property bool isActive: workspaceObj?.active ?? false
                     property bool isOnThisMonitor: (workspaceObj && root.monitor) ? (workspaceObj.monitor?.name === root.monitor.name) : true
                     property bool hasWindows: (workspaceValue > 0) ? root.workspaceHasWindows(workspaceValue) : false
-                    property color defaultWorkspaceColor: workspaceExists ? Theme.cardSurface : Theme.withAlpha(Theme.cardSurface, 0.3)
+                    property color defaultWorkspaceColor: workspaceExists ? DesignSystem.cardBg : Theme.withAlpha(DesignSystem.cardBg, 0.3)
                     property color hoveredWorkspaceColor: Theme.hoverTint(defaultWorkspaceColor)
                     property color hoveredBorderColor: Theme.surfaceVariant
                     property bool hoveredWhileDragging: false
@@ -329,7 +330,7 @@ Item {
                     width: cell?.width ?? 0
                     height: cell?.height ?? 0
                     color: hoveredWhileDragging ? hoveredWorkspaceColor : defaultWorkspaceColor
-                    radius: Theme.cornerRadius
+                    radius: DesignSystem.cardRadius
                     border.width: root.workspaceBorderWidth
                     border.color: hoveredWhileDragging ? hoveredBorderColor : (shouldShowActiveIndicator ? root.activeBorderColor : Theme.withAlpha(root.activeBorderColor, 0))
 
@@ -530,8 +531,8 @@ Item {
                         anchors.margins: Theme.spacingS
                         width: monitorNameText.contentWidth + Theme.spacingS * 2
                         height: monitorNameText.contentHeight + Theme.spacingXS * 2
-                        radius: Theme.cornerRadius
-                        color: Theme.chipSurface
+                        radius: DesignSystem.cardRadius
+                        color: DesignSystem.controlFill
                         visible: labelItem.workspaceExists && labelItem.workspaceMonitorName !== ""
 
                         StyledText {

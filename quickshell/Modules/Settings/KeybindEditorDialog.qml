@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import Quickshell.Wayland
 import qs.Common
 import qs.Services
@@ -886,7 +887,7 @@ DDialog {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Theme.cornerRadiusXS
+                        radius: DesignSystem.chipRadius
                         color: "transparent"
                         border.color: root.recording ? Theme.primary : Theme.outline
                         border.width: root.recording ? Theme.outlineWidthFocused : Theme.outlineWidth

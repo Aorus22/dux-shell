@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 import "WeatherVisuals.js" as Visuals
@@ -116,10 +117,10 @@ Rectangle {
     readonly property color accent: toneColors.accentColor
     readonly property bool leadingContent: widgetId === "humidity" || widgetId === "precipitation"
 
-    radius: graphics && reading.shape ? Theme.fullRadius(width, height) : Theme.cornerRadiusXL
-    color: graphics && widgetId === "uv" ? "transparent" : toneColors.surfaceColor
-    border.width: graphics && widgetId === "uv" ? 0 : Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    radius: graphics && reading.shape ? Theme.fullRadius(width, height) : DashMetrics.surfaceRadius
+    color: graphics && widgetId === "uv" ? "transparent" : (DesignSystem.material ? toneColors.surfaceColor : (DesignSystem.tahoe ? (DesignSystem.tahoeSemantic ? DashMetrics.panelCardColor : toneColors.surfaceColor) : (toneColors.tinted ? toneColors.surfaceColor : DesignSystem.cardBg)))
+    border.width: graphics && widgetId === "uv" ? 0 : DashMetrics.cardBorderWidth
+    border.color: DashMetrics.cardBorderColor
     Accessible.role: Accessible.StaticText
     Accessible.name: reading.label + " " + (hasValue ? reading.value : I18n.tr("Not available")) + " " + (reading.detail ?? "")
     Accessible.description: graphicDescription
@@ -148,7 +149,7 @@ Rectangle {
         color: root.widgetId === "uv" ? toneColors.surfaceColor : Theme.withAlpha(root.accent, Theme.stateLayerDrag)
         trackColor: Theme.withAlpha(root.accent, Theme.stateLayerHover)
         fillProgress: root.shapeLevel
-        visible: root.graphics && !!root.reading.shape && root.widgetId !== "pressure"
+        visible: !DesignSystem.tahoe && root.graphics && !!root.reading.shape && root.widgetId !== "pressure"
         rotation: Theme.shapeScale > 0 && root.widgetId === "wind" && root.weather.windDirection != null ? (root.weather.windDirection + 180) % 360 : 0
     }
 
@@ -241,8 +242,8 @@ Rectangle {
             font.pixelSize: Theme.fontSizeDisplay
             minimumPixelSize: Theme.fontSizeLarge
             fontSizeMode: Text.HorizontalFit
-            font.weight: Theme.fontWeightMedium
-            color: root.foreground
+            font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightMedium
+            color: DesignSystem.tahoe ? DesignSystem.textColor : root.foreground
             horizontalAlignment: root.leadingContent ? Text.AlignLeft : Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -294,7 +295,7 @@ Rectangle {
                 width: Math.max(Theme.iconButtonSize, dewValue.implicitWidth + Theme.spacingM)
                 height: Theme.iconButtonSize
                 radius: Theme.fullRadius(width, height)
-                color: toneColors.tinted ? toneColors.contentColor : Theme.primaryContainer
+                color: DesignSystem.tahoe ? Theme.macGlassControlFill : (toneColors.tinted ? toneColors.contentColor : Theme.primaryContainer)
 
                 StyledText {
                     id: dewValue
@@ -303,7 +304,7 @@ Rectangle {
                     text: WeatherService.formatTemp(root.weather.dewPoint) ?? "--"
                     font.pixelSize: Theme.fontSizeMedium
                     font.weight: Theme.fontWeightMedium
-                    color: toneColors.tinted ? toneColors.containerColor : Theme.onPrimaryContainer
+                    color: DesignSystem.tahoe ? DesignSystem.textColor : (toneColors.tinted ? toneColors.containerColor : Theme.onPrimaryContainer)
                 }
             }
 

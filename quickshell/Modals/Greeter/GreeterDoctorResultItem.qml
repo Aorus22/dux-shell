@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Rectangle {
@@ -34,8 +35,10 @@ Rectangle {
     }
 
     height: Math.round(Theme.fontSizeMedium * 3.4)
-    radius: Theme.cornerRadius
-    color: Theme.withAlpha(statusColor, 0.08)
+    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+    color: Theme.withAlpha(statusColor, DesignSystem.paper ? 0.12 : 0.08)
+    border.color: DesignSystem.paper ? Theme.withAlpha(statusColor, 0.55) : "transparent"
+    border.width: DesignSystem.paper ? 1 : 0
 
     DIcon {
         id: statusIcon
@@ -81,8 +84,10 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         height: Math.round(Theme.fontSizeSmall * 1.67)
         width: categoryText.implicitWidth + Theme.spacingS
-        radius: Theme.spacingXS
-        color: Theme.chipSurface
+        radius: DesignSystem.material ? Theme.spacingXS : DesignSystem.badgeRadius
+        color: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
+        border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+        border.width: DesignSystem.paper ? 1 : 0
         visible: !!(root.resultData?.category)
 
         StyledText {
@@ -90,8 +95,8 @@ Rectangle {
             anchors.centerIn: parent
             text: root.resultData?.category || ""
             font.pixelSize: Theme.fontSizeXSmall
-            font.weight: Theme.fontWeightMedium
-            color: Theme.surfaceVariantText
+            font.weight: DesignSystem.controlFontWeight
+            color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
         }
     }
 

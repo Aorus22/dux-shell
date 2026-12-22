@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Quickshell.Io
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Column {
@@ -373,10 +374,10 @@ Column {
         height: 48
         visible: searchVisible
         opacity: searchVisible ? 1 : 0
-        color: Theme.floatingWindowNestedSurface
-        border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
-        radius: Theme.cornerRadius
+        color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.cardBg
+        border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+        border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+        radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
 
         Behavior on opacity {
             NumberAnimation {
@@ -494,10 +495,10 @@ Column {
     StyledRect {
         width: parent.width
         height: parent.height - bottomControls.height - Theme.spacingM - (searchVisible ? searchBar.height + Theme.spacingM : 0)
-        color: Theme.withAlpha(Theme.cardSurface, Theme.notepadTransparency)
-        border.color: Theme.outlineMedium
-        border.width: Theme.layerOutlineWidth
-        radius: Theme.cornerRadius
+        color: DesignSystem.material ? Theme.withAlpha(Theme.cardSurface, Theme.notepadTransparency) : Theme.withAlpha(DesignSystem.cardBg, Theme.notepadTransparency)
+        border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+        border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+        radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
 
         RowLayout {
             id: editorPreviewRow
@@ -729,9 +730,9 @@ Column {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 36
-                    color: Theme.withAlpha(Theme.cardSurface, Theme.notepadTransparency)
-                    border.width: Theme.layerOutlineWidth
-                    border.color: Theme.outlineMedium
+                    color: DesignSystem.material ? Theme.withAlpha(Theme.cardSurface, Theme.notepadTransparency) : Theme.withAlpha(DesignSystem.cardBg, Theme.notepadTransparency)
+                    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+                    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
                     z: 2
 
                     Row {
@@ -939,10 +940,10 @@ Column {
                 anchors.bottomMargin: Theme.spacingS
                 width: Math.min(root.width, 360)
                 height: pathInfoRow.implicitHeight + Theme.spacingS * 2
-                radius: Theme.cornerRadius
-                color: Theme.floatingWindowNestedSurface
-                border.color: Theme.outlineMedium
-                border.width: Theme.layerOutlineWidth
+                radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.popupRadius
+                color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.popupBg
+                border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
                 z: 10
 
                 Row {

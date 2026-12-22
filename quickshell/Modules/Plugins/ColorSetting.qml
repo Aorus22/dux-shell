@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
@@ -64,7 +65,7 @@ Column {
         Rectangle {
             width: 100
             height: 36
-            radius: Theme.cornerRadius
+            radius: DesignSystem.controlRadiusFor(height, false)
             color: root.value
             border.color: Theme.outlineStrong
             border.width: 2

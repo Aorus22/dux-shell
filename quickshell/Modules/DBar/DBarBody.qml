@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DIsland
 import qs.Services
@@ -32,10 +33,10 @@ Item {
     PaperSurface {
         anchors.fill: parent
         anchors.bottomMargin: -4
-        visible: SettingsData.paperModeEnabled ?? false
+        visible: DesignSystem.paper
         seed: 11.4
-        roughness: Math.min(4.0, SettingsData.paperTearRoughness ?? 5.0)
-        grainStrength: SettingsData.paperGrain ?? 0.04
+        roughness: Math.min(4.0, PopoutMetrics.paperRoughness)
+        grainStrength: PopoutMetrics.paperGrain
         tearTop: true
         tearLeft: true
         tearRight: true
@@ -71,7 +72,7 @@ Item {
         if (SettingsData.islandSetting(barConfig, "islandHighContrast"))
             return Theme.surfaceContainerHighest;
         const palette = SettingsData.islandSetting(barConfig, "islandPalette");
-        return palette === "bright" ? Theme.surfaceBright : palette === "dim" ? Theme.surfaceDim : _hostSurface;
+        return palette === "bright" ? Theme.surfaceBright : palette === "dim" ? Theme.surfaceDim : Theme.surfaceRoleColor(barConfig?.surfaceColor, barConfig?.surfaceCustomColor, PopoutMetrics.surfaceBase);
     }
     readonly property real islandSatelliteOpacity: isIsland ? SettingsData.islandSatelliteTransparency(barConfig) : 1
     readonly property real islandChromePad: isIsland ? Theme.snap((barConfig?.innerPadding ?? SettingsData.barInnerPaddingDefault) + Theme.spacingXS, _dpr) : 0
@@ -336,7 +337,7 @@ Item {
         Region {
             property Item w
             item: w
-            radius: w?.blurRadius ?? Theme.cornerRadius
+            radius: w?.blurRadius ?? (DesignSystem.material ? Theme.cornerRadius : DesignSystem.controlRadius)
         }
     }
 
@@ -535,7 +536,7 @@ Item {
 
         function rebuild() {
             teardown();
-            if (!BlurService.enabled || !BlurService.available)
+            if (!BlurService.enabled || !BlurService.available || !PopoutMetrics.blurAllowed)
                 return;
             if (!barWindow.barRevealed && CompositorService.isHyprland)
                 return;
@@ -672,8 +673,14 @@ Item {
     readonly property color _hostSurface: SettingsData.barSurfaceColor(barConfig)
     readonly property string _barId: barConfig?.id ?? "default"
     readonly property real _backgroundAlpha: SettingsData.barTransparency(barConfig)
-    // [patch lokal] clear-glass-surface v4
-    readonly property color _bgColor: (FrameTransitionState.effectiveFrameEnabled && usesFrameBarChrome) ? Theme.frameSurfaceColor : Theme.withAlpha((_backgroundAlpha > 0 && Theme.clearGlassSurfaceActive) ? Theme.clearGlassBaseColor : _hostSurface, _backgroundAlpha)
+    readonly property color _bgColor: {
+        if (FrameTransitionState.effectiveFrameEnabled && usesFrameBarChrome)
+            return Theme.frameSurfaceColor;
+        if (DesignSystem.paper)
+            return "transparent";
+        const base = (_backgroundAlpha > 0 && Theme.clearGlassSurfaceActive) ? Theme.clearGlassBaseColor : (DesignSystem.material ? _hostSurface : DesignSystem.popupBg);
+        return Theme.withAlpha(base, _backgroundAlpha);
+    }
     readonly property real _dpr: CompositorService.getScreenScale(barWindow.screen)
 
     property string screenName: modelData?.name ?? ""
@@ -686,7 +693,7 @@ Item {
     readonly property real _wingR: BarMetrics.gothRadius(renderBarConfig)
 
     // Shadow buffer: extra window space for shadow to render beyond bar bounds
-    readonly property bool _shadowActive: Theme.elevationEnabled && (typeof SettingsData !== "undefined" ? (SettingsData.barElevationEnabled ?? true) : false)
+    readonly property bool _shadowActive: !DesignSystem.paper && DesignSystem.elevationEnabled && Theme.elevationEnabled && (typeof SettingsData !== "undefined" ? (SettingsData.barElevationEnabled ?? true) : false)
     readonly property real _shadowBuffer: {
         if (!_shadowActive)
             return 0;

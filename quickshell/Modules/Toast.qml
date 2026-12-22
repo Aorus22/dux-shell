@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../Common/Format.js" as Format
@@ -40,7 +41,7 @@ PanelWindow {
 
     Timer {
         id: closeTimer
-        interval: Theme.mediumDuration + 50
+        interval: (DesignSystem.material ? Theme.mediumDuration : DesignSystem.animMedium) + 50
         onTriggered: {
             if (!shouldBeVisible) {
                 visible = false;
@@ -115,13 +116,21 @@ PanelWindow {
             case ToastService.levelWarn:
                 return Theme.warning;
             case ToastService.levelInfo:
-                return Theme.readableSurface;
             default:
-                return Theme.readableSurface;
+                return DesignSystem.material ? Theme.readableSurface : DesignSystem.popupBg;
+            }
+        }
+        readonly property color contentColor: {
+            switch (ToastService.currentLevel) {
+            case ToastService.levelError:
+            case ToastService.levelWarn:
+                return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
+            default:
+                return DesignSystem.textColor;
             }
         }
         color: "transparent"
-        radius: Theme.windowRadius
+        radius: DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius
         opacity: presented ? 1 : 0
 
         Column {
@@ -154,15 +163,7 @@ PanelWindow {
                         }
                     }
                     size: Theme.iconSize
-                    color: {
-                        switch (ToastService.currentLevel) {
-                        case ToastService.levelError:
-                        case ToastService.levelWarn:
-                            return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                        default:
-                            return Theme.surfaceText;
-                        }
-                    }
+                    color: toast.contentColor
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -171,15 +172,8 @@ PanelWindow {
                     id: messageText
                     text: ToastService.currentMessage
                     font.pixelSize: Theme.fontSizeMedium
-                    color: {
-                        switch (ToastService.currentLevel) {
-                        case ToastService.levelError:
-                        case ToastService.levelWarn:
-                            return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                        default:
-                            return Theme.surfaceText;
-                        }
-                    }
+                    font.weight: DesignSystem.material ? Theme.fontWeight : DesignSystem.controlFontWeight
+                    color: toast.contentColor
                     anchors.left: statusIcon.right
                     anchors.leftMargin: Theme.spacingM
                     anchors.right: ToastService.hasDetails ? expandButton.left : parent.right
@@ -194,15 +188,7 @@ PanelWindow {
                     iconName: toast.expanded ? "expand_less" : "expand_more"
                     Accessible.name: toast.expanded ? I18n.tr("Collapse", "verb, button that collapses an expanded item or section") : I18n.tr("Expand", "verb, button that expands a collapsed item or section")
                     iconSize: Theme.iconSize
-                    iconColor: {
-                        switch (ToastService.currentLevel) {
-                        case ToastService.levelError:
-                        case ToastService.levelWarn:
-                            return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                        default:
-                            return Theme.surfaceText;
-                        }
-                    }
+                    iconColor: toast.contentColor
                     buttonSize: Theme.iconSize + 8
                     anchors.right: closeButton.left
                     anchors.rightMargin: 2
@@ -224,15 +210,7 @@ PanelWindow {
                     iconName: "close"
                     Accessible.name: I18n.tr("Close")
                     iconSize: Theme.iconSize
-                    iconColor: {
-                        switch (ToastService.currentLevel) {
-                        case ToastService.levelError:
-                        case ToastService.levelWarn:
-                            return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                        default:
-                            return Theme.surfaceText;
-                        }
-                    }
+                    iconColor: toast.contentColor
                     buttonSize: Theme.iconSize + 8
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -247,8 +225,14 @@ PanelWindow {
             Rectangle {
                 width: parent.width
                 height: detailsColumn.height + Theme.spacingS * 2
-                color: ToastService.currentDetails.length > 0 ? Qt.rgba(0, 0, 0, 0.2) : "transparent"
-                radius: Theme.cornerRadiusS
+                color: {
+                    if (ToastService.currentDetails.length === 0)
+                        return "transparent";
+                    if (ToastService.currentLevel === ToastService.levelError || ToastService.currentLevel === ToastService.levelWarn)
+                        return Qt.rgba(0, 0, 0, 0.16);
+                    return DesignSystem.material ? Qt.rgba(0, 0, 0, 0.2) : DesignSystem.controlFill;
+                }
+                radius: DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.cardRadius
                 visible: toast.expanded && ToastService.hasDetails
                 anchors.horizontalCenter: parent.horizontalCenter
 
@@ -281,15 +265,7 @@ PanelWindow {
                                 }
                             }
                             font.pixelSize: Theme.fontSizeSmall
-                            color: {
-                                switch (ToastService.currentLevel) {
-                                case ToastService.levelError:
-                                case ToastService.levelWarn:
-                                    return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                                default:
-                                    return Theme.surfaceText;
-                                }
-                            }
+                            color: toast.contentColor
                             anchors.left: parent.left
                             anchors.right: copyDetailsButton.left
                             anchors.rightMargin: Theme.spacingS
@@ -308,15 +284,7 @@ PanelWindow {
                             iconName: "content_copy"
                             Accessible.name: I18n.tr("Copy")
                             iconSize: Theme.iconSizeSmall
-                            iconColor: {
-                                switch (ToastService.currentLevel) {
-                                case ToastService.levelError:
-                                case ToastService.levelWarn:
-                                    return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                                default:
-                                    return Theme.surfaceText;
-                                }
-                            }
+                            iconColor: toast.contentColor
                             buttonSize: Theme.iconSizeSmall + 8
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -340,7 +308,7 @@ PanelWindow {
                                 width: detailsTooltipLabel.implicitWidth + Theme.spacingM * 2
                                 height: detailsTooltipLabel.implicitHeight + Theme.spacingS * 2
                                 color: Theme.tooltipSurface
-                                radius: Theme.cornerRadiusXS
+                                radius: DesignSystem.material ? Theme.cornerRadiusXS : DesignSystem.tooltipRadius
                                 y: -height - Theme.spacingS
                                 x: -width / 2 + copyDetailsButton.width / 2
 
@@ -359,23 +327,15 @@ PanelWindow {
                         width: parent.width - Theme.spacingS * 2
                         height: commandText.height + Theme.spacingS
                         anchors.horizontalCenter: parent.horizontalCenter
-                        color: Qt.rgba(0, 0, 0, 0.3)
-                        radius: Theme.cornerRadiusS
+                        color: (ToastService.currentLevel === ToastService.levelError || ToastService.currentLevel === ToastService.levelWarn) ? Qt.rgba(0, 0, 0, 0.24) : (DesignSystem.material ? Qt.rgba(0, 0, 0, 0.3) : DesignSystem.fieldBg)
+                        radius: DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.controlRadius
                         visible: ToastService.currentCommand.length > 0
 
                         StyledText {
                             id: commandText
                             text: ToastService.currentCommand
                             font.pixelSize: Theme.fontSizeSmall
-                            color: {
-                                switch (ToastService.currentLevel) {
-                                case ToastService.levelError:
-                                case ToastService.levelWarn:
-                                    return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                                default:
-                                    return Theme.surfaceText;
-                                }
-                            }
+                            color: toast.contentColor
                             isMonospace: true
                             anchors.left: parent.left
                             anchors.right: copyButton.visible ? copyButton.left : parent.right
@@ -390,15 +350,7 @@ PanelWindow {
                             iconName: "content_copy"
                             Accessible.name: I18n.tr("Copy Full Command")
                             iconSize: Theme.iconSizeSmall
-                            iconColor: {
-                                switch (ToastService.currentLevel) {
-                                case ToastService.levelError:
-                                case ToastService.levelWarn:
-                                    return SessionData.isLightMode ? Theme.surfaceText : Theme.background;
-                                default:
-                                    return Theme.surfaceText;
-                                }
-                            }
+                            iconColor: toast.contentColor
                             buttonSize: Theme.iconSizeSmall + 8
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
@@ -424,7 +376,7 @@ PanelWindow {
                                 width: tooltipLabel.implicitWidth + Theme.spacingM * 2
                                 height: tooltipLabel.implicitHeight + Theme.spacingS * 2
                                 color: Theme.tooltipSurface
-                                radius: Theme.cornerRadiusXS
+                                radius: DesignSystem.material ? Theme.cornerRadiusXS : DesignSystem.tooltipRadius
                                 y: -height - Theme.spacingS
                                 x: -width / 2 + copyButton.width / 2
 
@@ -448,6 +400,17 @@ PanelWindow {
             onClicked: ToastService.hideToast()
         }
 
+        Rectangle {
+            visible: DesignSystem.paper
+            z: -2
+            x: DesignSystem.shadowOffsetX
+            y: DesignSystem.shadowOffsetY
+            width: parent.width
+            height: parent.height
+            radius: toast.radius
+            color: DesignSystem.shadowColor
+        }
+
         ElevationShadow {
             anchors.fill: parent
             z: -1
@@ -455,14 +418,16 @@ PanelWindow {
             fallbackOffset: 6
             targetRadius: toast.radius
             targetColor: toast.surfaceColor
+            borderColor: DesignSystem.paper ? DesignSystem.borderStrong : (DesignSystem.material ? "transparent" : DesignSystem.borderColor)
+            borderWidth: DesignSystem.material ? 0 : DesignSystem.borderWidth
             shadowOpacity: Theme.elevationLevel3 && Theme.elevationLevel3.alpha !== undefined ? Theme.elevationLevel3.alpha : 0.3
-            shadowEnabled: Theme.elevationEnabled
+            shadowEnabled: Theme.elevationEnabled && DesignSystem.elevationEnabled
         }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: Theme.mediumDuration
-                easing.type: Theme.emphasizedEasing
+                duration: DesignSystem.material ? Theme.mediumDuration : DesignSystem.animMedium
+                easing.type: DesignSystem.emphasizedEasing
             }
         }
 

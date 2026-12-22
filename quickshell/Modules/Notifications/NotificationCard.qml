@@ -3,13 +3,14 @@ import Quickshell.Widgets
 import Quickshell.Services.Notifications
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Rectangle {
     id: root
 
-    property color surfaceColor: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-    property color chipColor: Theme.chipSurface
+    property color surfaceColor: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root)) : DesignSystem.cardBg
+    property color chipColor: DesignSystem.material ? Theme.chipSurface : DesignSystem.controlFill
     property var notificationData: null
     property bool interactive: true
     property bool headerOnly: false
@@ -28,8 +29,7 @@ Rectangle {
     property bool animateHeight: true
     property bool groupExpanded: false
     property int groupCount: 1
-    // [patch lokal] macos tahoe ui mode
-    property real outerRadius: Theme.macTahoeActive ? 16 : Theme.groupedListOuterRadius
+    property real outerRadius: NotificationMetrics.cardOuterRadius
     property bool firstInGroup: true
     property bool lastInGroup: true
     property real topRoundness: 0
@@ -74,14 +74,24 @@ Rectangle {
 
     implicitHeight: targetHeight
     height: targetHeight
-    radius: Theme.macTahoeActive ? 10 : Theme.groupedListInnerRadius
+    radius: NotificationMetrics.cardInnerRadius
     topLeftRadius: radius + (outerRadius - radius) * (firstInGroup ? 1 : topRoundness)
     topRightRadius: topLeftRadius
     bottomLeftRadius: radius + (outerRadius - radius) * (lastInGroup ? 1 : bottomRoundness)
     bottomRightRadius: bottomLeftRadius
-    color: Theme.macTahoeActive ? (keyboardSelected ? Theme.macGlassControlFillStrong : Theme.macGlassControlFill) : (keyboardSelected ? Theme.selectedContainer : surfaceColor)
-    border.width: Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth
-    border.color: Theme.macTahoeActive ? (keyboardSelected ? Theme.macGlassBorderStrong : Theme.macGlassBorderColor) : Theme.outlineMedium
+    color: {
+        if (keyboardSelected)
+            return DesignSystem.material ? Theme.selectedContainer : (DesignSystem.tahoe ? Theme.macGlassControlFillStrong : DesignSystem.selectedFill);
+        return DesignSystem.tahoe ? Theme.macGlassControlFill : surfaceColor;
+    }
+    border.width: NotificationMetrics.cardBorderWidth
+    border.color: {
+        if (keyboardSelected)
+            return DesignSystem.tahoe ? Theme.macGlassBorderStrong : DesignSystem.focusedBorderColor;
+        if (DesignSystem.tahoe)
+            return Theme.macGlassBorderColor;
+        return NotificationMetrics.cardBorderColor;
+    }
     clip: true
     LayoutMirroring.enabled: I18n.isRtl
     LayoutMirroring.childrenInherit: true
@@ -120,10 +130,19 @@ Rectangle {
         bottomLeftRadius: root.bottomLeftRadius
         bottomRightRadius: root.bottomRightRadius
         color: "transparent"
-        border.width: Theme.focusRingWidth
-        border.color: Theme.focusRingColor
+        border.width: DesignSystem.focusedBorderWidth
+        border.color: DesignSystem.material ? Theme.focusRingColor : DesignSystem.focusedBorderColor
         visible: root.keyboardSelected
         z: 1
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: DesignSystem.dividerWidth
+        color: DesignSystem.dividerColor
+        visible: DesignSystem.groupedListDivider && !root.lastInGroup && root.bottomRoundness <= 0.01
     }
 
     Rectangle {
@@ -217,7 +236,7 @@ Rectangle {
                     text: (root.notificationData?.appName || "") + (root.showTime && root.notificationData?.timeStr ? " · " + root.notificationData.timeStr : "")
                     horizontalAlignment: Text.AlignLeft
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.onSurfaceVariant
+                    color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                     elide: Text.ElideRight
                 }
 
@@ -300,8 +319,8 @@ Rectangle {
                     text: root.notificationData?.summary || ""
                     horizontalAlignment: Text.AlignLeft
                     font.pixelSize: NotificationMetrics.summarySize
-                    font.weight: Theme.fontWeightMedium
-                    color: Theme.onSurface
+                    font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                    color: DesignSystem.textColor
                     elide: root.descriptionExpanded ? Text.ElideNone : Text.ElideRight
                     maximumLineCount: root.descriptionExpanded ? -1 : 1
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -315,7 +334,7 @@ Rectangle {
                     textFormat: root.interactive ? Text.StyledText : Text.PlainText
                     horizontalAlignment: Text.AlignLeft
                     font.pixelSize: NotificationMetrics.bodySize
-                    color: Theme.onSurfaceVariant
+                    color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     maximumLineCount: root.descriptionExpanded ? -1 : NotificationMetrics.collapsedLines
                     elide: root.descriptionExpanded ? Text.ElideNone : Text.ElideRight
@@ -363,7 +382,7 @@ Rectangle {
                 y: root.descriptionExpanded ? messageBlock.textHeight + NotificationMetrics.contentSpacing : messageBlock.thumbnailTop
                 width: root.descriptionExpanded ? Math.min(parent.width, NotificationMetrics.imageMaxHeight * contentImage.aspectRatio) : Math.min(NotificationMetrics.thumbnailSize, NotificationMetrics.thumbnailSize * contentImage.aspectRatio)
                 height: width / contentImage.aspectRatio
-                radius: Theme.cornerRadiusM
+                radius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.controlRadius
                 color: "transparent"
                 visible: root.contentVisible && contentImage.implicitWidth > 0 && contentImage.status !== Image.Error
 

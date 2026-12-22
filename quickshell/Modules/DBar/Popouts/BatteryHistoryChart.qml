@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "BatteryHistory.js" as History
@@ -31,7 +32,10 @@ DCard {
     property bool followLatest: true
 
     implicitHeight: Theme.iconButtonSize * 4 + pad * 2 + navigation.height + Theme.spacingS + (deviceName ? deviceLabel.implicitHeight + Theme.spacingS : 0)
-    restRadius: Theme.cornerRadiusL
+    restRadius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.cardRadius
+    color: DesignSystem.material ? surfaceColor : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.cardBg)
+    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.tahoe ? Theme.macGlassBorderColor : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor))
     pad: Theme.spacingM
     Accessible.name: I18n.tr("History")
 
@@ -93,7 +97,7 @@ DCard {
             width: parent.width
             text: root.deviceName
             visible: text !== ""
-            color: Theme.onSurfaceVariant
+            color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
             font.pixelSize: Theme.fontSizeSmall
             elide: Text.ElideMiddle
         }
@@ -123,7 +127,7 @@ DCard {
                     return start === end ? start : `${start} - ${end}`;
                 }
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.onSurfaceVariant
+                color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
             }
 
             Row {
@@ -174,7 +178,7 @@ DCard {
                     width: timeline.width
                     height: Theme.dividerWidth
                     y: Theme.spacingXS + index * (chart.height - Theme.spacingXS * 2) / 2
-                    color: Theme.outlineVariant
+                    color: DesignSystem.material ? Theme.outlineVariant : DesignSystem.dividerColor
                 }
             }
 
@@ -273,7 +277,7 @@ DCard {
                         x: root.pointX(root.hoverPoint?.[0] ?? 0) - width / 2
                         width: Theme.dividerWidth
                         height: parent.height
-                        color: Theme.outline
+                        color: DesignSystem.material ? Theme.outline : DesignSystem.borderStrong
                     }
 
                     StyledRect {
@@ -307,7 +311,7 @@ DCard {
 
             FocusRing {
                 anchors.fill: timeline
-                radius: Theme.cornerRadiusXS
+                radius: DesignSystem.material ? Theme.cornerRadiusXS : DesignSystem.fieldRadius
                 visible: timeline.activeFocus
             }
 
@@ -317,7 +321,7 @@ DCard {
                 y: Theme.spacingXS - height / 2
                 text: "100%"
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.onSurfaceVariant
+                color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
             }
 
             Repeater {
@@ -329,7 +333,7 @@ DCard {
                     y: Theme.spacingXS + (1 - modelData / 100) * (chart.height - Theme.spacingXS * 2) - height / 2
                     text: modelData + "%"
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.onSurfaceVariant
+                    color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                 }
             }
         }
@@ -354,7 +358,7 @@ DCard {
                 visible: timeline.atXEnd
                 text: I18n.tr("now")
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.onSurfaceVariant
+                color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
             }
 
             Repeater {
@@ -369,7 +373,7 @@ DCard {
                         return time.getHours() === 0 ? time.toLocaleDateString(I18n.locale(), "MMM d") : time.toLocaleTimeString(I18n.locale(), root.timeFormat);
                     }
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.onSurfaceVariant
+                    color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                 }
             }
         }

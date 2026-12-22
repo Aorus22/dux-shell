@@ -7,6 +7,7 @@ import qs.Common
 import qs.Modules.DBar
 import qs.Modules.Plugins
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../DCommon/Common/WheelInput.js" as WheelInput
@@ -21,7 +22,7 @@ BasePill {
 
         height: Math.max(badgeLabel.font.pixelSize, Math.ceil(badgeMetrics.tightBoundingRect.height) + Theme.spacingXXS * 2)
         width: Math.max(height, Math.ceil(badgeMetrics.tightBoundingRect.width) + Theme.spacingXXS * 2)
-        radius: height / 2
+        radius: DesignSystem.badgeRadius >= 999 ? height / 2 : DesignSystem.badgeRadius
         color: Theme.primary
 
         StyledTextMetrics {
@@ -35,7 +36,7 @@ BasePill {
             x: Math.round((parent.width - badgeMetrics.tightBoundingRect.width) / 2 - badgeMetrics.tightBoundingRect.x)
             y: Math.round((parent.height - badgeMetrics.tightBoundingRect.height) / 2 - baselineOffset - badgeMetrics.tightBoundingRect.y)
             font.pixelSize: BarMetrics.indicatorLabelMin
-            font.weight: Theme.fontWeightMedium
+            font.weight: DesignSystem.controlFontWeight
             color: Theme.onPrimary
         }
     }
@@ -299,8 +300,8 @@ BasePill {
                 width: root.isVertical ? Math.min(root.widgetThickness, Math.max(root.widgetThickness * root.compactRatio, overviewContent.implicitWidth + Theme.spacingS)) : (overviewContent.implicitWidth + Theme.spacingS * 2)
                 height: root.isVertical ? Math.max(root.widgetThickness * root.slimRatio, overviewContent.implicitHeight + Theme.spacingXS) : Math.min(root.widgetThickness, Math.max(root.widgetThickness * root.slimRatio, overviewContent.implicitHeight + Theme.spacingXS))
                 radius: BarMetrics.pillRadius(Math.min(width, height), BarMetrics.widgetStyle(root.barConfig))
-                // [patch lokal] paper mode: no bar pill backgrounds
-                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.withAlpha(Theme.primary, root.overviewTintAlpha)
+                // [patch lokal] unified design style (adwaita | material | tahoe | paper)
+                color: DesignSystem.paper ? "transparent" : Theme.withAlpha(Theme.primary, root.overviewTintAlpha)
 
                 Row {
                     id: overviewContent
@@ -450,7 +451,7 @@ BasePill {
 
                 readonly property real lineThickness: Math.max(Theme.spacingXXS, root.widgetThickness * (isActive ? root.activeSlimRatio : root.slimRatio))
                 // a label scales the whole shape with the bar font, up to the widget thickness, so every style keeps its proportions
-                readonly property bool labeled: (!root.linesStyle || (SettingsData.paperModeEnabled ?? false)) && !root.opt("showWorkspaceApps") && (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || (SettingsData.paperModeEnabled ?? false))
+                readonly property bool labeled: (!root.linesStyle || DesignSystem.paper) && !root.opt("showWorkspaceApps") && (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || DesignSystem.paper)
                 readonly property real slimBase: widgetThickness * (isActive ? root.activeSlimRatio : root.slimRatio)
                 readonly property real labelScale: labeled ? Math.min(root.widgetThickness / slimBase, Math.max(BarMetrics.indicatorLabelScale, Math.max(root.labelSize, BarMetrics.indicatorLabelMin) / BarMetrics.indicatorLabelRatio / slimBase)) : 1
                 readonly property real crossBase: root.opt("showWorkspaceApps") ? Math.max(widgetThickness * root.compactRatio, root.appIconSize + Theme.spacingXS * 2) : slimBase * labelScale
@@ -462,7 +463,7 @@ BasePill {
                 readonly property real contentImplicitHeight: appIconsLoader.item?.contentHeight ?? 0
 
                 // lines can't hold content, so it sits beside the line as an M3 tab underline facing the screen
-                readonly property bool underline: root.linesStyle && !(SettingsData.paperModeEnabled ?? false) && contentImplicitWidth > 0 && contentImplicitHeight > 0
+                readonly property bool underline: root.linesStyle && !DesignSystem.paper && contentImplicitWidth > 0 && contentImplicitHeight > 0
                 readonly property bool lineAfterContent: root.axis?.edge !== "bottom" && root.axis?.edge !== "right"
                 readonly property real underlineContentShift: underline ? (lineThickness + Theme.spacingXXS) / 2 * (lineAfterContent ? -1 : 1) : 0
                 readonly property real underlineLineShift: underline ? ((root.isVertical ? contentImplicitWidth : contentImplicitHeight) + Theme.spacingXXS) / 2 * (lineAfterContent ? 1 : -1) : 0
@@ -621,7 +622,7 @@ BasePill {
                 }
                 readonly property color contentInk: {
                     // lines and inactive cards draw no fill, so their label sits on the bar
-                    if (root.linesStyle || (root.cardsStyle && !isActive) || (SettingsData.paperModeEnabled ?? false))
+                    if (root.linesStyle || (root.cardsStyle && !isActive) || DesignSystem.paper)
                         return isActive ? activeColor : isUrgent ? urgentColor : isPlaceholder ? Theme.surfaceTextAlpha : Theme.surfaceTextMedium;
                     if (isPlaceholder && !isActive && !isUrgent)
                         return Theme.surfaceTextAlpha;
@@ -811,7 +812,7 @@ BasePill {
 
                 Rectangle {
                     id: focusedBorderRing
-                    visible: !(SettingsData.paperModeEnabled ?? false)
+                    visible: !DesignSystem.paper
                     x: root.isVertical ? (root.widgetThickness - width) / 2 + delegateRoot.underlineLineShift : (parent.width - width) / 2
                     y: root.isVertical ? (parent.height - height) / 2 : (root.widgetThickness - height) / 2 + delegateRoot.underlineLineShift
                     width: {
@@ -879,20 +880,20 @@ BasePill {
                     joinedStart: root.segmented && index > 0 && !isActive
                     joinedEnd: root.segmented && index < workspaceRepeater.count - 1 && !isActive
                     pressed: mouseArea.pressed
-                    color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : (root.cardsStyle && !isActive ? "transparent" : delegateRoot.displayColor)
+                    color: DesignSystem.paper ? "transparent" : (root.cardsStyle && !isActive ? "transparent" : delegateRoot.displayColor)
                     radiusOverride: BarMetrics.indicatorRadius(root.indicatorStyle, thickness, root.roundness)
                     opacity: dragHandler.dragging ? root.dragOpacity : 1.0
 
-                    border.width: (SettingsData.paperModeEnabled ?? false) ? 0 : (root.cardsStyle && !isActive ? Math.max(Theme.outlineWidth, delegateRoot.outlineWidth) : delegateRoot.outlineWidth)
+                    border.width: DesignSystem.paper ? 0 : (root.cardsStyle && !isActive ? Math.max(Theme.outlineWidth, delegateRoot.outlineWidth) : delegateRoot.outlineWidth)
                     border.color: delegateRoot.outlineWidth > 0 ? delegateRoot.outlineColor : delegateRoot.displayColor
 
                     // an empty frame is an empty desktop; a window block marks it occupied
                     Rectangle {
                         anchors.centerIn: parent
-                        visible: !(SettingsData.paperModeEnabled ?? false) && root.cardsStyle && isOccupied && !isActive && !appIconsLoader.active
+                        visible: !DesignSystem.paper && root.cardsStyle && isOccupied && !isActive && !appIconsLoader.active
                         width: Math.round(parent.width * root.cardWindowRatio)
                         height: Math.round(parent.height * root.cardWindowRatio)
-                        radius: Math.min(Theme.cornerRadiusXXS, height / 2)
+                        radius: Math.min(DesignSystem.material ? Theme.cornerRadiusXXS : DesignSystem.badgeRadius, height / 2)
                         color: delegateRoot.displayColor
                     }
 
@@ -950,7 +951,7 @@ BasePill {
                 Loader {
                     id: appIconsLoader
                     anchors.fill: parent
-                    active: root.opt("showWorkspaceApps") || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || (SettingsData.paperModeEnabled ?? false)
+                    active: root.opt("showWorkspaceApps") || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || DesignSystem.paper
                     opacity: visualContent.opacity
                     transform: Translate {
                         x: root.isVertical ? 0 : (dragHandler.dragging ? dragHandler.dragAxisOffset : 0)
@@ -974,7 +975,7 @@ BasePill {
                             id: rowLayout
                             Row {
                                 spacing: Theme.spacingXS
-                                visible: loadedIcons.length > 0 || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || (SettingsData.paperModeEnabled ?? false)
+                                visible: loadedIcons.length > 0 || root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || loadedHasIcon || DesignSystem.paper
 
                                 Item {
                                     visible: loadedHasIcon && loadedIconData?.type === "icon"
@@ -1015,7 +1016,7 @@ BasePill {
                                 }
 
                                 Item {
-                                    visible: ((root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || ((SettingsData.paperModeEnabled ?? false) && loadedIcons.length === 0)) && !loadedHasIcon) || (loadedHasIcon && root.opt("showWorkspaceName") && hasWorkspaceName)
+                                    visible: ((root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || (DesignSystem.paper && loadedIcons.length === 0)) && !loadedHasIcon) || (loadedHasIcon && root.opt("showWorkspaceName") && hasWorkspaceName)
                                     width: Math.max(wsIndexText.implicitWidth, Math.ceil(wsIndexTextMetrics.advanceWidth))
                                     height: root.appIconSize
 
@@ -1061,7 +1062,7 @@ BasePill {
                                             anchors.fill: parent
                                             visible: !modelData.isQuickshell && !modelData.isSteamApp && rowAppIcon.status !== Image.Ready
                                             color: Theme.chipSurface
-                                            radius: Math.min(Theme.cornerRadiusS, width / 2, height / 2)
+                                            radius: Math.min(DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.fieldRadius, width / 2, height / 2)
                                             border.width: Theme.outlineWidth
                                             border.color: appBorderColor
                                             opacity: appOpacity
@@ -1079,7 +1080,7 @@ BasePill {
                                             anchors.fill: parent
                                             visible: !modelData.isQuickshell && modelData.isSteamApp && rowSteamIcon.status !== Image.Ready
                                             color: Theme.chipSurface
-                                            radius: Math.min(Theme.cornerRadiusS, width / 2, height / 2)
+                                            radius: Math.min(DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.fieldRadius, width / 2, height / 2)
                                             border.width: Theme.outlineWidth
                                             border.color: appBorderColor
                                             opacity: appOpacity
@@ -1126,7 +1127,7 @@ BasePill {
                                             anchors.fill: parent
                                             visible: (rowAppIcon.visible || rowSteamIcon.visible || modelData.isQuickshell) && appHighlightActive
                                             color: "transparent"
-                                            radius: Math.min(Theme.cornerRadiusS, width / 2, height / 2)
+                                            radius: Math.min(DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.fieldRadius, width / 2, height / 2)
                                             border.width: Theme.outlineWidth
                                             border.color: focusedBorderColor
                                             z: 1
@@ -1177,7 +1178,7 @@ BasePill {
                                 }
 
                                 StyledText {
-                                    visible: (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || ((SettingsData.paperModeEnabled ?? false) && loadedIcons.length === 0)) && !loadedHasIcon
+                                    visible: (root.opt("showWorkspaceIndex") || root.opt("showWorkspaceName") || (DesignSystem.paper && loadedIcons.length === 0)) && !loadedHasIcon
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: root.getWorkspaceIndex(record, index)
                                     color: contentInk
@@ -1210,7 +1211,7 @@ BasePill {
                                             anchors.fill: parent
                                             visible: !modelData.isQuickshell && !modelData.isSteamApp && colAppIcon.status !== Image.Ready
                                             color: Theme.chipSurface
-                                            radius: Math.min(Theme.cornerRadiusS, width / 2, height / 2)
+                                            radius: Math.min(DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.fieldRadius, width / 2, height / 2)
                                             border.width: Theme.outlineWidth
                                             border.color: appBorderColor
                                             opacity: appOpacity
@@ -1228,7 +1229,7 @@ BasePill {
                                             anchors.fill: parent
                                             visible: !modelData.isQuickshell && modelData.isSteamApp && colSteamIcon.status !== Image.Ready
                                             color: Theme.chipSurface
-                                            radius: Math.min(Theme.cornerRadiusS, width / 2, height / 2)
+                                            radius: Math.min(DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.fieldRadius, width / 2, height / 2)
                                             border.width: Theme.outlineWidth
                                             border.color: appBorderColor
                                             opacity: appOpacity
@@ -1275,7 +1276,7 @@ BasePill {
                                             anchors.fill: parent
                                             visible: (colAppIcon.visible || colSteamIcon.visible || modelData.isQuickshell) && appHighlightActive
                                             color: "transparent"
-                                            radius: Math.min(Theme.cornerRadiusS, width / 2, height / 2)
+                                            radius: Math.min(DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.fieldRadius, width / 2, height / 2)
                                             border.width: Theme.outlineWidth
                                             border.color: focusedBorderColor
                                             z: 1

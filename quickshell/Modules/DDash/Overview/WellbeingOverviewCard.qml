@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 import qs.Modules.DDash.Wellbeing
@@ -39,17 +40,18 @@ Card {
         DIcon {
             anchors.verticalCenter: parent.verticalCenter
             name: "digital_wellbeing"
-            size: Theme.iconSizeMedium
-            color: root.accentColor
+            size: DesignSystem.tahoe ? Theme.iconSizeSmall : Theme.iconSizeMedium
+            color: DesignSystem.tahoe ? DesignSystem.textMuted : root.accentColor
         }
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - Theme.iconSizeMedium - parent.spacing
-            text: I18n.tr("Screen time", "dashboard card and settings card title, time spent in apps")
-            font.pixelSize: Theme.fontSizeMedium
-            font.weight: Theme.fontWeightMedium
-            color: root.contentColor
+            width: parent.width - (DesignSystem.tahoe ? Theme.iconSizeSmall : Theme.iconSizeMedium) - parent.spacing
+            text: DesignSystem.tahoe ? I18n.tr("Screen time", "dashboard card and settings card title, time spent in apps").toUpperCase() : I18n.tr("Screen time", "dashboard card and settings card title, time spent in apps")
+            font.pixelSize: DesignSystem.tahoe ? Math.max(10, Theme.fontSizeSmall - 1) : Theme.fontSizeMedium
+            font.weight: DesignSystem.tahoe ? Font.DemiBold : Theme.fontWeightMedium
+            font.letterSpacing: DesignSystem.tahoe ? 0.6 : 0
+            color: DesignSystem.tahoe ? DesignSystem.textMuted : root.contentColor
             elide: Text.ElideRight
         }
     }
@@ -61,8 +63,8 @@ Card {
         y: root.apps.length > 0 ? header.height + Theme.spacingXS : parent.height - height
         text: WellbeingService.formatDuration(root.today.active)
         font.pixelSize: root.wide ? Theme.fontSizeXXLarge : DashMetrics.tileValueSizeCompact
-        font.weight: Theme.fontWeightMedium
-        color: root.overLimit ? Theme.error : root.contentColor
+        font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightMedium
+        color: root.overLimit ? (DesignSystem.tahoe && DesignSystem.tahoeSemantic ? "#ff453a" : Theme.error) : (DesignSystem.tahoe ? DesignSystem.textColor : root.contentColor)
         elide: Text.ElideRight
     }
 
@@ -71,7 +73,7 @@ Card {
         anchors.right: parent.right
         anchors.top: value.bottom
         anchors.topMargin: Theme.spacingS
-        spacing: Theme.spacingXS
+        spacing: DesignSystem.tahoe ? 0 : Theme.spacingXS
         visible: root.apps.length > 0
 
         Repeater {
@@ -80,8 +82,19 @@ Card {
             Item {
                 id: appRow
                 required property var modelData
+                required property int index
                 width: parent.width
                 height: root.appRowHeight
+
+                Rectangle {
+                    visible: DesignSystem.tahoe && appRow.index < root.apps.length - 1
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.iconSizeMedium + Theme.spacingS
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: DesignSystem.dividerColor
+                }
 
                 CcAppIcon {
                     id: icon

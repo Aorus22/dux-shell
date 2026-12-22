@@ -11,6 +11,7 @@ CcTile {
     readonly property bool wifiConnecting: NetworkService.isConnecting && !NetworkService.ethernetConnected
 
     iconBlinking: NetworkService.isWifiConnecting
+    accentRole: "info"
     iconName: {
         if (NetworkService.wifiToggling)
             return "sync";

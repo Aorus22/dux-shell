@@ -3,6 +3,7 @@ import QtQuick.Window
 import qs.Common
 import qs.Modules.Settings
 import qs.Modules.Settings.Widgets
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -12,6 +13,7 @@ DFloatingWindow {
     signal ruleSubmitted
 
     objectName: "windowRuleModal"
+    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: editor.title
     minimumSize: Qt.size(Math.min(SettingsMetrics.formDialogWidth + Theme.spacingL * 2, Screen.width), Math.min(Math.round(Theme.fontSizeMedium * 52), Screen.height))
     maximumSize: minimumSize

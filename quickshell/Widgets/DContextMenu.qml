@@ -22,13 +22,13 @@ Item {
     property string layerNamespace: "dms:context-menu"
     property real menuMargin: Theme.spacingS
     property real minMenuWidth: Theme.fieldDefaultWidth
-    property real itemHeight: DCommon.Style.menuRowHeight
-    property real menuPadding: Theme.spacingXS
+    property real itemHeight: PopoutMetrics.menuItemHeight
+    property real menuPadding: PopoutMetrics.menuPadding
     property real itemIconSize: DCommon.Style.menuItemIconSize
     property real itemFontSize: Theme.fontSizeSmall
     property real itemPadding: Theme.spacingM
     property real itemSpacing: Theme.spacingM
-    property real itemRadius: Theme.cornerRadiusM
+    property real itemRadius: PopoutMetrics.menuItemRadius
     property bool keyboardNavigable: false
     property var transientSurfaceTracker: null
     property var targetScreen: null
@@ -43,7 +43,7 @@ Item {
     property bool keyboardNavigation: false
     readonly property alias contextWindow: menuWindow
     readonly property alias customContentItem: customContentLoader.item
-    readonly property bool blurActive: renderActive && openState && BlurService.enabled
+    readonly property bool blurActive: renderActive && openState && BlurService.enabled && PopoutMetrics.blurAllowed
 
     readonly property real maxMenuWidth: Math.max(0, (targetScreen?.width ?? Theme.launcherWidthMicro) - menuMargin * 2)
     readonly property real maxMenuHeight: Math.max(0, (targetScreen?.height ?? Theme.launcherHeightDefault) - menuMargin * 2)
@@ -90,7 +90,7 @@ Item {
         for (const menuItem of shown)
             h += itemHeightFor(menuItem);
         if (shown.length > 1)
-            h += (shown.length - 1) * Theme.groupedListGap;
+            h += (shown.length - 1) * PopoutMetrics.menuItemSpacing;
         return h;
     }
 
@@ -250,12 +250,13 @@ Item {
 
         WindowBlur {
             targetWindow: menuWindow
-            surfaceColor: menuContainer.color
+            blurEnabled: PopoutMetrics.blurAllowed
+            surfaceColor: PopoutMetrics.blurSurfaceColor
             blurX: root.blurActive ? menuContainer.x + openScaleTransform.origin.x * (1 - menuContainer.openScale) : 0
             blurY: root.blurActive ? menuContainer.y + openScaleTransform.origin.y * (1 - menuContainer.openScale) : 0
             blurWidth: root.blurActive ? menuContainer.width * menuContainer.openScale : 0
             blurHeight: root.blurActive ? menuContainer.height * menuContainer.openScale : 0
-            blurRadius: Theme.windowRadius * menuContainer.openScale
+            blurRadius: PopoutMetrics.clipRadius * menuContainer.openScale
         }
 
         MouseArea {
@@ -316,20 +317,19 @@ Item {
                 }
                 width: root.effectiveMenuWidth
                 height: root.effectiveMenuHeight
-                // [patch lokal] paper mode (labwc)
-                color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : Theme.readableSurface
-                radius: (SettingsData.paperModeEnabled ?? false) ? 0 : Theme.windowRadius
-                border.color: (SettingsData.paperModeEnabled ?? false) ? "transparent" : BlurService.borderColor
-                border.width: (SettingsData.paperModeEnabled ?? false) ? 0 : BlurService.borderWidth
+                color: PopoutMetrics.surfaceColor
+                radius: PopoutMetrics.surfaceRadius
+                border.color: PopoutMetrics.borderColor
+                border.width: PopoutMetrics.borderWidth
 
                 PaperSurface {
                     anchors.fill: parent
                     anchors.margins: -4
-                    visible: SettingsData.paperModeEnabled ?? false
+                    visible: PopoutMetrics.isPaper
                     seed: 83.6
-                    roughness: Math.min(4.5, SettingsData.paperTearRoughness ?? 5.0)
-                    grainStrength: SettingsData.paperGrain ?? 0.04
-                    showTape: SettingsData.paperShowTape ?? true
+                    roughness: Math.min(4.5, PopoutMetrics.paperRoughness)
+                    grainStrength: PopoutMetrics.paperGrain
+                    showTape: PopoutMetrics.paperShowTape
                     tapeCorner: "topRight"
                     z: -1
                 }
@@ -342,22 +342,22 @@ Item {
                     yScale: menuContainer.openScale
                 }
 
-                property real openScale: root.openState ? 1 : Theme.effectScaleCollapsed
+                property real openScale: root.openState ? 1 : PopoutMetrics.enterScale
 
                 Behavior on openScale {
                     NumberAnimation {
-                        duration: SettingsData.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                        duration: SettingsData.reduceMotion ? 0 : PopoutMetrics.menuAnimationDuration
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.expressiveCurves.expressiveDefaultSpatial
+                        easing.bezierCurve: PopoutMetrics.menuEnterCurve
                     }
                 }
 
                 Behavior on height {
                     enabled: root.openState
                     NumberAnimation {
-                        duration: SettingsData.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                        duration: SettingsData.reduceMotion ? 0 : PopoutMetrics.menuAnimationDuration
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.expressiveCurves.emphasizedDecel
+                        easing.bezierCurve: PopoutMetrics.menuResizeCurve
                     }
                 }
 
@@ -366,7 +366,7 @@ Item {
                     enabled: menuContainer.opacity > 0
                     NumberAnimation {
                         id: closeFade
-                        duration: SettingsData.reduceMotion ? 0 : Theme.shortDuration
+                        duration: SettingsData.reduceMotion ? 0 : PopoutMetrics.menuFadeDuration
                         easing.type: Theme.emphasizedEasing
                         onRunningChanged: {
                             if (!running && !root.openState)
@@ -379,17 +379,17 @@ Item {
                     anchors.fill: parent
                     z: -1
                     level: Theme.elevationLevel2
-                    targetRadius: parent.radius
+                    targetRadius: PopoutMetrics.clipRadius
                     targetColor: "transparent"
-                    shadowEnabled: Theme.elevationEnabled
+                    shadowEnabled: PopoutMetrics.shadowEnabled
                 }
 
                 // [patch lokal] snow glass (labwc)
                 SnowSurface {
                     anchors.fill: parent
                     z: 100
-                    visible: (SettingsData.snowGlassEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false) && root.renderActive
-                    cornerRadius: Theme.windowRadius
+                    visible: PopoutMetrics.snowGlassActive && root.renderActive
+                    cornerRadius: PopoutMetrics.clipRadius
                     seed: 88.9
                 }
 
@@ -406,7 +406,7 @@ Item {
                     Column {
                         id: menuColumn
                         width: menuFlickable.width
-                        spacing: Theme.groupedListGap
+                        spacing: PopoutMetrics.menuItemSpacing
 
                         Loader {
                             id: customContentLoader
@@ -444,7 +444,7 @@ Item {
                                     width: parent.width - Theme.spacingS * 2
                                     height: Theme.outlineWidth
                                     anchors.centerIn: parent
-                                    color: Theme.outlineHeavy
+                                    color: PopoutMetrics.menuSeparatorColor
                                 }
 
                                 Rectangle {
@@ -452,14 +452,17 @@ Item {
                                     readonly property bool selected: root.keyboardNavigation && root.selectedMenuIndex === menuItemDelegate.itemIndex
                                     readonly property bool destructive: menuItemDelegate.modelData?.isDestructive ?? false
                                     readonly property bool itemEnabled: menuItemDelegate.modelData?.enabled !== false
+                                    readonly property bool accentHighlight: PopoutMetrics.isTahoe && itemEnabled && !destructive && (selected || itemMouseArea.containsMouse)
                                     readonly property color contentColor: {
                                         if (!itemEnabled)
                                             return Theme.onSurface_38;
                                         if (destructive)
                                             return Theme.error;
-                                        return selected ? Theme.onTertiaryContainer : Theme.onSurface;
+                                        if (accentHighlight)
+                                            return Theme.onPrimary;
+                                        return selected ? PopoutMetrics.menuSelectedTextColor : Theme.onSurface;
                                     }
-                                    readonly property color iconColor: itemEnabled && !destructive && !selected ? Theme.onSurfaceVariant : contentColor
+                                    readonly property color iconColor: itemEnabled && !destructive && !selected && !accentHighlight ? Theme.onSurfaceVariant : contentColor
                                     visible: !menuItemDelegate.isSeparator && !menuItemDelegate.isComponent
                                     anchors.fill: parent
                                     anchors.leftMargin: menuItemDelegate.modelData?.indent ?? 0
@@ -469,7 +472,13 @@ Item {
                                             return "transparent";
                                         if (destructive)
                                             return selected ? Theme.errorSelected : itemMouseArea.containsMouse ? Theme.errorHover : "transparent";
-                                        return selected ? Theme.tertiaryContainer : itemMouseArea.pressed ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerPressed) : itemMouseArea.containsMouse ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : "transparent";
+                                        if (selected)
+                                            return PopoutMetrics.menuSelectedFill;
+                                        if (itemMouseArea.pressed)
+                                            return PopoutMetrics.menuPressedFill;
+                                        if (itemMouseArea.containsMouse)
+                                            return PopoutMetrics.menuHoverFill;
+                                        return "transparent";
                                     }
 
                                     Row {
@@ -491,7 +500,7 @@ Item {
                                             text: menuItemDelegate.modelData.text || ""
                                             font.pixelSize: root.itemFontSize
                                             color: menuRow.contentColor
-                                            font.weight: Theme.fontWeight
+                                            font.weight: (menuRow.selected || menuRow.accentHighlight) ? PopoutMetrics.menuSelectedFontWeight : PopoutMetrics.menuFontWeight
                                             anchors.verticalCenter: parent.verticalCenter
                                             elide: Text.ElideRight
                                             width: parent.width - (root.itemIconSize + root.itemSpacing) * (trailingIcon.visible ? 2 : 1)
@@ -511,6 +520,7 @@ Item {
 
                                     DRipple {
                                         id: menuItemRipple
+                                        enableRipple: PopoutMetrics.enableRipples
                                         rippleColor: menuRow.contentColor
                                         cornerRadius: root.itemRadius
                                     }

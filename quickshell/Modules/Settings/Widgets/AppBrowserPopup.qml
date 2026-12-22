@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Widgets
@@ -107,15 +108,15 @@ DFloatingWindow {
                         delegate: Rectangle {
                             width: appList.width
                             height: SettingsMetrics.rowMinHeight + Theme.spacingXS
-                            radius: Theme.cornerRadius
+                            radius: DesignSystem.navItemRadius
                             required property int index
                             required property var modelData
 
                             readonly property bool isSelected: root.keyboardNavigationActive && index === root.selectedIndex
 
-                            color: isSelected ? Theme.selectedContainer : appArea.containsMouse ? Theme.withAlpha(Theme.primary, 0.08) : Theme.floatingWindowNestedSurface
-                            border.color: isSelected ? Theme.primary : Theme.outlineMedium
-                            border.width: isSelected ? Theme.outlineWidthFocused : Theme.layerOutlineWidth
+                            color: isSelected ? DesignSystem.selectedFill : appArea.containsMouse ? DesignSystem.cardHover : DesignSystem.cardBg
+                            border.color: isSelected ? Theme.primary : DesignSystem.borderColor
+                            border.width: isSelected ? Theme.outlineWidthFocused : DesignSystem.borderWidth
 
                             Row {
                                 anchors.fill: parent
@@ -153,7 +154,7 @@ DFloatingWindow {
                                     StyledText {
                                         text: modelData.comment || modelData.genericName || ""
                                         font.pixelSize: Theme.fontSizeSmall
-                                        color: Theme.outline
+                                        color: DesignSystem.textMuted
                                         elide: Text.ElideRight
                                         width: parent.width
                                     }

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Modules.ControlCenter
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../DCommon/Common/FocusNavigation.js" as FocusNavigation
@@ -86,10 +87,10 @@ Item {
         anchors.centerIn: parent
         width: Math.min(root.panelWidth, root.width - Theme.spacingL * 2)
         height: column.implicitHeight + Theme.spacingL * 2
-        radius: Theme.windowRadius
+        radius: CcMetrics.isMaterial ? Theme.windowRadius : DesignSystem.dialogRadius
         color: CcMetrics.dialogColor
-        border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        border.width: CcMetrics.surfaceBorderWidth
+        border.color: CcMetrics.surfaceBorderColor
         opacity: root.shown ? 1 : 0
         scale: root.shown ? 1 : CcMetrics.popupEnterScale
 
@@ -167,8 +168,8 @@ Item {
                         width: parent.width
                         text: root.title
                         font.pixelSize: Theme.fontSizeLarge
-                        font.weight: Theme.fontWeightMedium
-                        color: Theme.surfaceText
+                        font.weight: CcMetrics.headerFontWeight
+                        color: CcMetrics.tileInactiveContent
                         elide: Text.ElideRight
                     }
 
@@ -176,7 +177,7 @@ Item {
                         width: parent.width
                         text: root.subtitle
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
+                        color: CcMetrics.tileInactiveSubtitle
                         elide: Text.ElideRight
                         visible: text !== ""
                     }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import qs.Common
+import qs.DCommon.Design
 import qs.Services
 import qs.Modules.SurfaceWidgets
 import "BarOutline.js" as BarOutline
@@ -44,7 +45,7 @@ Item {
             return 0;
         if (barWindow.flattenForMaximizedWindow && barWindow.hasMaximizedToplevel)
             return 0;
-        return Theme.windowRadius;
+        return DesignSystem.material ? Theme.windowRadius : DesignSystem.windowRadius;
     }
     readonly property bool motionRunning: motion.running
     readonly property alias leadingWing: leadingWing
@@ -52,7 +53,7 @@ Item {
 
     readonly property bool hasPerBarOverride: (barConfig?.shadowIntensity ?? 0) > 0
     readonly property var elevLevel: BarMetrics.elevationLevel
-    readonly property bool shadowEnabled: Theme.elevationEnabled && (SettingsData.barElevationEnabled ?? true)
+    readonly property bool shadowEnabled: !DesignSystem.paper && DesignSystem.elevationEnabled && Theme.elevationEnabled && (SettingsData.barElevationEnabled ?? true)
     readonly property string autoBarShadowDirection: isTop ? "top" : (isBottom ? "bottom" : (isLeft ? "left" : "right"))
     readonly property string globalShadowDirection: Theme.elevationLightDirection === "autoBar" ? autoBarShadowDirection : Theme.elevationLightDirection
     readonly property string perBarShadowDirectionMode: barConfig?.shadowDirectionMode ?? "inherit"
@@ -247,9 +248,12 @@ Item {
 
     Loader {
         id: border
-        readonly property real thickness: Theme.snap(Math.max(Theme.outlineWidth, barConfig?.borderThickness ?? Theme.outlineWidth), CompositorService.getScreenScale(root.barWindow.screen))
+        readonly property bool userBorder: barConfig?.borderEnabled ?? false
+        readonly property bool styleBorder: !userBorder && !DesignSystem.paper && !DesignSystem.material && DesignSystem.borderWidth > 0 && (barWindow._backgroundAlpha ?? 1) > 0
+        readonly property real thickness: Theme.snap(userBorder ? Math.max(Theme.outlineWidth, barConfig?.borderThickness ?? Theme.outlineWidth) : DesignSystem.borderWidth, CompositorService.getScreenScale(root.barWindow.screen))
         readonly property string colorKey: barConfig?.borderColor || "surfaceText"
         readonly property color baseColor: colorKey === "surfaceText" ? Theme.surfaceText : colorKey === "primary" ? Theme.primary : Theme.secondary
+        readonly property color effectiveStrokeColor: userBorder ? Theme.withAlpha(baseColor, barConfig?.borderOpacity ?? 1.0) : (DesignSystem.tahoe ? Theme.macGlassBorderColor : DesignSystem.borderColor)
         readonly property bool showFullBorder: (barConfig?.spacing ?? 4) > 0
         readonly property string path: BarOutline.borderPath({
             position: root.axis.edge,
@@ -281,13 +285,13 @@ Item {
         })
         z: 100
         anchors.fill: parent
-        active: barConfig?.borderEnabled ?? false
+        active: userBorder || styleBorder
         sourceComponent: Shape {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 fillColor: "transparent"
-                strokeColor: Theme.withAlpha(border.baseColor, barConfig?.borderOpacity ?? 1.0)
+                strokeColor: border.effectiveStrokeColor
                 strokeWidth: border.thickness
                 joinStyle: ShapePath.RoundJoin
                 capStyle: ShapePath.FlatCap

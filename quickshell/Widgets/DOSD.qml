@@ -152,8 +152,8 @@ PanelWindow {
 
     WindowBlur {
         targetWindow: root
-        // [patch lokal] clear-glass-surface v4
-        surfaceColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : root.surfaceColor, osdContainer.popupSurfaceAlpha)
+        blurEnabled: PopoutMetrics.blurAllowed
+        surfaceColor: osdContainer.osdSurfaceColor
         blurX: shadowBuffer
         blurY: shadowBuffer
         blurWidth: presented ? alignedWidth : 0
@@ -339,7 +339,7 @@ PanelWindow {
         scale: osdScaleSpring.value
 
         property bool childHovered: false
-        readonly property real popupSurfaceAlpha: Theme.popupTransparency
+        readonly property color osdSurfaceColor: Theme.clearGlassSurfaceActive ? Theme.clearGlassSurfaceColor : (PopoutMetrics.isMaterial ? Theme.withAlpha(root.surfaceColor, Theme.effectivePopupAlpha) : PopoutMetrics.solidSurfaceColor)
 
         ElevationShadow {
             id: bgShadowLayer
@@ -348,10 +348,10 @@ PanelWindow {
             level: Theme.elevationLevel2
             fallbackOffset: Theme.spacingXS
             targetRadius: root.surfaceRadius
-            targetColor: Theme.withAlpha(Theme.clearGlassSurfaceActive ? Theme.clearGlassBaseColor : root.surfaceColor, osdContainer.popupSurfaceAlpha)
-            borderColor: Theme.outlineVariant
-            borderWidth: 0
-            shadowEnabled: Theme.elevationEnabled && SettingsData.popoutElevationEnabled && Quickshell.env("DMS_DISABLE_LAYER") !== "true" && Quickshell.env("DMS_DISABLE_LAYER") !== "1"
+            targetColor: osdContainer.osdSurfaceColor
+            borderColor: PopoutMetrics.solidBorderColor
+            borderWidth: PopoutMetrics.solidBorderWidth
+            shadowEnabled: PopoutMetrics.shadowEnabled
         }
 
         MouseArea {

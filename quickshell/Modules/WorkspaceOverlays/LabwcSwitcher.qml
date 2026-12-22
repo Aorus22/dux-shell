@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import Quickshell
 import Quickshell.Wayland
 import qs.Common
@@ -134,7 +135,7 @@ Scope {
                 }
             }
 
-            BackgroundEffect.blurRegion: (switcherWindow.visible && switcherWindow.renderActive && Theme.blurLayersActive)
+            BackgroundEffect.blurRegion: (switcherWindow.visible && switcherWindow.renderActive && Theme.blurLayersActive && PopoutMetrics.blurAllowed)
                 ? blurRegion : null
 
             Region {
@@ -143,7 +144,7 @@ Scope {
                 y: stackContainer.y
                 width: switcherWindow.viewportWidth
                 height: switcherWindow.itemHeight
-                radius: 18
+                radius: PopoutMetrics.surfaceRadius
             }
 
             // Clicking outside the cards dismisses the switcher without changing focus.
@@ -249,16 +250,16 @@ Scope {
                                     // Standalone Material 3 + Liquid Glass card.
                                     Rectangle {
                                         anchors.fill: parent
-                                        radius: 18
-                                        color: tile.selected
+                                        radius: PopoutMetrics.surfaceRadius
+                                        color: !DesignSystem.material ? (tile.selected ? DesignSystem.cardBg : (tileMouse.containsMouse ? DesignSystem.cardHover : PopoutMetrics.solidSurfaceColor)) : tile.selected
                                             ? Theme.withAlpha(Theme.surfaceContainerHigh, Math.min(0.95, Theme.popupTransparency + 0.12))
                                             : (tileMouse.containsMouse
                                                 ? Theme.withAlpha(Theme.surfaceContainer, Math.min(0.92, Theme.popupTransparency + 0.06))
                                                 : Theme.withAlpha(Theme.surfaceContainer, Theme.popupTransparency))
                                         border.width: tile.selected ? 2 : 1
-                                        border.color: tile.selected
+                                        border.color: !DesignSystem.material ? (tile.selected ? DesignSystem.cardBg : (tileMouse.containsMouse ? DesignSystem.cardHover : PopoutMetrics.solidSurfaceColor)) : tile.selected
                                             ? Theme.primary
-                                            : Theme.withAlpha(Theme.outlineVariant, 0.7)
+                                            : PopoutMetrics.solidBorderColor
 
                                         // Subtle primary tint on the selected card.
                                         Rectangle {
@@ -307,8 +308,8 @@ Scope {
                                         y: cardHeader.y + cardHeader.height + 8
                                         width: parent.width - 20
                                         height: parent.height - y - 10
-                                        radius: 10
-                                        color: Theme.withAlpha(Theme.surfaceContainerLowest, 0.65)
+                                        radius: DesignSystem.cardRadius
+                                        color: DesignSystem.fieldBg
                                         border.width: 1
                                         border.color: Theme.withAlpha(Theme.outlineVariant, 0.35)
                                         clip: true
@@ -351,8 +352,8 @@ Scope {
                                             anchors.margins: 6
                                             width: badgeText.implicitWidth + 10
                                             height: 18
-                                            radius: 9
-                                            color: Theme.withAlpha(Theme.surfaceContainer, 0.88)
+                                            radius: DesignSystem.chipRadius
+                                            color: DesignSystem.cardBg
                                             border.width: 1
                                             border.color: Theme.withAlpha(Theme.outlineVariant, 0.6)
 

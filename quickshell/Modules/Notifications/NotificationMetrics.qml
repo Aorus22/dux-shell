@@ -3,12 +3,13 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.DCommon.Design
 
 Singleton {
     readonly property bool compact: SettingsData.notificationCompactMode
     readonly property real cardPadding: compact ? Theme.notificationCardPaddingCompact : Theme.notificationCardPadding
     readonly property real appIconSize: compact ? Theme.buttonHeightXXS : Theme.avatarSize
-    readonly property real appIconRadius: Theme.cornerRadiusM
+    readonly property real appIconRadius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.cardRadius
     readonly property var shortcutDashPattern: [2, 2]
     readonly property real shortcutTileWidth: Theme.buttonHeightM + Theme.spacingM
     readonly property real iconSpacing: compact ? Theme.spacingS : Theme.spacingM
@@ -21,8 +22,13 @@ Singleton {
     readonly property real railHeight: Theme.spacingXS
     readonly property real railStopSize: railHeight
     readonly property real contentSpacing: compact ? Theme.spacingXXS : Theme.notificationContentSpacing
-    readonly property real popupRadius: Theme.windowRadius
-    readonly property real menuRadius: Theme.cornerRadiusM
+    readonly property real popupRadius: DesignSystem.material ? Theme.windowRadius : DesignSystem.popupRadius
+    readonly property real menuRadius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.popupRadius
+    readonly property real cardOuterRadius: DesignSystem.groupedListOuterRadius
+    readonly property real cardInnerRadius: DesignSystem.groupedListInnerRadius
+    readonly property real cardGap: DesignSystem.groupedListGap
+    readonly property real cardBorderWidth: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+    readonly property color cardBorderColor: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
     readonly property real popupWidth: 400
     readonly property real popupMinWidth: 320
     readonly property real popupScreenRatio: 0.23

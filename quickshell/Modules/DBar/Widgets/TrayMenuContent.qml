@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.Common
 import qs.Modules.DBar
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -89,14 +90,14 @@ Item {
     Column {
         id: menuColumn
         width: root.width > 0 ? root.width : Theme.fieldDefaultWidth
-        spacing: 0
+        spacing: PopoutMetrics.menuItemSpacing
 
         Rectangle {
             visible: entryStack.count === 0
             width: parent.width
             height: BarMetrics.menuRowHeight
-            radius: Theme.cornerRadiusS
-            color: Theme.withAlpha(Theme.onSurface, visibilityToggleArea.pressed ? Theme.stateLayerPressed : visibilityToggleArea.containsMouse ? Theme.stateLayerHover : 0)
+            radius: PopoutMetrics.menuItemRadius
+            color: visibilityToggleArea.pressed ? PopoutMetrics.menuPressedFill : visibilityToggleArea.containsMouse ? PopoutMetrics.menuHoverFill : "transparent"
 
             StyledText {
                 anchors.left: parent.left
@@ -109,7 +110,8 @@ Item {
                     return itemTitle;
                 }
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceTextMedium
+                font.weight: PopoutMetrics.menuFontWeight
+                color: (PopoutMetrics.isTahoe && visibilityToggleArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted)
                 elide: Text.ElideMiddle
                 wrapMode: Text.NoWrap
                 maximumLineCount: 1
@@ -128,7 +130,7 @@ Item {
                     return isHidden ? "visibility" : "visibility_off";
                 }
                 size: Theme.iconSizeSmall
-                color: Theme.widgetTextColor
+                color: (PopoutMetrics.isTahoe && visibilityToggleArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.widgetTextColor : DesignSystem.textColor)
             }
 
             MouseArea {
@@ -158,15 +160,15 @@ Item {
             visible: entryStack.count === 0
             width: parent.width
             height: Theme.dividerWidth
-            color: Theme.outlineHeavy
+            color: PopoutMetrics.menuSeparatorColor
         }
 
         Rectangle {
             visible: entryStack.count > 0
             width: parent.width
             height: BarMetrics.menuRowHeight
-            radius: Theme.cornerRadiusS
-            color: Theme.withAlpha(Theme.onSurface, backArea.pressed ? Theme.stateLayerPressed : backArea.containsMouse ? Theme.stateLayerHover : 0)
+            radius: PopoutMetrics.menuItemRadius
+            color: backArea.pressed ? PopoutMetrics.menuPressedFill : backArea.containsMouse ? PopoutMetrics.menuHoverFill : "transparent"
 
             Row {
                 anchors.left: parent.left
@@ -177,14 +179,15 @@ Item {
                 DIcon {
                     name: "arrow_back"
                     size: Theme.iconSizeSmall
-                    color: Theme.widgetTextColor
+                    color: (PopoutMetrics.isTahoe && backArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.widgetTextColor : DesignSystem.textColor)
                     anchors.verticalCenter: parent.verticalCenter
                 }
 
                 StyledText {
                     text: I18n.tr("Back")
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.widgetTextColor
+                    font.weight: PopoutMetrics.menuFontWeight
+                    color: (PopoutMetrics.isTahoe && backArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.widgetTextColor : DesignSystem.textColor)
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
@@ -202,7 +205,7 @@ Item {
             visible: entryStack.count > 0
             width: parent.width
             height: Theme.dividerWidth
-            color: Theme.outlineHeavy
+            color: PopoutMetrics.menuSeparatorColor
         }
 
         Repeater {
@@ -212,14 +215,18 @@ Item {
                 id: menuEntryDelegate
                 required property var modelData
                 readonly property var menuEntry: modelData
+                readonly property bool rowHovered: !menuEntry?.isSeparator && (menuEntry?.enabled !== false) && entryItemArea.containsMouse
+                readonly property color rowInk: (PopoutMetrics.isTahoe && rowHovered) ? PopoutMetrics.menuSelectedTextColor : ((menuEntry?.enabled !== false) ? DesignSystem.textColor : DesignSystem.textMuted)
 
                 width: menuColumn.width
                 height: menuEntry?.isSeparator ? Theme.dividerWidth : BarMetrics.menuRowHeight
-                radius: menuEntry?.isSeparator ? 0 : Theme.cornerRadiusS
+                radius: menuEntry?.isSeparator ? 0 : PopoutMetrics.menuItemRadius
                 color: {
                     if (menuEntry?.isSeparator)
-                        return Theme.outlineHeavy;
-                    return Theme.withAlpha(Theme.onSurface, entryItemArea.pressed ? Theme.stateLayerPressed : entryItemArea.containsMouse ? Theme.stateLayerHover : 0);
+                        return PopoutMetrics.menuSeparatorColor;
+                    if (menuEntry?.enabled === false)
+                        return "transparent";
+                    return entryItemArea.pressed ? PopoutMetrics.menuPressedFill : entryItemArea.containsMouse ? PopoutMetrics.menuHoverFill : "transparent";
                 }
 
                 MouseArea {
@@ -259,17 +266,17 @@ Item {
                         Layout.preferredHeight: Theme.iconSizeSmall
                         Layout.alignment: Qt.AlignVCenter
                         visible: menuEntry?.buttonType !== undefined && menuEntry.buttonType !== 0
-                        radius: menuEntry?.buttonType === 2 ? Theme.cornerRadiusFull : Theme.cornerRadiusXXS
-                        border.width: Theme.outlineWidth
-                        border.color: Theme.outline
+                        radius: menuEntry?.buttonType === 2 ? Theme.cornerRadiusFull : (DesignSystem.material ? Theme.cornerRadiusXXS : Math.min(DesignSystem.badgeRadius, 4))
+                        border.width: DesignSystem.borderWidth
+                        border.color: menuEntryDelegate.rowHovered && PopoutMetrics.isTahoe ? menuEntryDelegate.rowInk : DesignSystem.borderStrong
                         color: "transparent"
 
                         Rectangle {
                             anchors.centerIn: parent
                             width: parent.width - Theme.spacingXS - Theme.spacingXXS
                             height: parent.height - Theme.spacingXS - Theme.spacingXXS
-                            radius: menuEntry?.buttonType === 2 ? Theme.cornerRadiusFull : Theme.cornerRadiusXXS
-                            color: Theme.primary
+                            radius: menuEntry?.buttonType === 2 ? Theme.cornerRadiusFull : (DesignSystem.material ? Theme.cornerRadiusXXS : Math.min(DesignSystem.badgeRadius, 3))
+                            color: (PopoutMetrics.isTahoe && menuEntryDelegate.rowHovered) ? menuEntryDelegate.rowInk : DesignSystem.accentColor
                             visible: menuEntry?.checkState === 2
                         }
 
@@ -277,7 +284,7 @@ Item {
                             anchors.centerIn: parent
                             name: "check"
                             size: Theme.iconSizeSmall - Theme.spacingXS - Theme.spacingXXS
-                            color: Theme.primaryText
+                            color: (PopoutMetrics.isTahoe && menuEntryDelegate.rowHovered) ? DesignSystem.accentColor : DesignSystem.onAccentColor
                             visible: menuEntry?.buttonType === 1 && menuEntry?.checkState === 2
                         }
                     }
@@ -301,7 +308,8 @@ Item {
                     StyledText {
                         text: menuEntry?.text || ""
                         font.pixelSize: Theme.fontSizeSmall
-                        color: (menuEntry?.enabled !== false) ? Theme.surfaceText : Theme.surfaceTextMedium
+                        font.weight: PopoutMetrics.menuFontWeight
+                        color: menuEntryDelegate.rowInk
                         elide: Text.ElideRight
                         Layout.alignment: Qt.AlignVCenter
                         Layout.fillWidth: true
@@ -319,7 +327,7 @@ Item {
                             anchors.centerIn: parent
                             name: "chevron_right"
                             size: Theme.iconSizeSmall - 2
-                            color: Theme.widgetTextColor
+                            color: menuEntryDelegate.rowInk
                         }
                     }
                 }

@@ -186,7 +186,6 @@ DModal {
     closeOnEscapeKey: busyStatus !== "loading"
     closeOnBackgroundClick: busyStatus !== "loading"
     modalHeight: contentLoader.item ? contentLoader.item.implicitHeight + Theme.spacingM * 2 : 160
-    enableShadow: true
     shouldHaveFocus: true
     onBackgroundClicked: _activate(0)
     onOpened: {

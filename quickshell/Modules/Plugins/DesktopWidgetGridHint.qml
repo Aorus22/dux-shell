@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets
 
@@ -10,7 +11,7 @@ Rectangle {
 
     width: helperRow.implicitWidth + Theme.spacingM * 2
     height: Theme.buttonHeightXS
-    radius: Theme.cornerRadius
+    radius: DesignSystem.cardRadius
     color: Theme.hostSurface
 
     Row {

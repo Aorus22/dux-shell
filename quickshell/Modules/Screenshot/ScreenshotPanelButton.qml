@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.DCommon.Widgets as DCommon
 
@@ -21,7 +22,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.pill ? 12 : width / 2
+        radius: DesignSystem.material ? (root.pill ? 12 : width / 2) : DesignSystem.controlRadiusFor(height, !root.pill)
         color: root.highlighted ? Theme.primary
             : root.active ? Theme.withAlpha(Theme.primary, 0.22)
             : mouse.containsMouse ? Theme.withAlpha(Theme.surfaceText, 0.08)

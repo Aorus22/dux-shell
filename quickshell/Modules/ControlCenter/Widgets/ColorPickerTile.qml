@@ -11,6 +11,7 @@ CcTile {
     title: I18n.tr("Color Picker")
     subtitle: I18n.tr("Choose color", "color picker title")
     opensPage: true
+    accentRole: "tertiary"
 
     onClicked: host?.colorPickerRequested()
     expandedContent: Component {

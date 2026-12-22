@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.DCommon.Design
 import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
@@ -55,7 +56,7 @@ SettingsRow {
 
                 width: (parent.width - Theme.spacingS * (swatches.count - 1)) / swatches.count
                 height: Theme.listItemHeight + Theme.spacingXS
-                radius: Theme.cornerRadius
+                radius: DesignSystem.controlRadiusFor(height, false)
                 color: root.colorMode === modelData.id ? Theme.primarySelected : SettingsMetrics.controlColor
                 border.color: root.colorMode === modelData.id ? Theme.primary : Theme.withAlpha(Theme.primary, 0)
                 border.width: Theme.outlineWidthFocused

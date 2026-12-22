@@ -105,6 +105,12 @@ QtObject {
     readonly property Component colorPickerTile: Component {
         ColorPickerTile {}
     }
+    readonly property Component materialUserTile: Component {
+        MaterialUserTile {}
+    }
+    readonly property Component materialActionTile: Component {
+        MaterialActionTile {}
+    }
     readonly property Component userTile: Component {
         UserTile {}
     }
@@ -171,12 +177,12 @@ QtObject {
         case "colorPicker":
             return colorPickerTile;
         case "user":
-            return userTile;
+            return CcMetrics.isMaterial ? materialUserTile : userTile;
         case "lock":
         case "power":
         case "settings":
         case "edit":
-            return actionTile;
+            return CcMetrics.isMaterial ? materialActionTile : actionTile;
         case "runningApps":
             return runningAppsTile;
         case "quickTiles":

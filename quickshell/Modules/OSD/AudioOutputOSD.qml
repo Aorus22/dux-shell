@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -14,6 +15,8 @@ DOSD {
 
     osdWidth: Math.min(Math.max(120, Theme.buttonHeightS + textMetrics.width + Theme.spacingS * 4), screenWidth - Theme.spacingM * 2)
     osdHeight: Theme.osdHeight
+    surfaceColor: DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg
+    surfaceRadius: DesignSystem.pillControls ? Theme.fullRadius(alignedWidth, alignedHeight) : DesignSystem.popupRadius
     autoHideInterval: 2500
     enableMouseInteraction: false
 
@@ -59,8 +62,8 @@ DOSD {
             anchors.verticalCenter: parent.verticalCenter
             text: root.deviceName
             font.pixelSize: Theme.fontSizeMedium
-            font.weight: Theme.fontWeightMedium
-            color: Theme.surfaceText
+            font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+            color: DesignSystem.textColor
             elide: Text.ElideRight
         }
     }

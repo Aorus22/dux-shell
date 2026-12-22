@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.Modules.DBar
 
 Grid {
@@ -71,12 +72,10 @@ Grid {
                 anchors.fill: parent
                 style: root.bar ? BarMetrics.widgetStyle(root.bar.barConfig) : "pills"
                 pressed: itemArea.pressed
-                radiusOverride: root.bar ? -1 : Theme.fullRadius(width, height)
-                color: itemArea.pressed
-                    ? Theme.withAlpha(root.bar ? Theme.onSurface : Theme.surfaceText, Theme.stateLayerPressed)
-                    : (itemArea.containsMouse ? (root.bar ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : Theme.surfaceTextHover) : "transparent")
-                border.width: popupDragHandler.dragging ? Theme.outlineWidthFocused : 0
-                border.color: Theme.primary
+                radiusOverride: root.bar ? -1 : DesignSystem.controlRadiusFor(Math.min(width, height), DesignSystem.pillControls)
+                color: itemArea.pressed ? PopoutMetrics.menuPressedFill : (itemArea.containsMouse ? PopoutMetrics.menuHoverFill : "transparent")
+                border.width: popupDragHandler.dragging ? DesignSystem.focusedBorderWidth : 0
+                border.color: DesignSystem.accentColor
                 opacity: popupDragHandler.dragging ? 0.8 : 1.0
             }
 

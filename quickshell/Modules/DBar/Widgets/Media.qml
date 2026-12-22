@@ -5,6 +5,7 @@ import qs.Common
 import qs.Modules.DBar
 import qs.Modules.Plugins
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../Common/LyricLayout.js" as LyricLayout
@@ -177,7 +178,7 @@ BasePill {
     component CoverArt: ClippingRectangle {
         width: root.badgeSize
         height: root.badgeSize
-        radius: Theme.cornerRadiusXS
+        radius: DesignSystem.material ? Theme.cornerRadiusXS : Math.min(DesignSystem.fieldRadius, width / 2)
         color: "transparent"
         visible: root.hasCoverArt
 
@@ -222,8 +223,8 @@ BasePill {
             buttonSize: parent.width
             iconSize: 14 * root.contentScale
             radius: {
-                if (!Theme.shapeMorph)
-                    return Theme.cornerRadiusS;
+                if (!DesignSystem.shapeMorph)
+                    return DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.controlRadiusFor(height, DesignSystem.pillControls);
                 if (pressed)
                     return Theme.cornerRadiusXS;
                 return checked ? Theme.cornerRadiusFull : Theme.cornerRadiusS;
@@ -426,7 +427,7 @@ BasePill {
                     Rectangle {
                         width: BarMetrics.mediaControlSize * root.contentScale
                         height: BarMetrics.mediaControlSize * root.contentScale
-                        radius: Theme.cornerRadiusFull
+                        radius: DesignSystem.controlRadiusFor(height, DesignSystem.pillControls)
                         anchors.verticalCenter: parent.verticalCenter
                         color: "transparent"
                         visible: root.playerAvailable
@@ -454,7 +455,7 @@ BasePill {
                     Rectangle {
                         width: BarMetrics.mediaControlSize * root.contentScale
                         height: BarMetrics.mediaControlSize * root.contentScale
-                        radius: Theme.cornerRadiusFull
+                        radius: DesignSystem.controlRadiusFor(height, DesignSystem.pillControls)
                         anchors.verticalCenter: parent.verticalCenter
                         color: "transparent"
                         visible: playerAvailable

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.DCommon.Design
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
@@ -16,7 +17,7 @@ ClippingRectangle {
     property bool disposed: false
     property color iconColor: Theme.primary
 
-    radius: Theme.cornerRadiusS
+    radius: DesignSystem.chipRadius
     color: "transparent"
     antialiasing: true
 

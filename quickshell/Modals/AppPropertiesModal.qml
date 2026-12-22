@@ -6,6 +6,7 @@ import Quickshell.Widgets
 import qs.Common
 import qs.Services
 import qs.DCommon.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.Settings.Widgets
 import qs.Widgets
@@ -13,10 +14,10 @@ import qs.Widgets
 DFloatingWindow {
     id: root
 
-    // Match DMS Settings window surface (Liquid Glass / translucent blur or solid Material 3)
-    surfaceColor: SettingsData.blurEnabled
-        ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(Theme.floatingWindowSurface, SettingsData.glassWindowOpacity ?? 0.80))
-        : Theme.floatingWindowSurface
+    // Match DMS Settings window surface (Liquid Glass / translucent blur on Tahoe/Material, solid on Adwaita/Paper)
+    surfaceColor: SettingsData.blurEnabled && !DesignSystem.adwaita && !DesignSystem.paper
+        ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg, SettingsData.glassWindowOpacity ?? 0.80))
+        : (DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg)
 
     property string appId: ""
     property string appName: ""
@@ -60,7 +61,7 @@ DFloatingWindow {
     property bool editStartupNotify: false
     property bool editNoDisplay: false
 
-    readonly property bool isTahoe: Theme.macTahoeActive
+    readonly property bool isTahoe: DesignSystem.tahoe
     readonly property bool isBusy: state === "loading" || state === "saving"
     readonly property bool isDirty: state === "ready" && (
         nameRow.value.trim() !== origName
@@ -279,14 +280,16 @@ DFloatingWindow {
             fieldHeight: Theme.buttonHeightS
             topPadding: 4
             bottomPadding: 4
-            cornerRadius: root.isTahoe ? 8 : Theme.cornerRadiusS
-            backgroundColor: root.isTahoe
-                ? Qt.rgba(Theme.surfaceText.r, Theme.surfaceText.g, Theme.surfaceText.b, 0.045)
-                : SettingsMetrics.controlColor
-            normalBorderColor: root.isTahoe ? Theme.macGlassBorderColor : Theme.outlineVariant
-            focusedBorderColor: Theme.primary
-            borderWidth: 1
-            focusedBorderWidth: 1.5
+            cornerRadius: DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.fieldRadius
+            backgroundColor: DesignSystem.material
+                ? SettingsMetrics.controlColor
+                : DesignSystem.fieldBg
+            normalBorderColor: DesignSystem.material
+                ? Theme.outlineVariant
+                : (DesignSystem.paper ? DesignSystem.borderStrong : (root.isTahoe && DesignSystem.tahoeTinted ? Theme.macGlassBorderColor : DesignSystem.borderColor))
+            focusedBorderColor: DesignSystem.focusedBorderColor
+            borderWidth: DesignSystem.material ? 1 : DesignSystem.borderWidth
+            focusedBorderWidth: DesignSystem.focusedBorderWidth
             isError: fieldRow.isError
             font.family: fieldRow.monospace ? "monospace" : Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
@@ -437,8 +440,21 @@ DFloatingWindow {
             anchors.right: parent.right
             controls: windowControls
             title: root.title
+            titleFontSize: SettingsMetrics.headerTitleSize
+            titleWeight: SettingsMetrics.headerTitleWeight
+            titleAlignment: SettingsMetrics.headerTitleAlignment
+            verticalPadding: SettingsMetrics.headerVerticalPadding
             closeEnabled: !root.isBusy
             onCloseRequested: root.requestClose()
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: DesignSystem.dividerWidth
+                visible: DesignSystem.adwaita || DesignSystem.paper
+                color: DesignSystem.dividerColor
+            }
         }
 
         // Clean App Header (blends directly into the window surface — no double-bordered box)
@@ -489,8 +505,8 @@ DFloatingWindow {
                         text: root.effectiveName || I18n.tr("Application")
                         textFormat: Text.PlainText
                         font.pixelSize: Theme.fontSizeLarge
-                        font.weight: Font.DemiBold
-                        color: Theme.surfaceText
+                        font.weight: DesignSystem.headerFontWeight
+                        color: DesignSystem.textColor
                         elide: Text.ElideRight
                     }
 
@@ -501,10 +517,12 @@ DFloatingWindow {
                         Rectangle {
                             width: sourceBadgeText.implicitWidth + 14
                             height: 22
-                            radius: height / 2
+                            radius: DesignSystem.material ? height / 2 : DesignSystem.badgeRadius
                             color: root.isTahoe
-                                ? Theme.withAlpha(Theme.primary, 0.15)
-                                : Style.secondaryContainer
+                                ? Theme.withAlpha(DesignSystem.accentColor, 0.15)
+                                : (DesignSystem.material ? Style.secondaryContainer : DesignSystem.controlFill)
+                            border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+                            border.width: DesignSystem.paper ? 1 : 0
 
                             StyledText {
                                 id: sourceBadgeText
@@ -512,8 +530,8 @@ DFloatingWindow {
                                 text: root.sourceLabel
                                 textFormat: Text.PlainText
                                 font.pixelSize: Theme.fontSizeSmall - 1
-                                font.weight: Theme.fontWeightMedium
-                                color: root.isTahoe ? Theme.primary : Style.onSecondaryContainer
+                                font.weight: DesignSystem.controlFontWeight
+                                color: root.isTahoe ? DesignSystem.accentColor : (DesignSystem.material ? Style.onSecondaryContainer : DesignSystem.textColor)
                             }
                         }
 
@@ -521,12 +539,12 @@ DFloatingWindow {
                             visible: root.state === "ready"
                             width: scopeBadgeText.implicitWidth + 14
                             height: 22
-                            radius: height / 2
+                            radius: DesignSystem.material ? height / 2 : DesignSystem.badgeRadius
                             color: root.isUserOverride
-                                ? (root.isTahoe ? Theme.withAlpha(Theme.tertiary, 0.16) : Style.tertiaryContainer)
-                                : (root.isTahoe
-                                    ? Qt.rgba(Theme.surfaceText.r, Theme.surfaceText.g, Theme.surfaceText.b, 0.08)
-                                    : Theme.surfaceContainerHighest)
+                                ? (DesignSystem.material ? Style.tertiaryContainer : Theme.withAlpha(Theme.tertiary, 0.16))
+                                : (DesignSystem.material ? Theme.surfaceContainerHighest : DesignSystem.controlFill)
+                            border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
+                            border.width: DesignSystem.paper ? 1 : 0
 
                             StyledText {
                                 id: scopeBadgeText
@@ -536,10 +554,10 @@ DFloatingWindow {
                                     : (root.isUserFile ? I18n.tr("User Entry") : I18n.tr("System Entry"))
                                 textFormat: Text.PlainText
                                 font.pixelSize: Theme.fontSizeSmall - 1
-                                font.weight: Theme.fontWeightMedium
+                                font.weight: DesignSystem.controlFontWeight
                                 color: root.isUserOverride
-                                    ? (root.isTahoe ? Theme.tertiary : Style.onTertiaryContainer)
-                                    : Theme.surfaceVariantText
+                                    ? (DesignSystem.material ? Style.onTertiaryContainer : Theme.tertiary)
+                                    : (DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted)
                             }
                         }
 

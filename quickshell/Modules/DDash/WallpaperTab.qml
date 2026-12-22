@@ -6,6 +6,7 @@ import qs.Common
 import qs.Services
 import qs.Modals.FileBrowser
 import qs.DCommon.FileBrowser as FB
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.ControlCenter.Widgets
@@ -595,9 +596,9 @@ Item {
                         id: wallpaperCard
                         anchors.fill: parent
                         anchors.margins: Theme.spacingXS
-                        color: Theme.foregroundColor(Theme.cardSurface, Theme.isFloatingWindow(root))
-                        border.width: Theme.layerOutlineWidth
-                        border.color: Theme.outlineMedium
+                        color: DashMetrics.cardColor
+                        border.width: DashMetrics.cardBorderWidth
+                        border.color: DashMetrics.cardBorderColor
                         radius: DashMetrics.wallpaperThumbRadius
 
                         ClippingRectangle {
@@ -1022,7 +1023,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: DashMetrics.wallpaperOverlayBottomMargin
-        radius: Theme.cornerRadiusM
+        radius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.popupRadius
         sourceItem: contentColumn
     }
 
@@ -1030,10 +1031,10 @@ Item {
         id: pageJumpPopup
         width: DashMetrics.pageJumpWidth
         height: jumpColumn.height + Theme.spacingM * 2
-        color: Theme.nestedSurface
-        border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
-        radius: Theme.cornerRadiusM
+        color: DesignSystem.material ? Theme.nestedSurface : DesignSystem.popupBg
+        border.width: DashMetrics.cardBorderWidth
+        border.color: DashMetrics.cardBorderColor
+        radius: DesignSystem.material ? Theme.cornerRadiusM : DesignSystem.popupRadius
         visible: false
         z: DashMetrics.overlayZ + 1
         anchors.horizontalCenter: parent.horizontalCenter

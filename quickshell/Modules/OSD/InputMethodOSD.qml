@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -20,6 +21,8 @@ DOSD {
 
     osdWidth: Math.min(screenWidth - Theme.spacingM * 2, Math.max(180, horizontalPadding * 2 + Theme.buttonHeightS + itemSpacing + labelWidth + Theme.spacingM * 2))
     osdHeight: Theme.osdHeight
+    surfaceColor: DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg
+    surfaceRadius: DesignSystem.pillControls ? Theme.fullRadius(alignedWidth, alignedHeight) : DesignSystem.popupRadius
     autoHideInterval: 2000
     enableMouseInteraction: false
 
@@ -77,8 +80,8 @@ DOSD {
                 Layout.alignment: Qt.AlignVCenter
                 text: root.imLabel
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                color: DesignSystem.textColor
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }

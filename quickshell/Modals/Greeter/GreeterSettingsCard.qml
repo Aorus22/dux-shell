@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Rectangle {
@@ -14,16 +15,16 @@ Rectangle {
     readonly property real iconContainerSize: Math.round(Theme.iconSize * 1.5)
 
     height: Math.round(Theme.fontSizeMedium * 4.5)
-    radius: Theme.cornerRadius
-    color: Theme.floatingWindowNestedSurface
-    border.width: Theme.layerOutlineWidth
-    border.color: Theme.outlineMedium
+    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+    color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.cardBg
+    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
 
     Rectangle {
         anchors.fill: parent
         radius: parent.radius
-        color: Theme.primary
-        opacity: mouseArea.containsMouse ? 0.12 : 0
+        color: DesignSystem.material ? Theme.primary : DesignSystem.textColor
+        opacity: mouseArea.containsMouse ? (DesignSystem.material ? 0.12 : DesignSystem.stateLayerHover) : 0
     }
 
     Row {
@@ -36,15 +37,15 @@ Rectangle {
         Rectangle {
             width: root.iconContainerSize
             height: root.iconContainerSize
-            radius: Math.round(root.iconContainerSize * 0.28)
-            color: Theme.primary
+            radius: DesignSystem.material ? Math.round(root.iconContainerSize * 0.28) : DesignSystem.controlRadiusFor(root.iconContainerSize, false)
+            color: DesignSystem.accentColor
             anchors.verticalCenter: parent.verticalCenter
 
             DIcon {
                 anchors.centerIn: parent
                 name: root.iconName
                 size: Theme.iconSize - 4
-                color: Theme.primaryText
+                color: DesignSystem.material ? Theme.primaryText : DesignSystem.onAccentColor
             }
         }
 
@@ -56,14 +57,14 @@ Rectangle {
             StyledText {
                 text: root.title
                 font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.weight: DesignSystem.controlFontWeight
+                color: DesignSystem.textColor
             }
 
             StyledText {
                 text: root.description
                 font.pixelSize: Theme.fontSizeXSmall
-                color: Theme.surfaceVariantText
+                color: DesignSystem.material ? Theme.surfaceVariantText : DesignSystem.textMuted
                 width: parent.width
                 elide: Text.ElideRight
             }

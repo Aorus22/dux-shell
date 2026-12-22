@@ -530,7 +530,7 @@ FocusScope {
         joined: root.editRoom === 0
         above: root.stripAbove
         // Joined, the popout host paints the surface under the strip.
-        backgroundColor: joined ? "transparent" : Theme.foregroundColor(Theme.cardSurface)
+        backgroundColor: joined ? "transparent" : (CcMetrics.isMaterial ? Theme.foregroundColor(Theme.cardSurface) : CcMetrics.dialogColor)
         cornerRadii: root.surfaceCornerRadii
         opacity: body.opacity
         canUndo: root.canUndo

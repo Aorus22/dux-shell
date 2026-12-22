@@ -7,6 +7,7 @@ import Quickshell.Services.UPower
 import qs.Common
 import qs.Modules.Settings.Widgets
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Item {
@@ -26,7 +27,7 @@ Item {
                 value: root.formatPercent(health),
                 icon: "ecg_heart",
                 ratio: health / 100,
-                color: health < 80 ? Theme.error : Theme.onSurface
+                color: health < 80 ? Theme.error : DesignSystem.textColor
             });
         if (history.temperature !== 0)
             values.push({
@@ -34,7 +35,7 @@ Item {
                 value: Math.round(history.temperature) + "°C",
                 icon: "device_thermostat",
                 ratio: -1,
-                color: Theme.onSurface
+                color: DesignSystem.textColor
             });
         if (BatteryService.batteryCapacity > 0)
             values.push({
@@ -42,7 +43,7 @@ Item {
                 value: root.formatCapacity(BatteryService.batteryCapacity),
                 icon: "battery_full",
                 ratio: -1,
-                color: Theme.onSurface
+                color: DesignSystem.textColor
             });
         if (Math.abs(BatteryService.signedChangeRate) > 0.05)
             values.push({
@@ -50,12 +51,17 @@ Item {
                 value: (BatteryService.signedChangeRate > 0 ? "+" : "") + BatteryService.signedChangeRate.toFixed(1) + " W",
                 icon: "electrical_services",
                 ratio: -1,
-                color: Theme.onSurface
+                color: DesignSystem.textColor
             });
         return values;
     }
     readonly property bool levelLow: BatteryService.isLowBattery && !BatteryService.isCharging
-    readonly property color levelColor: levelLow ? Theme.error : Theme.onSurface
+    readonly property color levelColor: levelLow ? Theme.error : DesignSystem.textColor
+    readonly property color sectionTitleColor: DesignSystem.material ? Theme.primary : (DesignSystem.tahoe ? (DesignSystem.tahoeSemantic ? DesignSystem.textColor : DesignSystem.accentColor) : (DesignSystem.paper ? DesignSystem.textMuted : DesignSystem.textColor))
+    readonly property color cardSurfaceColor: DesignSystem.material ? Theme.foregroundColor(Theme.cardSurface, false) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.cardBg)
+    readonly property color cardBorderColor: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.tahoe ? Theme.macGlassBorderColor : DesignSystem.borderColor)
+    readonly property real cardBorderWidth: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
+    readonly property color statIconColor: DesignSystem.tahoeSemantic ? DesignSystem.textMuted : Theme.primary
     readonly property string timeInfo: {
         if (!BatteryService.batteryAvailable)
             return PowerProfileWatcher.available ? I18n.tr("Power profile management available") : I18n.tr("power-profiles-daemon not available");
@@ -193,6 +199,9 @@ Item {
                 width: parent.width
                 height: heroRow.implicitHeight + pad * 2
                 restRadius: Theme.cornerRadiusL
+                color: root.cardSurfaceColor
+                border.width: root.cardBorderWidth
+                border.color: root.cardBorderColor
 
                 Row {
                     id: heroRow
@@ -235,7 +244,7 @@ Item {
                             text: root.timeInfo
                             visible: text !== ""
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.onSurfaceVariant
+                            color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -253,26 +262,52 @@ Item {
                 }
             }
 
-            Row {
-                id: statsRow
+            Item {
                 width: parent.width
-                spacing: Theme.groupedListGap
+                height: statsRow.implicitHeight
                 visible: BatteryService.batteryAvailable && root.stats.length > 0
 
-                Repeater {
-                    model: root.stats
+                Rectangle {
+                    visible: DesignSystem.paper
+                    z: -2
+                    x: DesignSystem.shadowOffsetX
+                    y: DesignSystem.shadowOffsetY
+                    width: parent.width
+                    height: parent.height
+                    radius: DesignSystem.groupedListOuterRadius
+                    color: DesignSystem.shadowColor
+                }
 
-                    StatTile {
-                        required property var modelData
-                        required property int index
-                        width: (statsRow.width - statsRow.spacing * (root.stats.length - 1)) / root.stats.length
-                        label: modelData.label
-                        value: modelData.value
-                        iconName: modelData.icon
-                        ratio: modelData.ratio
-                        valueColor: modelData.color
-                        first: index === 0
-                        last: index === root.stats.length - 1
+                Rectangle {
+                    visible: !DesignSystem.material && DesignSystem.groupedListDivider
+                    z: -1
+                    anchors.fill: parent
+                    radius: DesignSystem.groupedListOuterRadius
+                    color: root.cardSurfaceColor
+                    border.width: root.cardBorderWidth
+                    border.color: root.cardBorderColor
+                }
+
+                Row {
+                    id: statsRow
+                    width: parent.width
+                    spacing: DesignSystem.groupedListGap
+
+                    Repeater {
+                        model: root.stats
+
+                        StatTile {
+                            required property var modelData
+                            required property int index
+                            width: (statsRow.width - statsRow.spacing * (root.stats.length - 1)) / root.stats.length
+                            label: modelData.label
+                            value: modelData.value
+                            iconName: modelData.icon
+                            ratio: modelData.ratio
+                            valueColor: modelData.color
+                            first: index === 0
+                            last: index === root.stats.length - 1
+                        }
                     }
                 }
             }
@@ -281,6 +316,9 @@ Item {
                 width: parent.width
                 height: profileColumn.implicitHeight + pad * 2
                 restRadius: Theme.cornerRadiusL
+                color: root.cardSurfaceColor
+                border.width: root.cardBorderWidth
+                border.color: root.cardBorderColor
                 visible: PowerProfileWatcher.available
 
                 Column {
@@ -292,8 +330,8 @@ Item {
                         width: parent.width
                         text: I18n.tr("Power profile")
                         font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Theme.fontWeightMedium
-                        color: Theme.primary
+                        font.weight: DesignSystem.headerFontWeight
+                        color: root.sectionTitleColor
                     }
 
                     DButtonGroup {
@@ -324,6 +362,9 @@ Item {
                 width: parent.width
                 height: devicesFlow.implicitHeight + pad * 2
                 restRadius: Theme.cornerRadiusL
+                color: root.cardSurfaceColor
+                border.width: root.cardBorderWidth
+                border.color: root.cardBorderColor
                 visible: BatteryService.peripheralDevices.length > 0
 
                 Flow {
@@ -395,6 +436,9 @@ Item {
                             width: parent.width
                             height: deviceColumn.implicitHeight + pad * 2
                             restRadius: Theme.cornerRadiusL
+                            color: root.cardSurfaceColor
+                            border.width: root.cardBorderWidth
+                            border.color: root.cardBorderColor
 
                             Column {
                                 id: deviceColumn
@@ -527,28 +571,53 @@ Item {
         }
     }
 
-    component StatTile: DCard {
+    component StatTile: Item {
         id: tile
         property string label: ""
         property string value: ""
         property string iconName: ""
         property real ratio: -1
-        property color valueColor: Theme.onSurface
+        property color valueColor: DesignSystem.textColor
         property bool first: false
         property bool last: false
-        readonly property real startRadius: first ? Theme.cornerRadiusL : Theme.groupedListInnerRadius
-        readonly property real endRadius: last ? Theme.cornerRadiusL : Theme.groupedListInnerRadius
+        property int pad: Theme.spacingM
+        readonly property real outerRadius: DesignSystem.material ? Theme.cornerRadiusL : DesignSystem.groupedListOuterRadius
+        readonly property real innerRadius: DesignSystem.groupedListInnerRadius
+        readonly property real startRadius: first ? outerRadius : innerRadius
+        readonly property real endRadius: last ? outerRadius : innerRadius
+        readonly property bool groupedUnified: !DesignSystem.material && DesignSystem.groupedListDivider
 
-        height: tileColumn.implicitHeight + pad * 2
-        restRadius: Theme.groupedListInnerRadius
-        topLeftRadius: I18n.isRtl ? endRadius : startRadius
-        bottomLeftRadius: topLeftRadius
-        topRightRadius: I18n.isRtl ? startRadius : endRadius
-        bottomRightRadius: topRightRadius
+        implicitHeight: tileColumn.implicitHeight + pad * 2
+        height: implicitHeight
+
+        Rectangle {
+            visible: !tile.groupedUnified
+            anchors.fill: parent
+            color: root.cardSurfaceColor
+            border.width: root.cardBorderWidth
+            border.color: root.cardBorderColor
+            topLeftRadius: I18n.isRtl ? tile.endRadius : tile.startRadius
+            bottomLeftRadius: topLeftRadius
+            topRightRadius: I18n.isRtl ? tile.startRadius : tile.endRadius
+            bottomRightRadius: topRightRadius
+        }
+
+        Rectangle {
+            visible: tile.groupedUnified && !tile.last
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.topMargin: Theme.spacingS
+            anchors.bottomMargin: Theme.spacingS
+            width: DesignSystem.dividerWidth
+            color: DesignSystem.dividerColor
+        }
 
         Column {
             id: tileColumn
-            width: parent.width
+            x: tile.pad
+            y: tile.pad
+            width: parent.width - tile.pad * 2
             spacing: Theme.spacingXS
 
             DRingGauge {
@@ -558,14 +627,14 @@ Item {
                 value: tile.ratio
                 strokeWidth: Theme.outlineWidthFocused + Theme.dividerWidth
                 trackGap: Theme.spacingXXS
-                ringColor: tile.valueColor === Theme.error ? Theme.error : Theme.primary
+                ringColor: tile.valueColor === Theme.error ? Theme.error : (DesignSystem.tahoeSemantic && tile.ratio < 0 ? DesignSystem.textMuted : Theme.primary)
                 animated: root.active
 
                 DIcon {
                     anchors.centerIn: parent
                     name: tile.iconName
                     size: tile.ratio >= 0 ? Theme.iconSizeSmall : Theme.iconSize
-                    color: tile.valueColor === Theme.error ? Theme.error : Theme.primary
+                    color: tile.valueColor === Theme.error ? Theme.error : (tile.ratio >= 0 ? Theme.primary : root.statIconColor)
                 }
             }
 
@@ -573,7 +642,7 @@ Item {
                 width: parent.width
                 text: tile.value
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
+                font.weight: DesignSystem.controlFontWeight
                 color: tile.valueColor
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
@@ -583,7 +652,7 @@ Item {
                 width: parent.width
                 text: tile.label
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.onSurfaceVariant
+                color: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textMuted
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }

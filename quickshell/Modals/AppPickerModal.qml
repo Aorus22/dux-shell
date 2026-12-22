@@ -3,6 +3,7 @@ import Quickshell
 import qs.Common
 import qs.Modals.Common
 import qs.Modals.DLauncherV2.Components
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Services
 
@@ -304,7 +305,8 @@ DModal {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.title
                         font.pixelSize: Theme.fontSizeLarge + 4
-                        color: Theme.surfaceText
+                        font.weight: DesignSystem.headerFontWeight
+                        color: DesignSystem.textColor
                     }
 
                     Row {
@@ -315,12 +317,12 @@ DModal {
 
                         DActionButton {
                             buttonSize: 36
-                            circular: false
+                            circular: DesignSystem.pillControls
                             iconName: "view_list"
                             Accessible.name: I18n.tr("List")
                             iconSize: 20
-                            iconColor: root.viewMode === "list" ? Theme.primary : Theme.surfaceText
-                            backgroundColor: root.viewMode === "list" ? Theme.primaryHover : Theme.withAlpha(Theme.primaryHover, 0)
+                            iconColor: root.viewMode === "list" ? DesignSystem.accentColor : DesignSystem.textColor
+                            backgroundColor: root.viewMode === "list" ? (DesignSystem.material ? Theme.primaryHover : DesignSystem.selectedFill) : Theme.withAlpha(Theme.primaryHover, 0)
                             onClicked: {
                                 root.viewMode = "list";
                             }
@@ -328,12 +330,12 @@ DModal {
 
                         DActionButton {
                             buttonSize: 36
-                            circular: false
+                            circular: DesignSystem.pillControls
                             iconName: "grid_view"
                             Accessible.name: I18n.tr("Grid")
                             iconSize: 20
-                            iconColor: root.viewMode === "grid" ? Theme.primary : Theme.surfaceText
-                            backgroundColor: root.viewMode === "grid" ? Theme.primaryHover : Theme.withAlpha(Theme.primaryHover, 0)
+                            iconColor: root.viewMode === "grid" ? DesignSystem.accentColor : DesignSystem.textColor
+                            backgroundColor: root.viewMode === "grid" ? (DesignSystem.material ? Theme.primaryHover : DesignSystem.selectedFill) : Theme.withAlpha(Theme.primaryHover, 0)
                             onClicked: {
                                 root.viewMode = "grid";
                             }
@@ -409,14 +411,14 @@ DModal {
                         }
                         return parent.height - usedHeight;
                     }
-                    radius: Theme.cornerRadius
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
                     color: "transparent"
 
                     DListView {
                         id: appList
 
                         property int itemHeight: 60
-                        property int itemSpacing: Theme.spacingS
+                        property int itemSpacing: DesignSystem.groupedListGap > 0 ? Theme.spacingS : DesignSystem.spacingXS
 
                         function ensureVisible(index) {
                             if (index < 0 || index >= count)
@@ -528,10 +530,10 @@ DModal {
                 Rectangle {
                     width: parent.width
                     height: 52
-                    radius: Theme.cornerRadius
-                    color: Theme.floatingWindowNestedSurface
-                    border.color: Theme.outlineMedium
-                    border.width: Theme.layerOutlineWidth
+                    radius: DesignSystem.material ? Theme.cornerRadius : DesignSystem.cardRadius
+                    color: DesignSystem.material ? Theme.floatingWindowNestedSurface : DesignSystem.cardBg
+                    border.color: DesignSystem.material ? Theme.outlineMedium : (DesignSystem.paper ? DesignSystem.borderStrong : DesignSystem.borderColor)
+                    border.width: DesignSystem.material ? Theme.layerOutlineWidth : DesignSystem.borderWidth
                     visible: root.showTargetData && root.targetData.length > 0
 
                     StyledText {
@@ -541,7 +543,7 @@ DModal {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.targetDataLabel.length > 0 ? root.targetDataLabel + ":" : ""
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceTextMedium
+                        color: DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted
                         visible: text.length > 0
                     }
 
@@ -555,7 +557,7 @@ DModal {
                         height: 44
                         text: root.editableTargetData
                         keyForwardTargets: [appContent]
-                        backgroundColor: Theme.floatingWindowFieldColor
+                        backgroundColor: DesignSystem.material ? Theme.floatingWindowFieldColor : DesignSystem.fieldBg
                         onTextEdited: root.editableTargetData = text
                         Keys.onLeftPressed: event => {
                             if (cursorPosition === 0)
@@ -575,7 +577,7 @@ DModal {
                         buttonSize: 36
                         iconName: root.targetCopied ? "check" : "content_copy"
                         iconSize: Theme.iconSize - 6
-                        iconColor: root.targetCopied ? Theme.primary : Theme.surfaceText
+                        iconColor: root.targetCopied ? DesignSystem.accentColor : DesignSystem.textColor
                         tooltipText: I18n.tr("Copy target (%1)", "app picker copy target button tooltip").arg("Ctrl+Shift+C")
                         onClicked: root.copyEditableTarget()
                     }

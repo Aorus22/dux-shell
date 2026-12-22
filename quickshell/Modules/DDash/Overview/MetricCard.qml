@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Modules.DDash
 
@@ -91,10 +92,10 @@ Card {
         secondaryValues: root.secondaryTrend
         maximum: root.trendMaximum
         insetBottom: root.wide ? root.pad : lineWidth
-        lineColor: root.accentColor
-        secondaryLineColor: root.tinted ? root.mutedColor : Theme.tertiary
-        lineWidth: Theme.outlineWidthFocused
-        fillOpacity: DashMetrics.tileTrendFillAlpha
+        lineColor: DesignSystem.tahoe ? (DesignSystem.tahoeSemantic ? "#0a84ff" : DesignSystem.accentColor) : root.accentColor
+        secondaryLineColor: root.tinted ? root.mutedColor : (DesignSystem.tahoe ? DesignSystem.textMuted : Theme.tertiary)
+        lineWidth: DesignSystem.tahoe ? 1.5 : Theme.outlineWidthFocused
+        fillOpacity: DesignSystem.tahoe ? 0.08 : DashMetrics.tileTrendFillAlpha
     }
 
     Item {
@@ -115,10 +116,10 @@ Card {
             usage: root.usage
             iconName: root.iconName
             iconSize: root.gaugeIconSize
-            iconColor: root.accentColor
-            ringColor: root.levelColor
-            trackColor: Theme.withAlpha(root.contentColor, Theme.stateLayerFocus)
-            discColor: root.chipColor
+            iconColor: DesignSystem.tahoe ? DesignSystem.textColor : root.accentColor
+            ringColor: DesignSystem.tahoe ? (root.usage >= root.criticalUsage ? (DesignSystem.tahoeSemantic ? "#ff453a" : Theme.error) : (root.usage >= root.warnUsage ? (DesignSystem.tahoeSemantic ? "#ff9f0a" : Theme.warning) : (DesignSystem.tahoeSemantic ? "#0a84ff" : DesignSystem.accentColor))) : root.levelColor
+            trackColor: DesignSystem.tahoe ? Theme.macGlassControlFillStrong : Theme.withAlpha(root.contentColor, Theme.stateLayerFocus)
+            discColor: DesignSystem.tahoe ? "transparent" : root.chipColor
         }
 
         StyledText {
@@ -182,8 +183,8 @@ Card {
         minimumPixelSize: Theme.fontSizeLarge
         text: root.valueText
         font.pixelSize: root.hero ? Theme.fontSizeDisplay : (root.compact ? DashMetrics.tileValueSizeCompact : Theme.fontSizeXXLarge)
-        font.weight: Theme.fontWeightMedium
-        color: root.contentColor
+        font.weight: DesignSystem.tahoe ? Font.Light : Theme.fontWeightMedium
+        color: DesignSystem.tahoe ? DesignSystem.textColor : root.contentColor
         elide: Text.ElideRight
     }
 }

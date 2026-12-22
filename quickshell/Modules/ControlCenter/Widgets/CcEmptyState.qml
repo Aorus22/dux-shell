@@ -10,7 +10,7 @@ Item {
     property string title: ""
     property string subtitle: ""
     property bool spinning: false
-    property color iconColor: Theme.surfaceVariantText
+    property color iconColor: CcMetrics.tileInactiveSubtitle
     default property alias content: column.data
 
     width: parent?.width ?? 0
@@ -44,8 +44,8 @@ Item {
             width: parent.width
             text: root.title
             font.pixelSize: Theme.fontSizeMedium
-            font.weight: Theme.fontWeightMedium
-            color: Theme.surfaceText
+            font.weight: CcMetrics.controlFontWeight
+            color: CcMetrics.tileInactiveContent
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             visible: root.title !== ""
@@ -55,7 +55,7 @@ Item {
             width: parent.width
             text: root.subtitle
             font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceVariantText
+            color: CcMetrics.tileInactiveSubtitle
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             visible: root.subtitle !== ""
