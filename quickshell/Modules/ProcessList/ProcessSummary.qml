@@ -15,7 +15,7 @@ RowLayout {
         value: DgopService.cpuUsage.toFixed(1) + "%"
         extraInfo: DgopService.cpuTemperature > 0 ? DgopService.cpuTemperature.toFixed(0) + "°C" : ""
         history: DgopService.cpuHistory
-        accentColor: Theme.primary
+        accentColor: SystemMonitorStyle.accent
     }
 
     PerformanceCard {
@@ -27,6 +27,6 @@ RowLayout {
         value: DgopService.formatSystemMemory(DgopService.usedMemoryKB) + " / " + DgopService.formatSystemMemory(DgopService.totalMemoryKB)
         extraInfo: DgopService.totalSwapKB > 0 ? I18n.tr("Swap", "swap memory label in system monitor") + ": " + DgopService.formatSystemMemory(DgopService.usedSwapKB) : ""
         history: DgopService.memoryHistory
-        accentColor: Theme.secondary
+        accentColor: SystemMonitorStyle.accentSecondary
     }
 }

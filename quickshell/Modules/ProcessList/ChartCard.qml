@@ -18,18 +18,18 @@ Rectangle {
     property string maximumText: ""
     property int historyLength: 0
     property real chartHeight: Theme.listItemHeight * 2
-    property color cardColor: Theme.surfaceContainerLow
+    property color cardColor: SystemMonitorStyle.cardBg
     property bool compact: false
-    readonly property real padding: compact ? 0 : (Theme.macTahoeActive ? 14 : Theme.spacingL)
+    readonly property real padding: compact ? 0 : (SystemMonitorStyle.tahoe ? 14 : Theme.spacingL)
 
     readonly property bool hasSecondary: secondaryLabel !== ""
     readonly property int spanSeconds: Math.round((historyLength > 0 ? historyLength : DgopService.historySize) * DgopService.updateInterval / 1000)
 
     implicitHeight: content.implicitHeight + padding * 2
-    radius: Theme.macTahoeActive ? 10 : Theme.cornerRadiusL
-    color: Theme.macTahoeActive ? Theme.macGlassTrackFill : cardColor
-    border.width: Theme.macTahoeActive && !compact ? 1 : 0
-    border.color: Theme.macGlassBorderColor
+    radius: SystemMonitorStyle.cardRadius
+    color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperCard : (SystemMonitorStyle.tahoe ? Theme.macGlassTrackFill : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.cardBg : cardColor))
+    border.width: !compact && (SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe || SystemMonitorStyle.paper) ? 1 : 0
+    border.color: SystemMonitorStyle.borderColor
 
     Column {
         id: content
@@ -47,16 +47,16 @@ Rectangle {
                 spacing: Theme.spacingL
 
                 LegendItem {
-                    text: root.label
+                    text: SystemMonitorStyle.paper ? root.label.toUpperCase() : root.label
                     value: root.compact ? "" : root.valueText
-                    swatchColor: Theme.macTahoeActive ? "#0A84FF" : Theme.primary
+                    swatchColor: SystemMonitorStyle.accent
                 }
 
                 LegendItem {
                     visible: root.hasSecondary
-                    text: root.secondaryLabel
+                    text: SystemMonitorStyle.paper ? root.secondaryLabel.toUpperCase() : root.secondaryLabel
                     value: root.compact ? "" : root.secondaryValueText
-                    swatchColor: Theme.macTahoeActive ? "#FF453A" : Theme.tertiary
+                    swatchColor: SystemMonitorStyle.accentSecondary
                     dashed: true
                 }
             }
@@ -66,11 +66,12 @@ Rectangle {
                 anchors.verticalCenter: legendRow.verticalCenter
                 visible: !root.compact && root.maximumText !== ""
                 text: I18n.tr("Max %1", "chart axis maximum, %1 is a value like 12 MB/s").arg(root.maximumText)
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.features: {
                     "tnum": 1
                 }
-                color: Theme.surfaceVariantText
+                color: SystemMonitorStyle.textSecondary
             }
         }
 
@@ -91,15 +92,17 @@ Rectangle {
             StyledText {
                 id: axisStart
                 text: root.spanSeconds % 60 === 0 ? I18n.tr("%1 min").arg(root.spanSeconds / 60) : I18n.tr("%1 seconds").arg(root.spanSeconds)
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceVariantText
+                color: SystemMonitorStyle.textSecondary
             }
 
             StyledText {
                 anchors.right: parent.right
                 text: I18n.tr("now")
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceVariantText
+                color: SystemMonitorStyle.textSecondary
             }
         }
     }
@@ -109,7 +112,7 @@ Rectangle {
 
         property string text: ""
         property string value: ""
-        property color swatchColor: Theme.primary
+        property color swatchColor: SystemMonitorStyle.accent
         property bool dashed: false
 
         spacing: Theme.spacingXS
@@ -124,7 +127,7 @@ Rectangle {
                 Rectangle {
                     width: legendItem.dashed ? Theme.spacingS : Theme.spacingL
                     height: Theme.outlineWidthFocused
-                    radius: height / 2
+                    radius: SystemMonitorStyle.paper ? 0 : height / 2
                     color: legendItem.swatchColor
                 }
             }
@@ -132,16 +135,18 @@ Rectangle {
 
         StyledText {
             text: legendItem.text
+            font.family: SystemMonitorStyle.dataFontFamily
             font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceVariantText
+            color: SystemMonitorStyle.textSecondary
         }
 
         NumericText {
             visible: text !== ""
             text: legendItem.value
+            font.family: SystemMonitorStyle.dataFontFamily
             font.pixelSize: Theme.fontSizeSmall
-            font.weight: Theme.fontWeightMedium
-            color: Theme.surfaceText
+            font.weight: SystemMonitorStyle.paper ? Font.Bold : Theme.fontWeightMedium
+            color: SystemMonitorStyle.textPrimary
         }
     }
 }

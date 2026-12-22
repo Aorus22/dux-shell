@@ -419,8 +419,9 @@ FocusScope {
                     wrapMode: Text.WordWrap
                     anchors.verticalCenter: parent.verticalCenter
                     text: host.pageTitle
-                    font.pixelSize: Theme.fontSizeXXLarge
-                    color: Theme.surfaceText
+                    font.pixelSize: SettingsMetrics.isTahoe ? 20 : (SettingsMetrics.isAdwaita ? 24 : (SettingsMetrics.isPaper ? 22 : Theme.fontSizeXXLarge))
+                    font.weight: !SettingsMetrics.isMaterial ? Font.Bold : Theme.fontWeightMedium
+                    color: SettingsMetrics.contentTextColor
                     visible: host.pageTitle !== ""
                 }
             }

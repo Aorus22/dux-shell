@@ -55,7 +55,7 @@ Loader {
         embedded: nativeWindow
         opened: nativeWindow
         maximumWidth: SettingsMetrics.formDialogWidth
-        surfaceColor: Theme.hostSurface
+        surfaceColor: SettingsMetrics.dialogSurface
         title: root.title
         supportingText: root.supportingText
         acceptEnabled: root.text.trim() !== ""

@@ -9,8 +9,10 @@ import "ProcessColumns.js" as ProcessColumns
 Rectangle {
     id: root
 
-    color: "transparent"
-    radius: Theme.cornerRadiusL
+    color: SystemMonitorStyle.adwaita ? SystemMonitorStyle.cardBg : (SystemMonitorStyle.tahoe ? Theme.withAlpha(Theme.macGlassTextColor, 0.025) : (SystemMonitorStyle.paper ? SystemMonitorStyle.paperSheet : "transparent"))
+    radius: SystemMonitorStyle.paneRadius
+    border.width: (SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe || SystemMonitorStyle.paper) ? 1 : 0
+    border.color: SystemMonitorStyle.borderColor
     clip: true
 
     property string searchText: ""
@@ -22,7 +24,7 @@ Rectangle {
     readonly property bool filtered: searchText.length > 0 || processFilterTypes.length === 1 || onlineOnly
     readonly property int processCount: filtered ? cachedProcesses.length : Math.max(DgopService.processCount, cachedProcesses.length)
     readonly property string processCountText: processCount === 1 ? I18n.tr("%1 process", "process count, singular, %1 is 1").arg(1) : I18n.tr("%1 processes", "process count, plural, %1 is a number").arg(processCount)
-    readonly property real rowHeight: ProcessListMetrics.rowHeight
+    readonly property real rowHeight: SystemMonitorStyle.rowHeight
     property bool active: visible
     readonly property alias listView: processListView
     onSelectedIndexChanged: {
@@ -135,7 +137,7 @@ Rectangle {
     readonly property real nameMinWidth: Theme.fontSizeSmall * 16
     readonly property var visibleColumns: root.columns.map(id => ProcessColumns.COLUMNS.find(c => c.id === id)).filter(c => c)
     // Wider than the card when many columns are on: the whole table then scrolls sideways, the name keeps its minimum.
-    readonly property real tableWidth: Math.max(root.width, Theme.spacingL * 2 + root.leadWidth + root.nameMinWidth + visibleColumns.reduce((sum, c) => sum + root.columnWidth(c) + Theme.spacingXS * 2, 0))
+    readonly property real tableWidth: Math.max(root.width, (Theme.spacingL + SystemMonitorStyle.rowInset) * 2 + root.leadWidth + root.nameMinWidth + visibleColumns.reduce((sum, c) => sum + root.columnWidth(c) + Theme.spacingXS * 2, 0))
     readonly property var visibleColumnIds: visibleColumns.map(c => c.id)
     readonly property real leadWidth: ProcessListMetrics.appIconSize + Theme.spacingS
 
@@ -152,7 +154,7 @@ Rectangle {
         readonly property bool sorted: DgopService.currentSort === sortKey
         readonly property bool ascending: DgopService.sortAscending !== ["name", "pid", "nice"].includes(sortKey)
 
-        implicitHeight: ProcessListMetrics.headerHeight
+        implicitHeight: SystemMonitorStyle.processHeaderHeight
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: label
@@ -172,16 +174,17 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: sh.alignLeft ? parent.left : undefined
             anchors.right: sh.alignLeft ? undefined : parent.right
-            anchors.rightMargin: sh.alignLeft ? 0 : Theme.spacingXS
+            anchors.rightMargin: sh.alignLeft ? 0 : Theme.spacingS
             width: Math.min(implicitWidth, sh.width)
             spacing: Theme.spacingXXS
 
             StyledText {
                 width: Math.min(implicitWidth, sh.width - (arrow.visible ? arrow.width + parent.spacing : 0))
-                text: sh.label
+                text: SystemMonitorStyle.paper ? sh.label.toUpperCase() : sh.label
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                color: sh.sorted ? Theme.primary : Theme.surfaceVariantText
+                font.weight: SystemMonitorStyle.paper || SystemMonitorStyle.adwaita ? Font.DemiBold : Theme.fontWeightMedium
+                color: sh.sorted ? SystemMonitorStyle.accent : SystemMonitorStyle.textSecondary
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }
@@ -191,7 +194,7 @@ Rectangle {
                 visible: sh.sorted
                 name: sh.ascending ? "arrow_upward" : "arrow_downward"
                 size: Theme.fontSizeSmall
-                color: Theme.primary
+                color: SystemMonitorStyle.accent
             }
         }
 
@@ -469,10 +472,12 @@ Rectangle {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.bottomMargin: Theme.macTahoeActive ? 0 : Theme.spacingM
+                Layout.bottomMargin: SystemMonitorStyle.material ? Theme.spacingM : 0
                 implicitHeight: header.implicitHeight
-                radius: Theme.macTahoeActive ? 0 : Theme.cornerRadiusS
-                color: Theme.macTahoeActive ? Theme.macGlassTrackFill : Theme.surfaceContainerHigh
+                radius: SystemMonitorStyle.material ? Theme.cornerRadiusS : 0
+                topLeftRadius: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? SystemMonitorStyle.paneRadius : radius
+                topRightRadius: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? SystemMonitorStyle.paneRadius : radius
+                color: SystemMonitorStyle.headerBg
                 border.width: 0
 
                 Rectangle {
@@ -480,15 +485,36 @@ Rectangle {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     height: 1
-                    visible: Theme.macTahoeActive
-                    color: Theme.macGlassBorderColor
+                    visible: !SystemMonitorStyle.material
+                    color: SystemMonitorStyle.dividerColor
+                }
+
+                // Double notebook underline beneath column headers in Paper mode.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 3
+                    height: 1
+                    visible: SystemMonitorStyle.paper
+                    color: SystemMonitorStyle.paperInkLine
+                }
+
+                // Vertical red margin line running through header in Paper mode.
+                Rectangle {
+                    x: Theme.spacingL + root.leadWidth - Math.round(Theme.spacingS * 0.5)
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 1
+                    visible: SystemMonitorStyle.paper
+                    color: SystemMonitorStyle.paperMargin
                 }
 
                 RowLayout {
                     id: header
                     anchors.fill: parent
-                    anchors.leftMargin: Theme.spacingL
-                    anchors.rightMargin: Theme.spacingL
+                    anchors.leftMargin: Theme.spacingL + SystemMonitorStyle.rowInset
+                    anchors.rightMargin: Theme.spacingL + SystemMonitorStyle.rowInset
                     spacing: Theme.spacingXS
 
                     Item {
@@ -522,6 +548,10 @@ Rectangle {
                 id: processListView
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: SystemMonitorStyle.rowInset
+                Layout.rightMargin: SystemMonitorStyle.rowInset
+                Layout.bottomMargin: SystemMonitorStyle.rowInset
+                fadeEdges: !SystemMonitorStyle.tahoe
                 clip: true
                 reuseItems: true
                 cacheBuffer: Math.round(height)
@@ -532,7 +562,7 @@ Rectangle {
                     if (activeFocus && root.selectedIndex < 0)
                         root.selectFirst();
                 }
-                spacing: Theme.macTahoeActive ? 0 : Theme.groupedListGap
+                spacing: SystemMonitorStyle.groupGap
                 currentIndex: root.selectedIndex
                 // Every sample can move the selected row; only key presses may scroll to it.
                 highlightFollowsCurrentItem: false
@@ -591,8 +621,20 @@ Rectangle {
                 StyledText {
                     anchors.centerIn: parent
                     text: I18n.tr("No matching processes", "empty state in process list")
-                    color: Theme.onSurfaceVariant
+                    font.family: SystemMonitorStyle.dataFontFamily
+                    color: SystemMonitorStyle.textSecondary
                     visible: processListView.count === 0 && !listSpinner.visible
+                }
+
+                // Paper vertical red margin rule running behind rows.
+                Rectangle {
+                    z: -1
+                    x: Theme.spacingL + root.leadWidth - Math.round(Theme.spacingS * 0.5)
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 1
+                    visible: SystemMonitorStyle.paper
+                    color: SystemMonitorStyle.paperMargin
                 }
 
                 DSpinner {

@@ -34,10 +34,10 @@ T.Control {
     property real paddingV: SettingsMetrics.rowPaddingV
     property color rowColor: SettingsMetrics.rowColor
     property bool active: false
-    property color selectedRowColor: Theme.selectedContainer
-    property color selectedContentColor: Theme.onSelectedContainer
-    readonly property color contentColor: active ? selectedContentColor : Theme.surfaceText
-    readonly property color supportingContentColor: active ? selectedContentColor : Theme.surfaceVariantText
+    property color selectedRowColor: SettingsMetrics.selectedRowColor
+    property color selectedContentColor: SettingsMetrics.selectedContentColor
+    readonly property color contentColor: active ? selectedContentColor : SettingsMetrics.contentTextColor
+    readonly property color supportingContentColor: active ? selectedContentColor : SettingsMetrics.mutedTextColor
     property color iconColor: active ? Theme.accentOnSelectedContainer : Theme.primary
     property color titleColor: contentColor
 
@@ -59,8 +59,8 @@ T.Control {
     readonly property bool isFirstInGroup: _edge(true)
     readonly property bool isLastInGroup: _edge(false)
     property bool dividerBefore: inGroup && !isFirstInGroup
-    property real topRadius: isFirstInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-    property real bottomRadius: isLastInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
+    property real topRadius: isFirstInGroup ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
+    property real bottomRadius: isLastInGroup ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
     property real minHeight: subtitle !== "" ? SettingsMetrics.rowMinHeightTwoLine : SettingsMetrics.rowMinHeight
     // Keyboard focus on the row or any control inside it tints the row, so navigation reads without a focus ring
     readonly property Item activeItem: Window.activeFocusItem
@@ -146,11 +146,11 @@ T.Control {
         visible: root.paintBackground
         color: root.active ? root.selectedRowColor : root.highlighted ? Theme.blend(root.rowColor, Theme.primary, SettingsMetrics.highlightBlend) : root.rowColor
         border.width: root.inGroup ? SettingsMetrics.groupEdgeWidth : Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        border.color: SettingsMetrics.rowBorderColor
 
         Rectangle {
-            x: root.paddingH
-            width: parent.width - root.paddingH * 2
+            x: SettingsMetrics.groupDividerInsetLeft
+            width: Math.max(0, parent.width - SettingsMetrics.groupDividerInsetLeft - SettingsMetrics.groupDividerInsetRight)
             height: Theme.dividerWidth
             visible: SettingsMetrics.continuousGroups && root.dividerBefore
             color: SettingsMetrics.groupDividerColor
@@ -204,7 +204,7 @@ T.Control {
 
         DRipple {
             id: ripple
-            visible: root.clickable
+            visible: root.clickable && SettingsMetrics.isMaterial
             rippleColor: root.contentColor
             topLeftRadius: root.topRadius
             topRightRadius: root.topRadius
@@ -314,7 +314,7 @@ T.Control {
                     width: parent.width
                     text: root.title
                     font.pixelSize: Theme.fontSizeMedium
-                    font.weight: Theme.fontWeightMedium
+                    font.weight: SettingsMetrics.isTahoe ? Font.Medium : (SettingsMetrics.isPaper ? Font.DemiBold : (SettingsMetrics.isAdwaita ? Font.Normal : Theme.fontWeightMedium))
                     color: root.titleColor
                     wrapMode: root.singleLineTitle ? Text.NoWrap : Text.WordWrap
                     elide: root.singleLineTitle ? Text.ElideRight : Text.ElideNone

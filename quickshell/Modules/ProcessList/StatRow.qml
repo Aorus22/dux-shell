@@ -10,7 +10,7 @@ Item {
     property string tooltip: ""
     property bool loading: false
 
-    height: Theme.macTahoeActive ? 28 : Theme.iconButtonSize
+    height: SystemMonitorStyle.statRowHeight
 
     StyledText {
         id: labelText
@@ -18,8 +18,9 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, root.width / 2)
         text: root.label
-        font.pixelSize: Theme.macTahoeActive ? 12 : Theme.fontSizeMedium
-        color: Theme.surfaceVariantText
+        font.family: SystemMonitorStyle.dataFontFamily
+        font.pixelSize: SystemMonitorStyle.tahoe ? 12 : (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Theme.fontSizeSmall + 1 : Theme.fontSizeMedium)
+        color: SystemMonitorStyle.textSecondary
         wrapMode: Text.NoWrap
         elide: Text.ElideRight
     }
@@ -40,9 +41,10 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         text: root.value || "—"
-        font.pixelSize: Theme.macTahoeActive ? 12 : Theme.fontSizeMedium
-        font.weight: Theme.macTahoeActive ? Font.Medium : Font.Normal
-        color: Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.surfaceText
+        font.family: SystemMonitorStyle.dataFontFamily
+        font.pixelSize: SystemMonitorStyle.tahoe ? 12 : (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Theme.fontSizeSmall + 1 : Theme.fontSizeMedium)
+        font.weight: SystemMonitorStyle.tahoe ? Font.Medium : Font.Normal
+        color: SystemMonitorStyle.textPrimary
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideRight
     }

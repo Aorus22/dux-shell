@@ -37,21 +37,29 @@ DListItem {
     }
 
     listView: null
-    color: Theme.macTahoeActive ? (rowIndex % 2 === 1 ? Theme.macGlassTrackFill : "transparent") : surfaceColor
-    border.width: Theme.macTahoeActive ? 0 : (externalHighlight ? 0 : Theme.layerOutlineWidth)
-    radius: Theme.macTahoeActive ? 0 : Theme.groupedListInnerRadius
-    topLeftRadius: Theme.macTahoeActive ? 0 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
-    topRightRadius: Theme.macTahoeActive ? 0 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
-    bottomLeftRadius: Theme.macTahoeActive ? 0 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
-    bottomRightRadius: Theme.macTahoeActive ? 0 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
+    showDivider: !SystemMonitorStyle.tahoe
+    color: {
+        if (SystemMonitorStyle.tahoe)
+            return rowIndex % 2 === 1 ? SystemMonitorStyle.rowZebraBg : "transparent";
+        if (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper)
+            return "transparent";
+        return surfaceColor;
+    }
+    border.width: SystemMonitorStyle.material ? (externalHighlight ? 0 : Theme.layerOutlineWidth) : 0
+    radius: SystemMonitorStyle.material ? Theme.groupedListInnerRadius : (SystemMonitorStyle.tahoe ? SystemMonitorStyle.rowRadius : 0)
+    topLeftRadius: SystemMonitorStyle.material && firstInGroup ? Theme.groupedListOuterRadius : radius
+    topRightRadius: SystemMonitorStyle.material && firstInGroup ? Theme.groupedListOuterRadius : radius
+    bottomLeftRadius: SystemMonitorStyle.material ? (lastInGroup ? Theme.groupedListOuterRadius : radius) : (SystemMonitorStyle.adwaita && lastInGroup ? SystemMonitorStyle.paneRadius : radius)
+    bottomRightRadius: SystemMonitorStyle.material ? (lastInGroup ? Theme.groupedListOuterRadius : radius) : (SystemMonitorStyle.adwaita && lastInGroup ? SystemMonitorStyle.paneRadius : radius)
 
+    // Crisp horizontal divider for Adwaita and ruled Paper rows.
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 1
-        visible: Theme.macTahoeActive && !root.isExpanded
-        color: Theme.withAlpha(Theme.macGlassBorderColor, 0.18)
+        visible: (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper) && !root.isExpanded && !(SystemMonitorStyle.adwaita && root.lastInGroup)
+        color: SystemMonitorStyle.dividerColor
     }
 
     height: root.rowHeight + (isExpanded && details.item ? details.item.implicitHeight + Theme.spacingXS + Theme.spacingS : 0)
@@ -86,12 +94,22 @@ DListItem {
     Rectangle {
         width: parent.width
         height: root.rowHeight
-        topLeftRadius: Theme.macTahoeActive ? 4 : root.topLeftRadius
-        topRightRadius: Theme.macTahoeActive ? 4 : root.topRightRadius
-        bottomLeftRadius: Theme.macTahoeActive ? 4 : (root.height > root.rowHeight ? root.radius : root.bottomLeftRadius)
+        topLeftRadius: SystemMonitorStyle.material ? root.topLeftRadius : SystemMonitorStyle.rowRadius
+        topRightRadius: SystemMonitorStyle.material ? root.topRightRadius : SystemMonitorStyle.rowRadius
+        bottomLeftRadius: SystemMonitorStyle.material ? (root.height > root.rowHeight ? root.radius : root.bottomLeftRadius) : SystemMonitorStyle.rowRadius
         bottomRightRadius: bottomLeftRadius
-        color: Theme.macTahoeActive ? Theme.macGlassControlFillStrong : Theme.selectedContainer
+        color: SystemMonitorStyle.selectedBg
         visible: root.isSelected || root.visualFocus
+    }
+
+    // Left ink accent marker on selected/expanded Paper ledger rows.
+    Rectangle {
+        x: 0
+        y: 0
+        width: 3
+        height: root.rowHeight
+        visible: SystemMonitorStyle.paper && (root.isSelected || root.isExpanded)
+        color: SystemMonitorStyle.paperChartInk
     }
 
     Row {
@@ -155,8 +173,9 @@ DListItem {
             height: root.rowHeight
             verticalAlignment: Text.AlignVCenter
             text: root.childCount > 0 ? root.displayName + " (" + root.childCount + ")" : root.displayName
-            font.pixelSize: Theme.fontSizeMedium
-            color: root.contentColor
+            font.family: SystemMonitorStyle.dataFontFamily
+            font.pixelSize: SystemMonitorStyle.rowFontSize
+            color: root.isSelected ? SystemMonitorStyle.selectedText : SystemMonitorStyle.textPrimary
             textFormat: Text.PlainText
             maximumLineCount: 1
             elide: Text.ElideRight
@@ -183,12 +202,13 @@ DListItem {
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 maximumLineCount: 1
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.features: {
                     "tnum": 1
                 }
                 text: cell.waiting ? "" : cell.absent ? "—" : cell.modelData === "nice" ? ProcessActions.priorityPreset(Number(cell.raw)).label : cell.modelData === "status" ? ProcessListMetrics.statusLabel(cell.raw) : cell.raw
                 font.pixelSize: Theme.fontSizeSmall
-                color: cell.absent || cell.zero ? Theme.surfaceVariantText : cell.col.meter ? root.contentColor : root.supportingContentColor
+                color: cell.absent || cell.zero ? SystemMonitorStyle.textIdle : cell.col.meter ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.textSecondary
 
                 Loader {
                     anchors.right: parent.right

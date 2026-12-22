@@ -213,10 +213,21 @@ Item {
 
     Component.onCompleted: GreeterService.refresh()
 
+    // Style-specific sidebar surface: Adwaita flat rail, Tahoe floating glass panel, Paper warm rail
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: SettingsMetrics.sidebarInset
+        radius: SettingsMetrics.sidebarRadius
+        visible: !SettingsMetrics.isMaterial
+        color: SettingsMetrics.sidebarBg
+        border.width: SettingsMetrics.isTahoe ? 1 : 0
+        border.color: SettingsMetrics.rowBorderColor
+    }
+
     DSearchField {
         id: searchField
 
-        property real sideInset: Theme.macTahoeActive ? 10 : (root.searchActive ? Theme.spacingS : SettingsMetrics.paneMargin)
+        property real sideInset: !SettingsMetrics.isMaterial ? 12 : (root.searchActive ? Theme.spacingS : SettingsMetrics.paneMargin)
 
         Behavior on sideInset {
             enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
@@ -230,7 +241,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: Theme.macTahoeActive ? 6 : 0
+        anchors.topMargin: SettingsMetrics.isTahoe ? 16 : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? 10 : 0)
         anchors.leftMargin: sideInset
         anchors.rightMargin: sideInset
         placeholderText: I18n.tr("Search settings", "settings search field placeholder")
@@ -321,7 +332,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             // [patch lokal] Tahoe: the account lives in the card below the search field
             visible: !root.searchActive && !Theme.macTahoeActive
-            buttonSize: Theme.macTahoeActive ? 24 : Theme.avatarSize
+            buttonSize: SettingsMetrics.isTahoe ? 24 : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? 28 : Theme.avatarSize)
             radius: Theme.buttonRadius(width, height, buttonSize, false, circular)
             focusPolicy: Qt.TabFocus
             tooltipText: I18n.tr("Users & accounts", "settings sidebar category")
@@ -422,17 +433,17 @@ Item {
         anchors.right: parent.right
         anchors.top: accountCard.shown ? accountCard.bottom : searchField.bottom
         anchors.bottom: parent.bottom
-        anchors.topMargin: Theme.macTahoeActive ? 10 : SettingsMetrics.searchBarGap
+        anchors.topMargin: SettingsMetrics.searchBarGap
         clip: true
         contentHeight: sidebarColumn.height
-        fadeSideInset: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
+        fadeSideInset: !SettingsMetrics.isMaterial ? 12 : SettingsMetrics.paneMargin
 
         Column {
             id: sidebarColumn
             width: parent.width
-            leftPadding: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
-            rightPadding: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
-            bottomPadding: Theme.macTahoeActive ? 10 : SettingsMetrics.paneMargin
+            leftPadding: !SettingsMetrics.isMaterial ? (SettingsMetrics.isTahoe ? 14 : 10) : SettingsMetrics.paneMargin
+            rightPadding: leftPadding
+            bottomPadding: !SettingsMetrics.isMaterial ? (SettingsMetrics.isTahoe ? 16 : 12) : SettingsMetrics.paneMargin
             spacing: SettingsMetrics.sidebarGroupGap
 
             Item {
@@ -486,14 +497,14 @@ Item {
                     }
                 }
 
-                // [patch lokal] macos tahoe ui mode
+                // [patch lokal] unified design style: frames only on Material classic
                 Rectangle {
                     anchors.fill: searchResultsColumn
-                    radius: Theme.groupedListOuterRadius
+                    radius: SettingsMetrics.cardOuterRadius
                     color: "transparent"
                     border.width: SettingsMetrics.groupFrameWidth
-                    border.color: Theme.outlineMedium
-                    visible: !Theme.macTahoeActive && border.width > 0
+                    border.color: SettingsMetrics.rowBorderColor
+                    visible: SettingsMetrics.isMaterial && border.width > 0
                 }
             }
 
@@ -515,7 +526,7 @@ Item {
                         Column {
                             id: groupColumn
                             width: parent.width
-                            spacing: Theme.macTahoeActive ? 2 : SettingsMetrics.groupGap
+                            spacing: SettingsMetrics.sidebarItemSpacing
 
                             readonly property var visibleIds: {
                                 const ids = [];
@@ -564,11 +575,11 @@ Item {
 
                         Rectangle {
                             anchors.fill: groupColumn
-                            radius: Theme.groupedListOuterRadius
+                            radius: SettingsMetrics.cardOuterRadius
                             color: "transparent"
                             border.width: SettingsMetrics.groupFrameWidth
-                            border.color: Theme.outlineMedium
-                            visible: !Theme.macTahoeActive && border.width > 0
+                            border.color: SettingsMetrics.rowBorderColor
+                            visible: SettingsMetrics.isMaterial && border.width > 0
                         }
                     }
                 }

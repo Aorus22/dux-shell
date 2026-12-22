@@ -57,7 +57,11 @@ Loader {
 
         embedded: false
         opened: false
-        surfaceColor: Theme.hostSurface
+        surfaceColor: SystemMonitorStyle.dialogSurface
+        surfaceRadius: SystemMonitorStyle.dialogRadius
+        padding: SystemMonitorStyle.tahoe ? 16 : (SystemMonitorStyle.adwaita ? 20 : Theme.spacingXL)
+        contentSpacing: SystemMonitorStyle.tahoe ? 10 : Theme.spacingM
+        actionSpacing: SystemMonitorStyle.tahoe ? 12 : Theme.spacingL
         title: ProcessActions.title(root.action, root.process)
         supportingText: (root.process?.command ?? "") + " (" + I18n.tr("PID %1", "%1 is a process id").arg(root.process?.pid ?? 0) + ")"
         onAccepted: root.choose(root.offerRestart ? "restart" : root.action)
@@ -92,13 +96,27 @@ Loader {
             }
         ]
 
-        StyledText {
+        Rectangle {
             visible: root.warn
             width: parent.width
-            text: I18n.tr("%1 keeps your desktop running. Ending it will likely break your session. If it misbehaves, restarting it is the safer fix.", "warning before ending the compositor, systemd, the session bus or the shell; %1 is the process name").arg(root.process?.command ?? "")
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.error
-            wrapMode: Text.Wrap
+            implicitHeight: warnText.implicitHeight + Theme.spacingM * 2
+            radius: SystemMonitorStyle.controlRadius
+            color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperSheet : Theme.errorHover
+            border.width: SystemMonitorStyle.paper || SystemMonitorStyle.adwaita ? 1 : 0
+            border.color: SystemMonitorStyle.danger
+
+            StyledText {
+                id: warnText
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: Theme.spacingM
+                text: I18n.tr("%1 keeps your desktop running. Ending it will likely break your session. If it misbehaves, restarting it is the safer fix.", "warning before ending the compositor, systemd, the session bus or the shell; %1 is the process name").arg(root.process?.command ?? "")
+                font.family: SystemMonitorStyle.dataFontFamily
+                font.pixelSize: Theme.fontSizeMedium
+                color: SystemMonitorStyle.danger
+                wrapMode: Text.Wrap
+            }
         }
     }
 }

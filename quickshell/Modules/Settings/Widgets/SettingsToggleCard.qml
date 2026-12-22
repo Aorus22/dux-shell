@@ -35,10 +35,10 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.groupedListOuterRadius
+        radius: SettingsMetrics.cardOuterRadius
         color: SettingsMetrics.rowColor
         border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        border.color: SettingsMetrics.rowBorderColor
         visible: root.standalone
     }
 
@@ -50,8 +50,8 @@ Item {
         SettingsToggleRow {
             id: header
             width: parent.width
-            topRadius: root.firstInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-            bottomRadius: root.lastInGroup && !root.expanded ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
+            topRadius: root.firstInGroup ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
+            bottomRadius: root.lastInGroup && !root.expanded ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
             tab: root.tab
             tags: root.tags
             settingKey: root.settingKey

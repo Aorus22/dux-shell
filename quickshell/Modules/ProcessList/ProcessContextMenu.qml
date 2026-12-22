@@ -383,16 +383,16 @@ Popup {
                     required property var modelData
                     width: menuColumn.width
                     height: groupColumn.implicitHeight + ProcessListMetrics.menuPadding * 2
-                    color: Theme.foregroundColor(Theme.chipSurfaceNested, Theme.isFloatingWindow(processContextMenu))
-                    radius: Theme.windowRadius
-                    border.color: Theme.outlineMedium
-                    border.width: Theme.layerOutlineWidth
+                    color: SystemMonitorStyle.material ? Theme.foregroundColor(Theme.chipSurfaceNested, Theme.isFloatingWindow(processContextMenu)) : SystemMonitorStyle.dialogSurface
+                    radius: SystemMonitorStyle.adwaita ? 12 : (SystemMonitorStyle.tahoe ? 12 : (SystemMonitorStyle.paper ? 0 : Theme.windowRadius))
+                    border.color: SystemMonitorStyle.borderStrong
+                    border.width: SystemMonitorStyle.borderWidth
 
                     Column {
                         id: groupColumn
                         anchors.fill: parent
                         anchors.margins: ProcessListMetrics.menuPadding
-                        spacing: Theme.groupedListGap
+                        spacing: SystemMonitorStyle.groupGap
 
                         Repeater {
                             model: groupCard.modelData
@@ -409,7 +409,7 @@ Popup {
                                     id: menuItem
                                     width: parent.width
                                     height: ProcessListMetrics.menuRowHeight
-                                    radius: Theme.cornerRadiusM
+                                    radius: SystemMonitorStyle.paper ? 0 : (SystemMonitorStyle.adwaita ? 8 : (SystemMonitorStyle.tahoe ? 6 : Theme.cornerRadiusM))
                                     color: {
                                         if (!row.entry.enabled)
                                             return "transparent";
@@ -420,8 +420,8 @@ Popup {
                                             return menuItemArea.containsMouse ? Theme.errorHover : Theme.withAlpha(Theme.errorHover, 0);
                                         }
                                         if (isSelected)
-                                            return Theme.selectedContainer;
-                                        return menuItemArea.pressed ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerPressed) : menuItemArea.containsMouse ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : "transparent";
+                                            return SystemMonitorStyle.selectedBg;
+                                        return menuItemArea.pressed ? SystemMonitorStyle.controlFillStrong : menuItemArea.containsMouse ? SystemMonitorStyle.controlHoverFill : "transparent";
                                     }
 
                                     Row {
@@ -440,14 +440,15 @@ Popup {
                                                     return Theme.onSurface_38;
                                                 const isSelected = keyboardNavigation && selectedIndex === row.itemIndex;
                                                 if (row.entry.dangerous && (menuItemArea.containsMouse || isSelected))
-                                                    return Theme.error;
-                                                return Theme.surfaceText;
+                                                    return SystemMonitorStyle.danger;
+                                                return SystemMonitorStyle.textPrimary;
                                             }
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
 
                                         StyledText {
                                             text: row.entry.text || ""
+                                            font.family: SystemMonitorStyle.dataFontFamily
                                             font.pixelSize: Theme.fontSizeSmall
                                             font.weight: Theme.fontWeight
                                             color: {
@@ -455,8 +456,8 @@ Popup {
                                                     return Theme.onSurface_38;
                                                 const isSelected = keyboardNavigation && selectedIndex === row.itemIndex;
                                                 if (row.entry.dangerous && (menuItemArea.containsMouse || isSelected))
-                                                    return Theme.error;
-                                                return Theme.surfaceText;
+                                                    return SystemMonitorStyle.danger;
+                                                return SystemMonitorStyle.textPrimary;
                                             }
                                             anchors.verticalCenter: parent.verticalCenter
                                             elide: Text.ElideRight
@@ -467,14 +468,15 @@ Popup {
                                             visible: !!row.entry.submenu
                                             name: "chevron_right"
                                             size: Theme.iconSizeSmall - 2
-                                            color: row.entry.enabled ? Theme.surfaceText : Theme.onSurface_38
+                                            color: row.entry.enabled ? SystemMonitorStyle.textPrimary : Theme.onSurface_38
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
                                     }
 
                                     DRipple {
                                         id: menuItemRipple
-                                        rippleColor: row.entry.dangerous ? Theme.error : Theme.surfaceText
+                                        visible: SystemMonitorStyle.material
+                                        rippleColor: row.entry.dangerous ? SystemMonitorStyle.danger : SystemMonitorStyle.textPrimary
                                         cornerRadius: menuItem.radius
                                     }
 

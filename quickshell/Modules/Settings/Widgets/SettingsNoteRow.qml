@@ -17,8 +17,10 @@ SettingsRow {
 
         width: parent.width
         height: root.maxHeight > 0 ? Math.min(root.maxHeight, naturalHeight) : naturalHeight
-        radius: Theme.cornerRadius
+        radius: SettingsMetrics.controlRadius
         color: root.tintBackground
+        border.width: SettingsMetrics.isPaper ? 1 : 0
+        border.color: SettingsMetrics.paperLine
 
         DFlickable {
             anchors.fill: parent

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import qs.DCommon.Design
 
 Item {
     id: root
@@ -106,6 +107,18 @@ Item {
         layingOut = false;
     }
 
+    // Tactile offset drop shadow under Paper cards
+    Rectangle {
+        visible: SettingsMetrics.isPaper && !root.flat && root.slots.some(s => !s.transparent)
+        z: -2
+        x: DesignSystem.shadowOffsetX
+        y: DesignSystem.shadowOffsetY
+        width: root.width
+        height: root.implicitHeight
+        radius: SettingsMetrics.cardOuterRadius
+        color: DesignSystem.shadowColor
+    }
+
     Repeater {
         model: root.slots.length
 
@@ -121,17 +134,17 @@ Item {
             width: root.width
             height: slot.height
             visible: !slot.transparent
-            topLeftRadius: root.flat ? 0 : (first ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
-            topRightRadius: root.flat ? 0 : (first ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
-            bottomLeftRadius: root.flat ? 0 : (last ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
-            bottomRightRadius: root.flat ? 0 : (last ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius)
+            topLeftRadius: root.flat ? 0 : (first ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
+            topRightRadius: root.flat ? 0 : (first ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
+            bottomLeftRadius: root.flat ? 0 : (last ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
+            bottomRightRadius: root.flat ? 0 : (last ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
             color: root.flat ? "transparent" : (root.highlighted ? Theme.blend(root.slotColor, Theme.primary, SettingsMetrics.highlightBlend) : root.slotColor)
             border.width: root.flat ? 0 : SettingsMetrics.groupEdgeWidth
-            border.color: Theme.outlineMedium
+            border.color: SettingsMetrics.rowBorderColor
 
             Rectangle {
-                x: root.flat ? 0 : SettingsMetrics.rowPaddingH
-                width: root.flat ? parent.width : (parent.width - SettingsMetrics.rowPaddingH * 2)
+                x: root.flat ? 0 : SettingsMetrics.groupDividerInsetLeft
+                width: root.flat ? parent.width : Math.max(0, parent.width - SettingsMetrics.groupDividerInsetLeft - SettingsMetrics.groupDividerInsetRight)
                 height: Theme.dividerWidth
                 visible: (root.flat || SettingsMetrics.continuousGroups) && !parent.first
                 color: SettingsMetrics.groupDividerColor
@@ -151,11 +164,26 @@ Item {
     Rectangle {
         anchors.fill: parent
         z: 1
-        radius: Theme.groupedListOuterRadius
+        radius: SettingsMetrics.cardOuterRadius
         color: "transparent"
         border.width: root.flat ? 0 : SettingsMetrics.groupFrameWidth
-        border.color: Theme.outlineMedium
+        border.color: SettingsMetrics.rowBorderColor
         visible: !root.flat && border.width > 0 && root.slots.some(s => !s.transparent)
+    }
+
+    // Translucent washi masking tape accent on Paper cards
+    Rectangle {
+        visible: SettingsMetrics.paperShowTape && !root.flat && root.slots.some(s => !s.transparent)
+        z: 2
+        x: root.width - width - 14
+        y: -5
+        width: 44
+        height: 11
+        radius: 1
+        rotation: 8
+        color: Theme.withAlpha(Theme.secondaryContainer, Theme.isLightMode ? 0.78 : 0.70)
+        border.width: 0.5
+        border.color: SettingsMetrics.paperBorder
     }
 
     Item {

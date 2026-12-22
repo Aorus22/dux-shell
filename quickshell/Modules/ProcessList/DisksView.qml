@@ -13,8 +13,12 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: Theme.macTahoeActive
-        color: Theme.macGlassContentPaneColor
+        visible: SystemMonitorStyle.tahoe || SystemMonitorStyle.paper || SystemMonitorStyle.adwaita
+        anchors.margins: SystemMonitorStyle.pageInset
+        radius: SystemMonitorStyle.tahoe ? SystemMonitorStyle.paneRadius : 0
+        color: SystemMonitorStyle.contentBg
+        border.width: SystemMonitorStyle.tahoe ? 1 : 0
+        border.color: SystemMonitorStyle.borderColor
     }
 
     readonly property var drives: DriveService.drives ?? []
@@ -45,15 +49,19 @@ Item {
     DFlickable {
         id: scroll
         anchors.fill: parent
+        anchors.margins: SystemMonitorStyle.pageInset
+        clip: SystemMonitorStyle.tahoe
+        fadeEdges: !SystemMonitorStyle.tahoe
         visible: root.ready
         contentWidth: width
         contentHeight: column.implicitHeight
 
         ColumnLayout {
             id: column
-            x: Theme.macTahoeActive ? 20 : 0
-            width: scroll.width - (Theme.macTahoeActive ? 40 : 0)
-            spacing: Theme.macTahoeActive ? 16 : Theme.spacingL
+            x: SystemMonitorStyle.material ? 0 : SystemMonitorStyle.outerPad
+            y: SystemMonitorStyle.material ? 0 : SystemMonitorStyle.outerPad
+            width: scroll.width - (SystemMonitorStyle.material ? 0 : SystemMonitorStyle.outerPad * 2)
+            spacing: SystemMonitorStyle.tahoe ? Theme.spacingXL : Theme.spacingL
 
             Repeater {
                 model: root.drives.length
@@ -74,17 +82,21 @@ Item {
                 visible: root.looseMounts.length > 0
                 spacing: 0
 
-                SettingsSectionLabel {
+                StyledText {
                     Layout.fillWidth: true
-                    topGap: 0
-                    text: I18n.tr("Mount Points", "mount points header in system monitor")
+                    Layout.bottomMargin: Theme.spacingXS
+                    text: SystemMonitorStyle.paper ? I18n.tr("Mount Points", "mount points header in system monitor").toUpperCase() : I18n.tr("Mount Points", "mount points header in system monitor")
+                    font.family: SystemMonitorStyle.dataFontFamily
+                    font.pixelSize: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Theme.fontSizeSmall + 1 : Theme.fontSizeMedium
+                    font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : Font.Medium
+                    color: SystemMonitorStyle.adwaita ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.textSecondary
                 }
 
-                SettingsGroup {
+                SysmonGroup {
                     Layout.fillWidth: true
                     flat: false
                     customPaddingV: 0
-                    customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
+                    customPaddingH: SystemMonitorStyle.groupPadH
 
                     Repeater {
                         model: root.looseMounts.length
@@ -103,14 +115,15 @@ Item {
                             DIcon {
                                 name: "folder"
                                 size: Theme.iconSizeSmall
-                                color: Theme.surfaceVariantText
+                                color: SystemMonitorStyle.textSecondary
                             }
 
                             StyledText {
                                 Layout.fillWidth: true
                                 text: mountRow.mount.mount ?? ""
+                                font.family: SystemMonitorStyle.dataFontFamily
                                 font.pixelSize: Theme.fontSizeMedium
-                                color: Theme.surfaceText
+                                color: SystemMonitorStyle.textPrimary
                                 wrapMode: Text.NoWrap
                                 elide: Text.ElideMiddle
                             }
@@ -118,8 +131,9 @@ Item {
                             StyledText {
                                 Layout.preferredWidth: Theme.fontSizeMedium * 10
                                 text: mountRow.mount.device ?? ""
+                                font.family: SystemMonitorStyle.dataFontFamily
                                 font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceVariantText
+                                color: SystemMonitorStyle.textSecondary
                                 wrapMode: Text.NoWrap
                                 elide: Text.ElideMiddle
                             }
@@ -127,8 +141,9 @@ Item {
                             StyledText {
                                 Layout.preferredWidth: Theme.fontSizeMedium * 7
                                 text: mountRow.mount.fstype ?? ""
+                                font.family: SystemMonitorStyle.dataFontFamily
                                 font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceVariantText
+                                color: SystemMonitorStyle.textSecondary
                                 wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
                             }
@@ -136,14 +151,14 @@ Item {
                             Rectangle {
                                 Layout.preferredWidth: Theme.fontSizeMedium * 10
                                 Layout.preferredHeight: Theme.spacingS
-                                radius: height / 2
-                                color: Theme.surfaceContainerHighest
+                                radius: SystemMonitorStyle.paper ? 0 : height / 2
+                                color: SystemMonitorStyle.cardAltBg
 
                                 Rectangle {
                                     width: parent.width * Math.min(1, mountRow.usedRatio)
                                     height: parent.height
-                                    radius: height / 2
-                                    color: Theme.macTahoeActive ? (mountRow.usedRatio > 0.95 ? "#FF453A" : mountRow.usedRatio > 0.85 ? "#FF9F0A" : "#0A84FF") : (mountRow.usedRatio > 0.95 ? Theme.error : mountRow.usedRatio > 0.85 ? Theme.warning : Theme.primary)
+                                    radius: parent.radius
+                                    color: mountRow.usedRatio > 0.95 ? SystemMonitorStyle.danger : mountRow.usedRatio > 0.85 ? SystemMonitorStyle.warning : SystemMonitorStyle.accent
                                 }
                             }
 
@@ -151,8 +166,9 @@ Item {
                                 Layout.preferredWidth: Theme.fontSizeMedium * 12
                                 horizontalAlignment: Text.AlignRight
                                 text: (mountRow.mount.used ?? "") + " / " + (mountRow.mount.size ?? "")
+                                font.family: SystemMonitorStyle.dataFontFamily
                                 font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceText
+                                color: SystemMonitorStyle.textPrimary
                             }
                         }
                     }

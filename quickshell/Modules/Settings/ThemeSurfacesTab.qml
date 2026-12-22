@@ -78,45 +78,73 @@ Column {
         PopoutService.colorPickerModal.open();
     }
 
-    // [patch lokal] macos tahoe ui mode
+    // [patch lokal] unified design style (adwaita | material | tahoe | paper)
     SettingsCard {
         tab: "theme"
-        tags: ["design", "style", "ui", "material", "macos", "tahoe", "apple", "liquid", "glass", "paper", "scrapbook", "torn", "sketch", "surface"]
+        tags: ["design", "style", "ui", "adwaita", "gnome", "libadwaita", "material", "macos", "tahoe", "apple", "liquid", "glass", "paper", "scrapbook", "torn", "sketch", "surface"]
         title: I18n.tr("Design style")
         iconName: "layers"
         settingKey: "surfaceDesignStyle"
 
-        SettingsButtonGroupRow {
+        SettingsRow {
             tab: "theme"
-            tags: ["design", "style", "ui", "mode", "material", "macos", "tahoe", "paper", "scrapbook", "liquid", "glass"]
+            tags: ["design", "style", "ui", "mode", "adwaita", "material", "macos", "tahoe", "paper", "scrapbook", "liquid", "glass"]
             settingKey: "designStyleMode"
-            text: I18n.tr("UI style")
-            description: I18n.tr("Choose the visual design language for shell controls and surfaces. Only one design style can be active at a time.")
-            model: CompositorService.isLabwc
-                ? [I18n.tr("Material"), I18n.tr("macOS Tahoe"), I18n.tr("Paper")]
-                : [I18n.tr("Material"), I18n.tr("macOS Tahoe")]
-            values: CompositorService.isLabwc
-                ? ["material", "tahoe", "paper"]
-                : ["material", "tahoe"]
-            value: (SettingsData.paperModeEnabled ?? false)
-                ? "paper"
-                : ((SettingsData.macTahoeUiEnabled ?? false) ? "tahoe" : "material")
-            fallbackValue: "material"
-            onValueSelected: value => {
-                const wantTahoe = value === "tahoe";
-                const wantPaper = value === "paper";
-                if ((SettingsData.paperModeEnabled ?? false) !== wantPaper)
-                    SettingsData.set("paperModeEnabled", wantPaper);
-                if ((SettingsData.macTahoeUiEnabled ?? false) !== wantTahoe)
-                    SettingsData.set("macTahoeUiEnabled", wantTahoe);
+            title: I18n.tr("UI style")
+            subtitle: I18n.tr("Choose the visual design language for Settings and shell surfaces. Changes apply live.")
+            body: Flow {
+                width: parent.width
+                spacing: Theme.spacingM
+
+                Repeater {
+                    model: [
+                        {
+                            "id": "adwaita",
+                            "label": I18n.tr("Adwaita"),
+                            "desc": I18n.tr("Flat boxed lists")
+                        },
+                        {
+                            "id": "material",
+                            "label": I18n.tr("Material"),
+                            "desc": I18n.tr("Expressive M3")
+                        },
+                        {
+                            "id": "tahoe",
+                            "label": I18n.tr("Tahoe"),
+                            "desc": I18n.tr("Liquid glass")
+                        },
+                        {
+                            "id": "paper",
+                            "label": I18n.tr("Paper"),
+                            "desc": CompositorService.isLabwc ? I18n.tr("Tactile & shader") : I18n.tr("Shell UI only")
+                        }
+                    ]
+
+                    SettingsStylePreview {
+                        required property var modelData
+                        styleId: modelData.id
+                        text: modelData.label
+                        description: modelData.desc
+                        current: Theme.designStyle === modelData.id
+                        onClicked: SettingsData.setDesignStyle(modelData.id)
+                    }
+                }
             }
+        }
+
+        SettingsNoteRow {
+            visible: Theme.isPaper && !CompositorService.isLabwc
+            noteIconName: "info"
+            tint: SettingsMetrics.contentTextColor
+            tintBackground: SettingsMetrics.controlSurface
+            text: I18n.tr("Paper styling applies live to Settings and shell surfaces. Compositor torn-paper window shaders require LabWC.")
         }
 
         SettingsButtonGroupRow {
             tab: "theme"
             tags: ["macos", "tahoe", "appearance", "clear", "tinted", "contrast"]
             settingKey: "macTahoeAppearance"
-            visible: (SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false)
+            visible: Theme.isTahoe
             text: I18n.tr("Glass appearance")
             description: I18n.tr("Clear keeps controls ultra-transparent. Tinted raises translucent fill contrast for readability over busy wallpapers.")
             model: [I18n.tr("Clear"), I18n.tr("Tinted")]
@@ -130,7 +158,7 @@ Column {
             tab: "theme"
             tags: ["macos", "tahoe", "window", "sidebar", "vibrancy", "solid", "content"]
             settingKey: "macTahoeWindowStyle"
-            visible: (SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false)
+            visible: Theme.isTahoe
             text: I18n.tr("App window layout")
             description: I18n.tr("Sidebar vibrancy keeps app content panes solid and readable while the sidebar stays translucent glass. Full glass applies glass across the entire window.")
             model: [I18n.tr("Sidebar vibrancy"), I18n.tr("Full glass")]
@@ -144,7 +172,7 @@ Column {
             tab: "theme"
             tags: ["macos", "tahoe", "accent", "semantic", "tonal", "monochrome", "neutral"]
             settingKey: "macTahoeAccentStyle"
-            visible: (SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false)
+            visible: Theme.isTahoe
             text: I18n.tr("Control accent")
             description: I18n.tr("Semantic only keeps secondary buttons, tab tracks, and inactive tiles neutral glass, reserving accent color for active states and primary actions.")
             model: [I18n.tr("Semantic only"), I18n.tr("Tonal")]
@@ -158,7 +186,7 @@ Column {
             tab: "theme"
             tags: ["paper", "shader", "torn", "window", "wlroots"]
             settingKey: "paperCompositorShader"
-            visible: CompositorService.isLabwc && (SettingsData.paperModeEnabled ?? false)
+            visible: CompositorService.isLabwc && Theme.isPaper
             text: I18n.tr("Compositor torn-paper edges")
             description: I18n.tr("Apply procedural torn-paper silhouette and subtle fiber grain to floating windows (disabled when maximized/fullscreen).")
             checked: SettingsData.paperCompositorShader ?? true
@@ -169,7 +197,7 @@ Column {
             tab: "theme"
             tags: ["paper", "tear", "roughness", "edge"]
             settingKey: "paperTearRoughness"
-            visible: CompositorService.isLabwc && (SettingsData.paperModeEnabled ?? false)
+            visible: CompositorService.isLabwc && Theme.isPaper
             text: I18n.tr("Tear roughness")
             value: Math.round((SettingsData.paperTearRoughness ?? 5.0) * 10)
             minimum: 0
@@ -183,7 +211,7 @@ Column {
             tab: "theme"
             tags: ["paper", "grain", "texture", "fiber"]
             settingKey: "paperGrain"
-            visible: CompositorService.isLabwc && (SettingsData.paperModeEnabled ?? false)
+            visible: CompositorService.isLabwc && Theme.isPaper
             text: I18n.tr("Paper grain")
             value: Math.round((SettingsData.paperGrain ?? 0.04) * 1000)
             minimum: 0
@@ -196,7 +224,7 @@ Column {
             tab: "theme"
             tags: ["paper", "tape", "washi", "sticker"]
             settingKey: "paperShowTape"
-            visible: CompositorService.isLabwc && (SettingsData.paperModeEnabled ?? false)
+            visible: Theme.isPaper
             text: I18n.tr("Show washi masking tape")
             description: I18n.tr("Render translucent masking tape on paper widgets and cards.")
             checked: SettingsData.paperShowTape ?? true
@@ -208,13 +236,13 @@ Column {
         tab: "theme"
         title: I18n.tr("Appearance")
         settingKey: "surfaceAppearance"
-        visible: !((SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false))
+        visible: !Theme.isTahoe
 
         SettingsButtonGroupRow {
             tab: "theme"
             tags: ["style", "classic", "expressive", "pill", "round", "shape", "morph", "corners", "buttons"]
             settingKey: "interfaceStyle"
-            visible: !((SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false))
+            visible: Theme.isMaterial
             text: I18n.tr("Style")
             model: [I18n.tr("Expressive"), I18n.tr("Classic", "interface style option with one corner radius on controls and no shape change on press")]
             values: ["expressive", "classic"]
@@ -239,7 +267,7 @@ Column {
             tab: "theme"
             tags: ["classic", "divider", "dividers", "lines", "rows", "sections", "sidebar", "outline"]
             settingKey: "sectionDividerOpacity"
-            visible: SettingsData.interfaceStyle === "classic" && !((SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false))
+            visible: Theme.isMaterial && SettingsData.interfaceStyle === "classic"
             text: I18n.tr("Section dividers", "classic interface style: strength of the lines between rows of a settings section")
             minimumLabel: I18n.tr("Off")
             minimum: 0

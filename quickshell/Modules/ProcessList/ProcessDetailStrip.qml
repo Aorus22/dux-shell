@@ -179,9 +179,17 @@ Rectangle {
 
         visible: text !== ""
         implicitWidth: chipRow.implicitWidth + Theme.spacingM * 2
-        implicitHeight: Theme.buttonHeightXS
-        radius: Theme.cornerRadiusS
-        color: emphasis ? Theme.secondaryContainer : Theme.surfaceContainerHighest
+        implicitHeight: SystemMonitorStyle.tahoe || SystemMonitorStyle.adwaita ? 26 : Theme.buttonHeightXS
+        radius: SystemMonitorStyle.chipRadius
+        color: {
+            if (SystemMonitorStyle.paper)
+                return emphasis ? SystemMonitorStyle.paperHighlight : SystemMonitorStyle.paperSheet;
+            if (SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe)
+                return emphasis ? SystemMonitorStyle.selectedBg : SystemMonitorStyle.controlFill;
+            return emphasis ? Theme.secondaryContainer : Theme.surfaceContainerHighest;
+        }
+        border.width: (SystemMonitorStyle.paper || SystemMonitorStyle.tahoe) ? 1 : 0
+        border.color: SystemMonitorStyle.borderColor
         Accessible.role: Accessible.StaticText
         Accessible.name: tip ? tip + ": " + text : text
 
@@ -194,15 +202,16 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 name: chip.iconName
                 size: Theme.iconSizeSmall
-                color: chip.emphasis ? Theme.onSecondaryContainer : Theme.surfaceVariantText
+                color: chip.emphasis && SystemMonitorStyle.material ? Theme.onSecondaryContainer : SystemMonitorStyle.textSecondary
             }
 
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, Theme.fontSizeMedium * 18)
                 text: chip.text
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                color: chip.emphasis ? Theme.onSecondaryContainer : Theme.surfaceText
+                color: chip.emphasis && SystemMonitorStyle.material ? Theme.onSecondaryContainer : SystemMonitorStyle.textPrimary
                 wrapMode: Text.NoWrap
                 elide: Text.ElideMiddle
             }
@@ -245,21 +254,23 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 name: section.iconName
                 size: Theme.iconSizeSmall
-                color: Theme.primary
+                color: SystemMonitorStyle.accent
             }
 
             StyledText {
-                text: section.title
+                text: SystemMonitorStyle.paper ? section.title.toUpperCase() : section.title
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                color: Theme.primary
+                font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.DemiBold : Font.Normal
+                color: SystemMonitorStyle.adwaita ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.accent
             }
         }
 
-        SettingsGroup {
+        SysmonGroup {
             width: parent.width
             customPaddingV: 0
-            customPaddingH: Theme.spacingM
-            slotColor: Theme.surfaceContainerHighest
+            customPaddingH: SystemMonitorStyle.groupPadH
+            slotColor: SystemMonitorStyle.material ? Theme.surfaceContainerHighest : SystemMonitorStyle.cardAltBg
 
             // By count, so a new sample rebinds the rows instead of rebuilding them; hidden tabs build none.
             Repeater {
@@ -268,7 +279,7 @@ Rectangle {
                 StatRow {
                     required property int index
                     readonly property var entry: section.shown[index] ?? ({})
-                    height: Theme.buttonHeightXS
+                    height: SystemMonitorStyle.tahoe ? 28 : (SystemMonitorStyle.adwaita ? 32 : Theme.buttonHeightXS)
                     label: entry.label ?? ""
                     value: String(entry.value ?? "")
                     tooltip: entry.tooltip ?? ""
@@ -278,8 +289,10 @@ Rectangle {
     }
 
     implicitHeight: body.implicitHeight + Theme.spacingL * 2
-    radius: Theme.cornerRadiusM
-    color: Theme.surfaceContainerHigh
+    radius: SystemMonitorStyle.cardRadius
+    color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperCard : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.cardAltBg : (SystemMonitorStyle.tahoe ? Theme.macGlassTrackFill : Theme.surfaceContainerHigh))
+    border.width: (SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe || SystemMonitorStyle.paper) ? 1 : 0
+    border.color: SystemMonitorStyle.borderColor
 
     // Clicks between the controls stay here instead of reaching the row, which would collapse the strip.
     MouseArea {
@@ -335,8 +348,10 @@ Rectangle {
                 StyledText {
                     Layout.fillWidth: true
                     text: root.appName
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeLarge
-                    color: Theme.surfaceText
+                    font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : Font.Normal
+                    color: SystemMonitorStyle.textPrimary
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -346,8 +361,9 @@ Rectangle {
                     Layout.fillWidth: true
                     // Commands can hold whole scripts with line breaks; one line here, the full one is under Details.
                     text: root.fullCommand.replace(/\s+/g, " ")
+                    font.family: SystemMonitorStyle.paper ? Theme.monoFontFamily : Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceVariantText
+                    color: SystemMonitorStyle.textSecondary
                     textFormat: Text.PlainText
                     wrapMode: Text.NoWrap
                     maximumLineCount: 1
@@ -443,6 +459,7 @@ Rectangle {
 
         DTabBar {
             id: tabs
+            visible: SystemMonitorStyle.material
             Layout.fillWidth: true
             showIcons: false
             equalWidthTabs: false
@@ -451,6 +468,87 @@ Rectangle {
                     }))
             currentIndex: root.tabIds.indexOf(root.currentTab)
             onTabClicked: index => ProcessListMetrics.processTab = root.tabIds[index]
+        }
+
+        // Style-native detail tabs for Adwaita (linked), Tahoe (glass pill), and Paper (underlined index tabs).
+        Item {
+            visible: !SystemMonitorStyle.material
+            Layout.fillWidth: true
+            implicitHeight: SystemMonitorStyle.paper ? 30 : 32
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                visible: SystemMonitorStyle.paper
+                color: SystemMonitorStyle.paperInkLine
+            }
+
+            Rectangle {
+                height: 30
+                implicitWidth: detailTabRow.implicitWidth + (SystemMonitorStyle.paper ? 0 : 4)
+                radius: SystemMonitorStyle.tahoe ? height / 2 : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.controlRadius : 0)
+                color: SystemMonitorStyle.paper ? "transparent" : (SystemMonitorStyle.tahoe ? Theme.macGlassTrackFill : SystemMonitorStyle.controlFill)
+                border.width: SystemMonitorStyle.paper ? 0 : 1
+                border.color: SystemMonitorStyle.borderColor
+
+                Row {
+                    id: detailTabRow
+                    anchors.centerIn: parent
+                    spacing: SystemMonitorStyle.paper ? Theme.spacingS : 2
+
+                    Repeater {
+                        model: root.tabIds
+
+                        Item {
+                            id: detailTab
+                            required property string modelData
+                            required property int index
+                            readonly property bool selected: root.currentTab === modelData
+
+                            height: SystemMonitorStyle.paper ? 30 : 26
+                            width: Math.max(68, detailTabLabel.implicitWidth + 20)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: !SystemMonitorStyle.paper
+                                radius: SystemMonitorStyle.tahoe ? height / 2 : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.controlRadius - 1 : 0)
+                                color: detailTab.selected ? SystemMonitorStyle.selectedBg : (detailTabMouse.containsMouse ? SystemMonitorStyle.controlHoverFill : "transparent")
+                                border.width: detailTab.selected && SystemMonitorStyle.tahoe ? 1 : 0
+                                border.color: SystemMonitorStyle.borderColor
+                            }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 2
+                                visible: SystemMonitorStyle.paper && detailTab.selected
+                                color: SystemMonitorStyle.paperChartInk
+                            }
+
+                            StyledText {
+                                id: detailTabLabel
+                                anchors.centerIn: parent
+                                text: SystemMonitorStyle.paper ? root.tabTitle(detailTab.modelData).toUpperCase() : root.tabTitle(detailTab.modelData)
+                                font.family: SystemMonitorStyle.dataFontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: detailTab.selected ? Font.DemiBold : Font.Normal
+                                color: detailTab.selected ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.textSecondary
+                            }
+
+                            MouseArea {
+                                id: detailTabMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ProcessListMetrics.processTab = detailTab.modelData
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         GridLayout {
@@ -598,16 +696,20 @@ Rectangle {
 
                 StyledText {
                     leftPadding: Theme.spacingXS
-                    text: I18n.tr("Command")
+                    text: SystemMonitorStyle.paper ? I18n.tr("Command").toUpperCase() : I18n.tr("Command")
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.primary
+                    font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.DemiBold : Font.Normal
+                    color: SystemMonitorStyle.adwaita ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.accent
                 }
 
                 Rectangle {
                     width: parent.width
                     height: Math.max(commandFull.implicitHeight + Theme.spacingS * 2, commandCopy.height + Theme.spacingXS * 2)
-                    radius: Theme.cornerRadiusL
-                    color: Theme.surfaceContainerHighest
+                    radius: SystemMonitorStyle.cardRadius
+                    color: SystemMonitorStyle.material ? Theme.surfaceContainerHighest : SystemMonitorStyle.cardAltBg
+                    border.width: SystemMonitorStyle.material ? 0 : 1
+                    border.color: SystemMonitorStyle.borderColor
 
                     StyledText {
                         id: commandFull
@@ -615,8 +717,9 @@ Rectangle {
                         y: Math.max(Theme.spacingS, (parent.height - implicitHeight) / 2)
                         width: commandCopy.x - x - Theme.spacingS
                         text: root.fullCommand
+                        font.family: SystemMonitorStyle.paper ? Theme.monoFontFamily : Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceText
+                        color: SystemMonitorStyle.textPrimary
                         textFormat: Text.PlainText
                         wrapMode: Text.WrapAnywhere
                     }
@@ -627,7 +730,7 @@ Rectangle {
                         anchors.rightMargin: Theme.spacingXS
                         y: Theme.spacingXS
                         iconName: "content_copy"
-                        iconColor: Theme.surfaceText
+                        iconColor: SystemMonitorStyle.textPrimary
                         tooltipText: I18n.tr("Copy Full Command")
                         onClicked: Quickshell.execDetached(["dms", "cl", "copy", "--", root.fullCommand])
                     }

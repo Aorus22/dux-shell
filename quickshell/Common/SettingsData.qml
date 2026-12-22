@@ -386,12 +386,24 @@ Singleton {
     property string wallpaperFillMode: Spec.SPEC.wallpaperFillMode.def
     property bool blurredWallpaperLayer: Spec.SPEC.blurredWallpaperLayer.def
     property bool blurWallpaperOnOverview: Spec.SPEC.blurWallpaperOnOverview.def
+    // [patch lokal] unified design style (adwaita | material | tahoe | paper)
+    property bool _syncingDesignStyle: false
+    property string designStyleMode: Spec.SPEC.designStyleMode.def
+    onDesignStyleModeChanged: {
+        if (!_loading && !_syncingDesignStyle)
+            applyDesignStyle();
+        saveSettings();
+    }
     // [patch lokal] macos tahoe ui mode
     property bool macTahoeUiEnabled: Spec.SPEC.macTahoeUiEnabled.def
     property string macTahoeAppearance: Spec.SPEC.macTahoeAppearance.def
     property string macTahoeWindowStyle: Spec.SPEC.macTahoeWindowStyle.def
     property string macTahoeAccentStyle: Spec.SPEC.macTahoeAccentStyle.def
-    onMacTahoeUiEnabledChanged: saveSettings()
+    onMacTahoeUiEnabledChanged: {
+        if (!_loading && !_syncingDesignStyle)
+            _syncDesignStyleFromLegacyFlags();
+        saveSettings();
+    }
     onMacTahoeAppearanceChanged: saveSettings()
     onMacTahoeWindowStyleChanged: saveSettings()
     onMacTahoeAccentStyleChanged: saveSettings()
@@ -444,7 +456,11 @@ Singleton {
     property real paperGrain: Spec.SPEC.paperGrain.def
     property bool paperShowTape: Spec.SPEC.paperShowTape.def
     property string paperExcludedApps: Spec.SPEC.paperExcludedApps.def
-    onPaperModeEnabledChanged: saveSettings()
+    onPaperModeEnabledChanged: {
+        if (!_loading && !_syncingDesignStyle)
+            _syncDesignStyleFromLegacyFlags();
+        saveSettings();
+    }
     onPaperCompositorShaderChanged: saveSettings()
     onPaperTearRoughnessChanged: saveSettings()
     onPaperGrainChanged: saveSettings()
@@ -1984,8 +2000,46 @@ Singleton {
         updateCompositorLayout();
     }
 
+    function applyDesignStyle() {
+        if (_syncingDesignStyle)
+            return;
+        const mode = ["adwaita", "material", "tahoe", "paper"].includes(designStyleMode) ? designStyleMode : "material";
+        const wantTahoe = mode === "tahoe";
+        const wantPaper = mode === "paper";
+        _syncingDesignStyle = true;
+        try {
+            if (designStyleMode !== mode)
+                designStyleMode = mode;
+            if (paperModeEnabled !== wantPaper)
+                paperModeEnabled = wantPaper;
+            if (macTahoeUiEnabled !== wantTahoe)
+                macTahoeUiEnabled = wantTahoe;
+        } finally {
+            _syncingDesignStyle = false;
+        }
+    }
+
+    function _syncDesignStyleFromLegacyFlags() {
+        if (_syncingDesignStyle)
+            return;
+        const next = paperModeEnabled ? "paper" : (macTahoeUiEnabled ? "tahoe" : (designStyleMode === "adwaita" ? "adwaita" : "material"));
+        if (designStyleMode === next)
+            return;
+        _syncingDesignStyle = true;
+        try {
+            designStyleMode = next;
+        } finally {
+            _syncingDesignStyle = false;
+        }
+    }
+
+    function setDesignStyle(mode) {
+        return set("designStyleMode", mode);
+    }
+
     readonly property var _hooks: ({
             "applyDensityPresets": applyDensityPresets,
+            "applyDesignStyle": applyDesignStyle,
             "applyInterfaceStyle": applyInterfaceStyle,
             "applyStoredTheme": applyStoredTheme,
             "regenSystemThemes": regenSystemThemes,
@@ -2012,6 +2066,10 @@ Singleton {
         }
         if (key === "interfaceStyle" && !["expressive", "classic"].includes(value)) {
             log.warn("Refusing an unknown interface style:", value);
+            return false;
+        }
+        if (key === "designStyleMode" && !["adwaita", "material", "tahoe", "paper"].includes(value)) {
+            log.warn("Refusing an unknown design style:", value);
             return false;
         }
         if (key === "cornerRadius")

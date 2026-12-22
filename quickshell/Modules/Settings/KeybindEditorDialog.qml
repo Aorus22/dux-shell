@@ -89,7 +89,7 @@ DDialog {
     embedded: false
     opened: false
     maximumWidth: SettingsMetrics.formDialogWidth
-    surfaceColor: Theme.hostSurface
+    surfaceColor: SettingsMetrics.dialogSurface
     title: isNew ? I18n.tr("Add shortcut", "keybind editor dialog title and button") : I18n.tr("Edit shortcut", "keybind editor dialog title")
     closeEnabled: !busy
     acceptEnabled: canSubmit

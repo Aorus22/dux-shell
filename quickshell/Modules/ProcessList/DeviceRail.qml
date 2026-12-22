@@ -50,6 +50,15 @@ FocusScope {
         event.accepted = true;
     }
 
+    Rectangle {
+        anchors.fill: parent
+        visible: SystemMonitorStyle.tahoe || SystemMonitorStyle.paper
+        radius: SystemMonitorStyle.tahoe ? SystemMonitorStyle.paneRadius : 0
+        color: SystemMonitorStyle.tahoe ? Theme.macGlassTrackFill : SystemMonitorStyle.paperCard
+        border.width: SystemMonitorStyle.tahoe ? 1 : 0
+        border.color: SystemMonitorStyle.borderColor
+    }
+
     component Rows: Repeater {
         id: rows
 
@@ -67,33 +76,72 @@ FocusScope {
 
             width: column.width
 
-            SettingsSectionLabel {
+            Item {
                 visible: entry.newGroup
                 width: parent.width
-                topGap: entry.index === 0 ? 0 : Theme.spacingL
-                text: entry.modelData.group ?? ""
+                height: sectionLbl.implicitHeight + (entry.index === 0 ? Theme.spacingXS : Theme.spacingL) + Theme.spacingXS
+
+                StyledText {
+                    id: sectionLbl
+                    anchors.left: parent.left
+                    anchors.leftMargin: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe || SystemMonitorStyle.paper ? 10 : Theme.spacingS
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.spacingXS
+                    text: SystemMonitorStyle.paper ? (entry.modelData.group ?? "").toUpperCase() : (entry.modelData.group ?? "")
+                    font.family: SystemMonitorStyle.dataFontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : Font.Medium
+                    color: SystemMonitorStyle.textSecondary
+                }
             }
 
             DListItem {
                 id: item
                 width: parent.width
-                implicitHeight: Theme.macTahoeActive ? 46 : Theme.listItemHeight
+                implicitHeight: SystemMonitorStyle.tahoe ? 46 : (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? 48 : Theme.listItemHeight)
                 isSelected: entry.modelData.key === root.currentKey
                 firstInGroup: entry.newGroup || entry.index === 0
                 lastInGroup: entry.lastInGroup
-                color: Theme.macTahoeActive ? (isSelected ? Theme.macGlassControlFillStrong : "transparent") : surfaceColor
-                border.width: Theme.macTahoeActive ? 0 : (externalHighlight ? 0 : Theme.layerOutlineWidth)
-                radius: Theme.macTahoeActive ? 7 : Theme.groupedListInnerRadius
-                topLeftRadius: Theme.macTahoeActive ? 7 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
-                topRightRadius: Theme.macTahoeActive ? 7 : (firstInGroup ? Theme.groupedListOuterRadius : radius)
-                bottomLeftRadius: Theme.macTahoeActive ? 7 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
-                bottomRightRadius: Theme.macTahoeActive ? 7 : (lastInGroup ? Theme.groupedListOuterRadius : radius)
+                showDivider: !SystemMonitorStyle.tahoe
+                color: {
+                    if (SystemMonitorStyle.material)
+                        return surfaceColor;
+                    if (isSelected)
+                        return SystemMonitorStyle.selectedBg;
+                    return "transparent";
+                }
+                border.width: SystemMonitorStyle.material ? (externalHighlight ? 0 : Theme.layerOutlineWidth) : 0
+                radius: SystemMonitorStyle.material ? Theme.groupedListInnerRadius : SystemMonitorStyle.rowRadius
+                topLeftRadius: SystemMonitorStyle.material ? (firstInGroup ? Theme.groupedListOuterRadius : radius) : SystemMonitorStyle.rowRadius
+                topRightRadius: SystemMonitorStyle.material ? (firstInGroup ? Theme.groupedListOuterRadius : radius) : SystemMonitorStyle.rowRadius
+                bottomLeftRadius: SystemMonitorStyle.material ? (lastInGroup ? Theme.groupedListOuterRadius : radius) : SystemMonitorStyle.rowRadius
+                bottomRightRadius: SystemMonitorStyle.material ? (lastInGroup ? Theme.groupedListOuterRadius : radius) : SystemMonitorStyle.rowRadius
                 Accessible.name: entry.modelData.name + ", " + (entry.modelData.value ?? "")
                 onClicked: root.selected(entry.modelData.key)
 
+                // Paper left ink bar on selected device row.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 3
+                    visible: SystemMonitorStyle.paper && item.isSelected
+                    color: SystemMonitorStyle.paperChartInk
+                }
+
+                // Ruled line between Paper rows.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    visible: SystemMonitorStyle.paper
+                    color: SystemMonitorStyle.paperRule
+                }
+
                 Item {
                     anchors.fill: parent
-                    anchors.leftMargin: Theme.spacingL
+                    anchors.leftMargin: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? 10 : Theme.spacingM
                     anchors.rightMargin: Theme.spacingM
 
                     DeviceIcon {
@@ -101,7 +149,7 @@ FocusScope {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         name: entry.modelData.icon ?? ""
-                        color: item.isSelected ? item.contentColor : item.supportingContentColor
+                        color: item.isSelected ? SystemMonitorStyle.selectedText : SystemMonitorStyle.textSecondary
                     }
 
                     Column {
@@ -114,9 +162,10 @@ FocusScope {
                         StyledText {
                             width: parent.width
                             text: entry.modelData.name ?? ""
-                            color: item.contentColor
-                            font.pixelSize: Theme.fontSizeMedium
-                            font.weight: Theme.fontWeightMedium
+                            color: item.isSelected ? SystemMonitorStyle.selectedText : SystemMonitorStyle.textPrimary
+                            font.family: SystemMonitorStyle.dataFontFamily
+                            font.pixelSize: SystemMonitorStyle.tahoe || SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Theme.fontSizeSmall + 1 : Theme.fontSizeMedium
+                            font.weight: item.isSelected && (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper) ? Font.DemiBold : Theme.fontWeightMedium
                             elide: Text.ElideRight
                             maximumLineCount: 1
                         }
@@ -125,7 +174,8 @@ FocusScope {
                             id: valueLabel
                             width: parent.width
                             text: entry.modelData.value ?? ""
-                            color: item.supportingContentColor
+                            color: item.isSelected && SystemMonitorStyle.material ? item.supportingContentColor : SystemMonitorStyle.textSecondary
+                            font.family: SystemMonitorStyle.dataFontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             elide: Text.ElideRight
                             maximumLineCount: 1
@@ -151,13 +201,13 @@ FocusScope {
                         id: spark
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.iconButtonSize * 1.6
-                        height: Theme.iconButtonSize * 0.7
+                        width: Theme.iconButtonSize * (SystemMonitorStyle.tahoe ? 1.1 : 1.45)
+                        height: Theme.iconButtonSize * 0.68
                         compact: true
                         values: entry.modelData.values ?? []
                         secondaryValues: entry.modelData.secondaryValues ?? []
-                        color: Theme.macTahoeActive ? "#0A84FF" : (item.isSelected ? item.contentColor : Theme.primary)
-                        secondaryColor: Theme.macTahoeActive ? "#FF453A" : (item.isSelected ? item.supportingContentColor : Theme.tertiary)
+                        color: item.isSelected && SystemMonitorStyle.material ? item.contentColor : SystemMonitorStyle.accent
+                        secondaryColor: item.isSelected && SystemMonitorStyle.material ? item.supportingContentColor : SystemMonitorStyle.accentSecondary
                         maximum: entry.modelData.maximum ?? 0
                         historyLength: root.historyLength
                     }
@@ -170,13 +220,14 @@ FocusScope {
         id: flick
         clip: true
         anchors.fill: parent
+        anchors.margins: SystemMonitorStyle.tahoe ? 6 : (SystemMonitorStyle.adwaita ? 8 : 0)
         contentWidth: width
         contentHeight: column.implicitHeight
 
         Column {
             id: column
             width: flick.width
-            spacing: Theme.macTahoeActive ? 2 : Theme.groupedListGap
+            spacing: SystemMonitorStyle.material ? Theme.groupedListGap : (SystemMonitorStyle.paper ? 0 : 2)
 
             Rows {
                 id: entries
@@ -187,6 +238,8 @@ FocusScope {
                 visible: root.hiddenCount > 0
                 text: root.showHidden ? I18n.tr("Hide") : I18n.tr("Show virtual devices")
                 variant: "text"
+                textColor: SystemMonitorStyle.tahoe ? SystemMonitorStyle.textSecondary : Theme.primary
+                horizontalPadding: SystemMonitorStyle.tahoe ? 10 : Theme.spacingL
                 onClicked: root.showHiddenToggled()
             }
 

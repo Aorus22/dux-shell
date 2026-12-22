@@ -609,6 +609,11 @@ var LOCAL_SPEC = {
     blurWallpaperOnOverview: {
         def: false
     },
+    // [patch lokal] unified design style (adwaita | material | tahoe | paper)
+    designStyleMode: {
+        def: "material",
+        onChange: "applyDesignStyle"
+    },
     // [patch lokal] macos tahoe ui mode
     macTahoeUiEnabled: {
         def: false

@@ -85,8 +85,10 @@ DFlickable {
                     id: titleText
                     width: parent.width
                     text: root.title
-                    font.pixelSize: Theme.fontSizeXXLarge
-                    color: Theme.surfaceText
+                    font.family: SystemMonitorStyle.dataFontFamily
+                    font.pixelSize: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge
+                    font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : (SystemMonitorStyle.tahoe ? Font.DemiBold : Font.Normal)
+                    color: SystemMonitorStyle.textPrimary
                     elide: Text.ElideRight
                     maximumLineCount: 1
 
@@ -109,8 +111,9 @@ DFlickable {
                     visible: text !== ""
                     width: parent.width
                     text: root.subtitle
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceVariantText
+                    color: SystemMonitorStyle.textSecondary
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -119,8 +122,9 @@ DFlickable {
                     visible: text !== ""
                     width: parent.width
                     text: root.subtitle2
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceVariantText
+                    color: SystemMonitorStyle.textSecondary
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -207,14 +211,14 @@ DFlickable {
         }
     }
 
-    component StatGroup: SettingsGroup {
+    component StatGroup: SysmonGroup {
         id: group
 
         property var stats: []
 
         visible: stats.length > 0
         customPaddingV: 0
-        customPaddingH: Theme.spacingL
+        customPaddingH: SystemMonitorStyle.groupPadH
 
         Repeater {
             model: group.stats.length

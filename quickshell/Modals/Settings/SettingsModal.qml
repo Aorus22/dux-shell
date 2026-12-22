@@ -10,8 +10,8 @@ import "../../Common/WallpaperFormats.js" as WallpaperFormats
 
 DFloatingWindow {
     id: settingsModal
-    // [patch lokal] macos-glass-apps v5
-    surfaceColor: SettingsData.blurEnabled ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(Theme.floatingWindowSurface, SettingsData.glassWindowOpacity ?? 0.80)) : Theme.floatingWindowSurface
+    // [patch lokal] unified design style window surface (keeps macOS glass behavior on Tahoe)
+    surfaceColor: SettingsData.blurEnabled && !SettingsMetrics.isAdwaita && !SettingsMetrics.isPaper ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(Theme.floatingWindowSurface, SettingsData.glassWindowOpacity ?? 0.80)) : SettingsMetrics.windowBg
 
     property var profileBrowser: profileBrowserLoader.item
     property var wallpaperBrowser: wallpaperBrowserLoader.item
@@ -308,7 +308,20 @@ DFloatingWindow {
                 z: 10
                 controls: windowControls
                 title: I18n.tr("Settings")
+                titleFontSize: SettingsMetrics.headerTitleSize
+                titleWeight: SettingsMetrics.headerTitleWeight
+                titleAlignment: SettingsMetrics.headerTitleAlignment
+                verticalPadding: SettingsMetrics.headerVerticalPadding
                 onCloseRequested: settingsModal.hide()
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    visible: SettingsMetrics.isAdwaita || SettingsMetrics.isPaper
+                    color: SettingsMetrics.rowBorderColor
+                }
             }
 
             Item {
@@ -325,10 +338,10 @@ DFloatingWindow {
                     anchors.fill: parent
                     anchors.leftMargin: body.paneInset
                     anchors.rightMargin: body.paneInset
-                    radius: SettingsMetrics.paneRadius
-                    color: SettingsMetrics.paneColor
+                    radius: SettingsMetrics.cardOuterRadius
+                    color: SettingsMetrics.rowColor
                     border.width: Theme.layerOutlineWidth
-                    border.color: Theme.outlineMedium
+                    border.color: SettingsMetrics.rowBorderColor
                 }
 
                 Behavior on height {
@@ -434,17 +447,34 @@ DFloatingWindow {
                         const flip = I18n.isRtl ? -1 : 1;
                         if (settingsModal.isCompactMode)
                             return (settingsModal.menuVisible ? body.width * flip : 0) + body.paneInset;
-                        const slack = Theme.macTahoeActive ? 0 : (body.paneSpace - width) / 2;
+                        const fullWidth = !SettingsMetrics.isMaterial;
+                        const slack = fullWidth ? 0 : (body.paneSpace - width) / 2;
                         return (I18n.isRtl ? body.paneInset : sidebar.width) + slack;
                     }
-                    width: settingsModal.isCompactMode ? body.width - body.paneInset * 2 : (Theme.macTahoeActive ? body.paneSpace : Math.min(body.paneSpace, SettingsMetrics.paneMaxWidth))
+                    width: settingsModal.isCompactMode ? body.width - body.paneInset * 2 : (!SettingsMetrics.isMaterial ? body.paneSpace : Math.min(body.paneSpace, SettingsMetrics.paneMaxWidth))
                     height: body.height - body.paneInset
                     radius: SettingsMetrics.paneRadius
-                    // [patch lokal] macos tahoe ui mode
-                    color: Theme.macTahoeSidebarVibrancy ? Theme.macGlassContentPaneColor : (SettingsData.blurEnabled ? "transparent" : SettingsMetrics.paneColor)
-                    border.width: Theme.macTahoeActive ? 0 : (Theme.macTahoeSidebarVibrancy ? 1 : (SettingsData.blurEnabled ? 0 : Theme.layerOutlineWidth))
-                    border.color: Theme.macTahoeSidebarVibrancy ? Theme.macGlassBorderColor : Theme.outlineMedium
+                    // [patch lokal] unified design style content pane
+                    color: {
+                        if (SettingsMetrics.isTahoe)
+                            return Theme.macTahoeSidebarVibrancy ? Theme.macGlassContentPaneColor : (SettingsData.blurEnabled ? "transparent" : SettingsMetrics.paneColor);
+                        if (SettingsMetrics.isAdwaita || SettingsMetrics.isPaper)
+                            return SettingsMetrics.paneColor;
+                        return SettingsData.blurEnabled ? "transparent" : SettingsMetrics.paneColor;
+                    }
+                    border.width: !SettingsMetrics.isMaterial ? 0 : (SettingsData.blurEnabled ? 0 : Theme.layerOutlineWidth)
+                    border.color: Theme.macTahoeSidebarVibrancy ? Theme.macGlassBorderColor : SettingsMetrics.rowBorderColor
                     clip: true
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 1
+                        z: 2
+                        visible: !settingsModal.isCompactMode && (SettingsMetrics.isAdwaita || SettingsMetrics.isPaper)
+                        color: SettingsMetrics.rowBorderColor
+                    }
 
                     Behavior on x {
                         enabled: settingsModal.isCompactMode && !SettingsData.reduceMotion && Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None

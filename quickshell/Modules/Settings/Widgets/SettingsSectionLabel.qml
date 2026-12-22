@@ -49,17 +49,29 @@ Item {
     StyledText {
         id: label
         anchors.left: parent.left
-        anchors.leftMargin: Theme.spacingS
+        anchors.leftMargin: SettingsMetrics.sectionLabelLeftMargin
         anchors.right: actionsRow.left
         anchors.rightMargin: Theme.spacingS
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: (root.topGap - root.bottomGap) / 2
         text: root.text
-        font.pixelSize: Theme.macTahoeActive ? 13 : Theme.fontSizeMedium
-        font.weight: Theme.macTahoeActive ? Font.Bold : Theme.fontWeightMedium
-        color: Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.primary
+        font.pixelSize: SettingsMetrics.sectionLabelSize
+        font.weight: SettingsMetrics.sectionLabelWeight
+        font.capitalization: SettingsMetrics.sectionLabelUppercase ? Font.AllUppercase : Font.MixedCase
+        font.letterSpacing: SettingsMetrics.sectionLabelUppercase ? 0.9 : 0
+        color: SettingsMetrics.sectionLabelColor
         wrapMode: Text.WordWrap
         horizontalAlignment: Text.AlignLeft
+    }
+
+    Rectangle {
+        visible: SettingsMetrics.isPaper && root.text !== ""
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Math.max(2, root.bottomGap * 0.35)
+        height: 1
+        color: SettingsMetrics.paperLine
     }
 
     Row {

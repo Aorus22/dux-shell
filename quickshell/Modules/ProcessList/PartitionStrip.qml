@@ -45,14 +45,16 @@ Item {
 
                 width: Math.max(0, stripRow.width - Theme.spacingXS * (stripRow.strip.length - 1)) * modelData.weight
                 height: stripRow.height
-                radius: Theme.cornerRadiusS
-                color: Theme.surfaceContainerHighest
+                radius: SystemMonitorStyle.paper ? 0 : (SystemMonitorStyle.adwaita ? 8 : (SystemMonitorStyle.tahoe ? 8 : Theme.cornerRadiusS))
+                color: SystemMonitorStyle.cardAltBg
+                border.width: SystemMonitorStyle.paper ? 1 : 0
+                border.color: SystemMonitorStyle.borderColor
 
                 Rectangle {
                     visible: seg.modelData.usedRatio !== null
                     width: parent.width * (seg.modelData.usedRatio ?? 0)
                     height: parent.height
-                    color: Theme.withAlpha(Theme.primary, 0.28)
+                    color: Theme.withAlpha(SystemMonitorStyle.accent, SystemMonitorStyle.paper ? 0.22 : 0.28)
                 }
 
                 StyledText {
@@ -66,8 +68,9 @@ Item {
                         const detail = stripRow.segmentDetail(seg.modelData);
                         return "<b>" + Format.escapeHtml(name) + "</b>" + (detail ? " " + Format.escapeHtml(detail) : "");
                     }
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceText
+                    color: SystemMonitorStyle.textPrimary
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }

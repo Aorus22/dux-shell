@@ -124,8 +124,10 @@ DevicePane {
         visible: root.perThread
         width: parent.width
         height: Math.max(root.chartCardHeight, threadGrid.implicitHeight + Theme.spacingL * 2)
-        radius: Theme.cornerRadiusL
-        color: Theme.surfaceContainerLow
+        radius: SystemMonitorStyle.cardRadius
+        color: SystemMonitorStyle.cardBg
+        border.width: SystemMonitorStyle.borderWidth
+        border.color: SystemMonitorStyle.borderColor
 
         Grid {
             id: threadGrid
@@ -153,8 +155,10 @@ DevicePane {
 
                     width: threadGrid.cellWidth
                     height: threadGrid.cellHeight
-                    radius: Theme.cornerRadiusS
-                    color: Theme.surfaceContainer
+                    radius: SystemMonitorStyle.paper ? 0 : (SystemMonitorStyle.adwaita ? 8 : (SystemMonitorStyle.tahoe ? 8 : Theme.cornerRadiusS))
+                    color: SystemMonitorStyle.cardAltBg
+                    border.width: SystemMonitorStyle.material ? 0 : 1
+                    border.color: SystemMonitorStyle.borderColor
                     clip: true
 
                     MetricChart {
@@ -171,8 +175,9 @@ DevicePane {
                         x: Theme.spacingS
                         topPadding: Theme.spacingXS
                         text: String(thread.index)
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
+                        color: SystemMonitorStyle.textSecondary
                     }
 
                     NumericText {
@@ -180,8 +185,9 @@ DevicePane {
                         anchors.rightMargin: Theme.spacingS
                         topPadding: Theme.spacingXS
                         text: Math.round(thread.usage) + "%"
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceText
+                        color: SystemMonitorStyle.textPrimary
                     }
 
                     MouseArea {

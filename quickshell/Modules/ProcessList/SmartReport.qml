@@ -105,7 +105,7 @@ Column {
     Repeater {
         model: !root.collapsed && root.state_ === "done" ? root.sections : []
 
-        SettingsGroup {
+        SysmonGroup {
             id: group
             required property var modelData
             width: parent.width
@@ -125,8 +125,8 @@ Column {
                     text: root.sectionTitles[group.modelData.id] || group.modelData.id
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Theme.fontWeightMedium
-                    font.family: group.modelData.id === "attributes" || group.modelData.id === "selftest" ? Theme.monoFontFamily : Theme.fontFamily
-                    color: Theme.surfaceVariantText
+                    font.family: SystemMonitorStyle.paper || group.modelData.id === "attributes" || group.modelData.id === "selftest" ? Theme.monoFontFamily : Theme.fontFamily
+                    color: SystemMonitorStyle.textSecondary
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -150,7 +150,7 @@ Column {
                         text: line.modelData.key
                         font.family: Theme.monoFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceText
+                        color: SystemMonitorStyle.textPrimary
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }
@@ -162,11 +162,12 @@ Column {
                         anchors.margins: Theme.spacingM
                         anchors.verticalCenter: parent.verticalCenter
                         text: String(line.modelData.value)
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.features: {
                             "tnum": 1
                         }
-                        color: Theme.surfaceVariantText
+                        color: SystemMonitorStyle.textSecondary
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
                     }

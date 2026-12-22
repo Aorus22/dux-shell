@@ -35,8 +35,8 @@ Rectangle {
     readonly property var powerOn: allRows.find(r => r.id === "powerOnTime") ?? null
     readonly property var smartRows: allRows.filter(r => r.id !== "wear" && r.id !== "powerOnTime" && r.id !== "dataWritten")
     readonly property var wear: drive?.nvme?.percentUsed ?? null
-    readonly property color healthTint: level === "failing" ? Theme.error : level === "warning" ? Theme.warning : Theme.success
-    readonly property real pad: Theme.macTahoeActive ? 14 : Theme.spacingL
+    readonly property color healthTint: level === "failing" ? SystemMonitorStyle.danger : level === "warning" ? SystemMonitorStyle.warning : SystemMonitorStyle.success
+    readonly property real pad: SystemMonitorStyle.tahoe ? 0 : Theme.spacingL
     property bool expanded: false
     readonly property var filesystems: Drives.partitionStrip(drive, mounts)
     readonly property var statRows: {
@@ -67,18 +67,10 @@ Rectangle {
     }
 
     implicitHeight: body.implicitHeight + pad * 2
-    radius: Theme.macTahoeActive ? 0 : Theme.cornerRadiusL
-    color: Theme.macTahoeActive ? "transparent" : Theme.surfaceContainerLow
-    border.width: 0
-
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: 1
-        visible: Theme.macTahoeActive
-        color: Theme.macGlassBorderColor
-    }
+    radius: SystemMonitorStyle.cardRadius
+    color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperCard : (SystemMonitorStyle.tahoe ? "transparent" : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.cardBg : Theme.surfaceContainerLow))
+    border.width: SystemMonitorStyle.tahoe ? 0 : SystemMonitorStyle.borderWidth
+    border.color: SystemMonitorStyle.borderColor
 
     function rowLabel(id) {
         switch (id) {
@@ -166,17 +158,21 @@ Rectangle {
         Layout.alignment: Qt.AlignTop
         spacing: 0
 
-        SettingsSectionLabel {
+        StyledText {
             Layout.fillWidth: true
-            topGap: 0
-            text: group.title
+            Layout.bottomMargin: Theme.spacingXS
+            text: SystemMonitorStyle.paper ? group.title.toUpperCase() : group.title
+            font.family: SystemMonitorStyle.dataFontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : Font.Medium
+            color: SystemMonitorStyle.adwaita ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.textSecondary
         }
 
-        SettingsGroup {
+        SysmonGroup {
             Layout.fillWidth: true
             flat: false
             customPaddingV: 0
-            customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
+            customPaddingH: SystemMonitorStyle.groupPadH
 
             Repeater {
                 model: group.rows.length
@@ -184,7 +180,7 @@ Rectangle {
                 StatRow {
                     required property int index
                     readonly property var row: group.rows[index] ?? ({})
-                    height: Theme.buttonHeightXS
+                    height: SystemMonitorStyle.tahoe ? 28 : (SystemMonitorStyle.adwaita ? 34 : Theme.buttonHeightXS)
                     label: row.label ?? ""
                     value: row.value ?? ""
                 }
@@ -239,18 +235,18 @@ Rectangle {
                 spacing: Theme.spacingL
 
                 Rectangle {
-                    Layout.preferredWidth: Theme.macTahoeActive ? 34 : Theme.iconButtonSize
+                    Layout.preferredWidth: SystemMonitorStyle.tahoe ? 34 : Theme.iconButtonSize
                     Layout.preferredHeight: Layout.preferredWidth
-                    radius: Theme.macTahoeActive ? 8 : Theme.cornerRadiusM
-                    color: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.secondaryContainer
-                    border.width: Theme.macTahoeActive ? 1 : 0
-                    border.color: Theme.macGlassBorderColor
+                    radius: SystemMonitorStyle.paper ? 0 : (SystemMonitorStyle.adwaita ? 9 : (SystemMonitorStyle.tahoe ? 8 : Theme.cornerRadiusM))
+                    color: SystemMonitorStyle.material ? Theme.secondaryContainer : SystemMonitorStyle.controlFill
+                    border.width: SystemMonitorStyle.tahoe || SystemMonitorStyle.paper ? 1 : 0
+                    border.color: SystemMonitorStyle.borderColor
 
                     DeviceIcon {
                         anchors.centerIn: parent
                         name: Drives.driveIcon(root.drive)
-                        size: Theme.macTahoeActive ? 18 : Theme.iconSize
-                        color: Theme.macTahoeActive ? Theme.macGlassTextColor : Theme.onSecondaryContainer
+                        size: SystemMonitorStyle.tahoe ? 18 : Theme.iconSize
+                        color: SystemMonitorStyle.material ? Theme.onSecondaryContainer : SystemMonitorStyle.textPrimary
                     }
                 }
 
@@ -261,8 +257,10 @@ Rectangle {
                     StyledText {
                         Layout.fillWidth: true
                         text: root.drive?.model || root.drive?.name || ""
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeLarge
-                        color: Theme.surfaceText
+                        font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : (SystemMonitorStyle.tahoe ? Font.DemiBold : Font.Normal)
+                        color: SystemMonitorStyle.textPrimary
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }
@@ -271,8 +269,9 @@ Rectangle {
                         Layout.fillWidth: true
                         visible: text !== ""
                         text: Drives.driveSubtitle(root.drive)
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
+                        color: SystemMonitorStyle.textSecondary
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }
@@ -336,7 +335,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.horizontalStretchFactor: 3
                 Layout.alignment: Qt.AlignTop
-                cardColor: Theme.macTahoeActive ? Theme.macGlassTrackFill : Theme.surfaceContainer
+                cardColor: SystemMonitorStyle.cardAltBg
                 chartHeight: Math.max(Theme.listItemHeight * 1.5, stats.height - Theme.spacingL * 2 - Theme.spacingS * 2 - Theme.fontSizeSmall * 3)
                 label: I18n.tr("Disk read", "disk read rate")
                 valueText: root.rates?.readRate != null ? Format.formatRate(root.rates.readRate, 1) : "—"
@@ -349,15 +348,15 @@ Rectangle {
                 historyLength: DgopService.historySize
             }
 
-            SettingsGroup {
+            SysmonGroup {
                 id: stats
                 Layout.fillWidth: true
                 Layout.horizontalStretchFactor: 2
-                Layout.maximumWidth: Theme.macTahoeActive ? 310 : (Theme.fontSizeMedium * 25)
+                Layout.maximumWidth: SystemMonitorStyle.tahoe ? 310 : (Theme.fontSizeMedium * 25)
                 Layout.alignment: Qt.AlignTop
                 flat: false
                 customPaddingV: 0
-                customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
+                customPaddingH: SystemMonitorStyle.groupPadH
 
                 Repeater {
                     model: root.statRows.length
@@ -365,7 +364,7 @@ Rectangle {
                     StatRow {
                         required property int index
                         readonly property var row: root.statRows[index] ?? ({})
-                        height: Theme.macTahoeActive ? 28 : Theme.buttonHeightXS
+                        height: SystemMonitorStyle.tahoe ? 28 : (SystemMonitorStyle.adwaita ? 32 : Theme.buttonHeightXS)
                         label: row.label ?? ""
                         value: row.value ?? ""
                         tooltip: row.tooltip ?? ""
@@ -374,12 +373,12 @@ Rectangle {
             }
         }
 
-        SettingsGroup {
+        SysmonGroup {
             visible: root.expanded && root.filesystems.length > 0
             Layout.fillWidth: true
             flat: false
             customPaddingV: 0
-            customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
+            customPaddingH: SystemMonitorStyle.groupPadH
 
             Repeater {
                 model: root.filesystems.length
@@ -397,14 +396,15 @@ Rectangle {
                     DIcon {
                         name: fsRow.modelData.swap ? "swap_horiz" : fsRow.modelData.encrypted ? "lock" : "folder"
                         size: Theme.iconSizeSmall
-                        color: Theme.surfaceVariantText
+                        color: SystemMonitorStyle.textSecondary
                     }
 
                     StyledText {
                         Layout.fillWidth: true
                         text: fsRow.modelData.swap ? I18n.tr("Swap") : fsRow.modelData.label ?? ""
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeMedium
-                        color: Theme.surfaceText
+                        color: SystemMonitorStyle.textPrimary
                         wrapMode: Text.NoWrap
                         elide: Text.ElideMiddle
                     }
@@ -412,8 +412,9 @@ Rectangle {
                     StyledText {
                         Layout.preferredWidth: Theme.fontSizeMedium * 7
                         text: fsRow.modelData.fsType ?? ""
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
+                        color: SystemMonitorStyle.textSecondary
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }
@@ -421,15 +422,15 @@ Rectangle {
                     Rectangle {
                         Layout.preferredWidth: Theme.fontSizeMedium * 10
                         Layout.preferredHeight: Theme.spacingS
-                        radius: height / 2
-                        color: Theme.surfaceContainerHighest
+                        radius: SystemMonitorStyle.paper ? 0 : height / 2
+                        color: SystemMonitorStyle.cardAltBg
                         opacity: fsRow.modelData.usedRatio != null ? 1 : 0
 
                         Rectangle {
                             width: parent.width * Math.min(1, fsRow.modelData.usedRatio ?? 0)
                             height: parent.height
-                            radius: height / 2
-                            color: Theme.macTahoeActive ? ((fsRow.modelData.usedRatio ?? 0) > 0.95 ? "#FF453A" : (fsRow.modelData.usedRatio ?? 0) > 0.85 ? "#FF9F0A" : "#0A84FF") : Theme.primary
+                            radius: parent.radius
+                            color: (fsRow.modelData.usedRatio ?? 0) > 0.95 ? SystemMonitorStyle.danger : (fsRow.modelData.usedRatio ?? 0) > 0.85 ? SystemMonitorStyle.warning : SystemMonitorStyle.accent
                         }
                     }
 
@@ -437,8 +438,9 @@ Rectangle {
                         Layout.preferredWidth: Theme.fontSizeMedium * 12
                         horizontalAlignment: Text.AlignRight
                         text: root.spaceText(fsRow.modelData)
+                        font.family: SystemMonitorStyle.dataFontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceText
+                        color: SystemMonitorStyle.textPrimary
                     }
                 }
             }
@@ -514,8 +516,10 @@ Rectangle {
 
         implicitWidth: pillRow.implicitWidth + Theme.spacingM * 2
         implicitHeight: Theme.buttonHeightXS
-        radius: height / 2
-        color: Theme.surfaceContainerHighest
+        radius: SystemMonitorStyle.paper ? 0 : height / 2
+        color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperSheet : SystemMonitorStyle.cardAltBg
+        border.width: SystemMonitorStyle.paper || SystemMonitorStyle.tahoe ? 1 : 0
+        border.color: SystemMonitorStyle.borderColor
 
         Row {
             id: pillRow
@@ -526,13 +530,14 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.spacingS
                 height: width
-                radius: width / 2
+                radius: SystemMonitorStyle.paper ? 0 : width / 2
                 color: pill.dotColor
             }
 
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: pill.text
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 color: pill.textColor
             }

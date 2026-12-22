@@ -28,7 +28,7 @@ DDialog {
     embedded: nativeWindow
     opened: nativeWindow
     maximumWidth: SettingsMetrics.formDialogWidth
-    surfaceColor: Theme.hostSurface
+    surfaceColor: SettingsMetrics.dialogSurface
     title: isEditMode ? I18n.tr("Edit rule") : I18n.tr("Add rule", "notification rule dialog title and button")
     acceptEnabled: patternInput.text.trim() !== ""
     onAccepted: submit()

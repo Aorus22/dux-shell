@@ -63,10 +63,16 @@ Rectangle {
     }
     property bool isFirstInGroup: true
     property bool isLastInGroup: true
-    // [patch lokal] macos-glass-apps v5
-    // [patch lokal] macos tahoe ui mode
-    property real topRadius: Theme.macTahoeActive ? 9 : (SettingsData.blurEnabled ? 10 : ((active && Theme.shapeMorph) || isFirstInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius))
-    property real bottomRadius: Theme.macTahoeActive ? 9 : (SettingsData.blurEnabled ? 10 : ((active && Theme.shapeMorph) || isLastInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius))
+    property real topRadius: {
+        if (!SettingsMetrics.isMaterial)
+            return SettingsMetrics.sidebarItemRadius;
+        return SettingsData.blurEnabled ? 10 : ((active && Theme.shapeMorph) || isFirstInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius);
+    }
+    property real bottomRadius: {
+        if (!SettingsMetrics.isMaterial)
+            return SettingsMetrics.sidebarItemRadius;
+        return SettingsData.blurEnabled ? 10 : ((active && Theme.shapeMorph) || isLastInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius);
+    }
 
     Behavior on topRadius {
         enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
@@ -87,20 +93,41 @@ Rectangle {
     }
 
     width: parent?.width ?? 0
-    height: Theme.macTahoeActive ? 30 : Math.max(SettingsMetrics.navItemMinHeight, textColumn.implicitHeight + Theme.spacingS * 2)
+    height: !SettingsMetrics.isMaterial ? SettingsMetrics.navItemMinHeight : Math.max(SettingsMetrics.navItemMinHeight, textColumn.implicitHeight + Theme.spacingS * 2)
     topLeftRadius: topRadius
     topRightRadius: topRadius
     bottomLeftRadius: bottomRadius
     bottomRightRadius: bottomRadius
-    color: Theme.macTahoeActive ? (active ? Theme.primary : "transparent") : (active ? SettingsMetrics.selectedRowColor : (SettingsData.blurEnabled ? "transparent" : SettingsMetrics.sidebarRowColor))
-    border.width: Theme.macTahoeActive ? 0 : (SettingsData.blurEnabled ? 0 : SettingsMetrics.groupEdgeWidth)
-    border.color: Theme.macTahoeActive ? "transparent" : Theme.outlineMedium
+    color: {
+        if (SettingsMetrics.isTahoe)
+            return active ? Theme.primary : "transparent";
+        if (SettingsMetrics.isAdwaita)
+            return active ? SettingsMetrics.controlSurface : "transparent";
+        if (SettingsMetrics.isPaper)
+            return active ? Theme.withAlpha(Theme.primary, 0.16) : "transparent";
+        return active ? SettingsMetrics.selectedRowColor : (SettingsData.blurEnabled ? "transparent" : SettingsMetrics.sidebarRowColor);
+    }
+    border.width: SettingsMetrics.isPaper && active ? 1 : ((SettingsMetrics.isMaterial && !SettingsData.blurEnabled) ? SettingsMetrics.groupEdgeWidth : 0)
+    border.color: SettingsMetrics.isPaper && active ? SettingsMetrics.paperBorder : Theme.outlineMedium
+
+    // Tactile bookmark strip on active Paper navigation item
+    Rectangle {
+        visible: SettingsMetrics.isPaper && root.active
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 5
+        anchors.bottomMargin: 5
+        width: 3
+        radius: 1.5
+        color: Theme.primary
+    }
 
     Rectangle {
         x: Theme.spacingL
         width: parent.width - Theme.spacingL * 2
         height: Theme.dividerWidth
-        visible: !Theme.macTahoeActive && !SettingsData.blurEnabled && SettingsMetrics.continuousGroups && !root.isFirstInGroup && !root.active
+        visible: SettingsMetrics.isMaterial && !SettingsData.blurEnabled && SettingsMetrics.continuousGroups && !root.isFirstInGroup && !root.active
         color: SettingsMetrics.groupDividerColor
     }
 
@@ -134,7 +161,7 @@ Rectangle {
 
     DRipple {
         id: ripple
-        visible: !Theme.macTahoeActive
+        visible: SettingsMetrics.isMaterial
         rippleColor: Theme.surfaceText
         topLeftRadius: root.topRadius
         topRightRadius: root.topRadius
@@ -144,14 +171,14 @@ Rectangle {
 
     Rectangle {
         id: iconCircle
-        width: Theme.macTahoeActive ? 22 : SettingsMetrics.navIconSize
-        height: Theme.macTahoeActive ? 22 : SettingsMetrics.navIconSize
-        radius: Theme.macTahoeActive ? 6 : (SettingsData.blurEnabled ? 8 : Theme.fullRadius(width, height))
+        width: SettingsMetrics.isTahoe ? 22 : (SettingsMetrics.isAdwaita ? 18 : (SettingsMetrics.isPaper ? 20 : SettingsMetrics.navIconSize))
+        height: width
+        radius: SettingsMetrics.isTahoe ? 6 : (SettingsMetrics.isPaper ? 4 : (SettingsData.blurEnabled ? 8 : Theme.fullRadius(width, height)))
         anchors.left: parent.left
-        anchors.leftMargin: Theme.macTahoeActive ? 10 : Theme.spacingL
+        anchors.leftMargin: SettingsMetrics.isTahoe ? 10 : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? 12 : Theme.spacingL)
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.macTahoeActive ? root.macBadgeColor : root.badgeColor
-        border.width: Theme.macTahoeActive ? 0 : 0
+        color: SettingsMetrics.isTahoe ? root.macBadgeColor : (SettingsMetrics.isMaterial ? root.badgeColor : "transparent")
+        border.width: 0
         border.color: "transparent"
 
         Behavior on color {
@@ -166,18 +193,18 @@ Rectangle {
         DIcon {
             anchors.centerIn: parent
             name: root.iconName
-            size: Theme.macTahoeActive ? 14 : Theme.iconSizeMedium
-            color: Theme.macTahoeActive ? "#ffffff" : root.glyphColor
-            filled: Theme.macTahoeActive ? true : root.active
+            size: SettingsMetrics.isTahoe ? 14 : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? 16 : Theme.iconSizeMedium)
+            color: SettingsMetrics.isTahoe ? "#ffffff" : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? (root.active && SettingsMetrics.isPaper ? Theme.primary : SettingsMetrics.contentTextColor) : root.glyphColor)
+            filled: SettingsMetrics.isTahoe ? true : root.active
         }
     }
 
     Column {
         id: textColumn
         anchors.left: iconCircle.right
-        anchors.leftMargin: Theme.macTahoeActive ? 10 : Theme.spacingM
+        anchors.leftMargin: !SettingsMetrics.isMaterial ? 10 : Theme.spacingM
         anchors.right: parent.right
-        anchors.rightMargin: Theme.macTahoeActive ? 10 : Theme.spacingL
+        anchors.rightMargin: !SettingsMetrics.isMaterial ? 10 : Theme.spacingL
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.spacingXXS
 
@@ -185,10 +212,10 @@ Rectangle {
             width: parent.width
             text: root.title
             font.pixelSize: Theme.fontSizeMedium
-            font.weight: Theme.fontWeightMedium
-            color: Theme.macTahoeActive ? (root.active ? Theme.onPrimary : Theme.macGlassTextColor) : (root.active ? Theme.onSelectedContainer : Theme.surfaceText)
-            wrapMode: Theme.macTahoeActive ? Text.NoWrap : Text.WordWrap
-            elide: Theme.macTahoeActive ? Text.ElideRight : Text.ElideNone
+            font.weight: (SettingsMetrics.isTahoe && root.active) ? Font.DemiBold : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? (root.active ? Font.Bold : Font.Normal) : Theme.fontWeightMedium)
+            color: SettingsMetrics.isTahoe ? (root.active ? Theme.onPrimary : Theme.macGlassTextColor) : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? SettingsMetrics.contentTextColor : (root.active ? Theme.onSelectedContainer : Theme.surfaceText))
+            wrapMode: !SettingsMetrics.isMaterial ? Text.NoWrap : Text.WordWrap
+            elide: !SettingsMetrics.isMaterial ? Text.ElideRight : Text.ElideNone
             horizontalAlignment: Text.AlignLeft
         }
 
@@ -198,7 +225,7 @@ Rectangle {
             font.pixelSize: Theme.fontSizeSmall
             color: root.active ? Theme.onSelectedContainer : Theme.surfaceVariantText
             wrapMode: Text.WordWrap
-            visible: !Theme.macTahoeActive && root.hint !== ""
+            visible: SettingsMetrics.isMaterial && root.hint !== ""
             horizontalAlignment: Text.AlignLeft
         }
     }

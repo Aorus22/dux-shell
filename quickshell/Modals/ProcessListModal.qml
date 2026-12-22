@@ -11,8 +11,7 @@ import "../Modules/ProcessList/ProcessColumns.js" as ProcessColumns
 
 DFloatingWindow {
     id: processListModal
-    // [patch lokal] macos-glass-apps v5
-    surfaceColor: SettingsData.blurEnabled ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(Theme.floatingWindowSurface, SettingsData.glassWindowOpacity ?? 0.80)) : Theme.floatingWindowSurface
+    surfaceColor: SystemMonitorStyle.windowBg
     readonly property var log: Log.scoped("ProcessListModal")
 
     property int currentTab: 0
@@ -22,6 +21,15 @@ DFloatingWindow {
     property bool shouldHaveFocus: visible
     readonly property alias modalFocusScope: contentFocusScope
     property alias shouldBeVisible: processListModal.visible
+
+    readonly property var tabModel: [
+        { text: I18n.tr("Processes"), icon: "list_alt" },
+        { text: I18n.tr("Performance"), icon: "monitoring" },
+        { text: I18n.tr("Disks", "process list window tab name"), icon: "storage" },
+        { text: I18n.tr("System", "noun, tab name, process filter and app category"), icon: "computer" }
+    ]
+    readonly property string activeTabTitle: tabModel[currentTab]?.text ?? I18n.tr("System Monitor")
+    readonly property bool compositorDecorated: !windowControls.ownDecorations
 
     signal closingModal
 
@@ -125,6 +133,11 @@ DFloatingWindow {
         }
     }
 
+    component ToolAction: DIconButton {
+        buttonSize: SystemMonitorStyle.tahoe ? SystemMonitorStyle.filterHeight - Theme.spacingXS : Theme.buttonHeightS
+        iconSize: SystemMonitorStyle.tahoe ? Theme.iconSizeSmall : Theme.iconSize
+    }
+
     ProcessContextMenu {
         id: processContextMenu
         parentFocusItem: contentFocusScope
@@ -170,14 +183,24 @@ DFloatingWindow {
                 processesTabLoader.item.handleKey(event);
         }
 
+        DWindowHeader {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            visible: !DgopService.dgopAvailable
+            controls: windowControls
+            title: processListModal.title
+            onCloseRequested: processListModal.hide()
+        }
+
         Rectangle {
             anchors.centerIn: parent
             width: 400
             height: 200
-            radius: Theme.cornerRadius
+            radius: SystemMonitorStyle.dialogRadius
             color: Theme.errorHover
-            border.color: Theme.error
-            border.width: Theme.outlineWidthFocused
+            border.color: SystemMonitorStyle.danger
+            border.width: SystemMonitorStyle.paper ? 1 : Theme.outlineWidthFocused
             visible: !DgopService.dgopAvailable
 
             Column {
@@ -187,22 +210,24 @@ DFloatingWindow {
                 DIcon {
                     name: "error"
                     size: 48
-                    color: Theme.error
+                    color: SystemMonitorStyle.danger
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
                 StyledText {
                     text: I18n.tr("System Monitor Unavailable")
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeLarge
                     font.weight: Theme.fontWeightMedium
-                    color: Theme.error
+                    color: SystemMonitorStyle.danger
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
                 StyledText {
                     text: I18n.tr("%1 not available", "%1 is a tool or environment variable name").arg("DMS_SOCKET")
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceText
+                    color: SystemMonitorStyle.textPrimary
                     anchors.horizontalCenter: parent.horizontalCenter
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -216,58 +241,73 @@ DFloatingWindow {
             spacing: 0
             visible: DgopService.dgopAvailable
 
+            // Material: standard DMS window header.
             DWindowHeader {
                 Layout.fillWidth: true
                 controls: windowControls
                 title: I18n.tr("System Monitor")
-                titleAlignment: Theme.macTahoeActive ? Text.AlignLeft : Text.AlignHCenter
+                titleAlignment: Text.AlignHCenter
                 onCloseRequested: processListModal.hide()
-                visible: !Theme.macTahoeActive
+                visible: SystemMonitorStyle.material
             }
 
-            // [patch lokal] macos tahoe ui mode — Activity Monitor style unified toolbar
+            // Tahoe: Activity Monitor glass segmented toolbar.
             Rectangle {
                 id: tahoeToolbar
-                readonly property bool compositorDecorated: !DCommon.Host.ownWindowDecorations
                 Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                visible: Theme.macTahoeActive
+                Layout.preferredHeight: SystemMonitorStyle.headerBarHeight
+                visible: SystemMonitorStyle.tahoe
                 color: "transparent"
 
-                Rectangle {
-                    anchors.left: parent.left
+                readonly property real minSearchWidth: Theme.fontSizeMedium * 17
+                readonly property real searchGap: SystemMonitorStyle.outerPad + Theme.spacingXL
+                // Centered, but gives way to the search on narrow windows; the same on every tab, so the tabs never jump.
+                readonly property real tabsX: {
+                    const start = trafficLights.visible ? Theme.spacingM + trafficLights.width + Theme.spacingM : SystemMonitorStyle.outerPad;
+                    const room = width - segmentedControl.implicitWidth;
+                    return Math.round(Math.max(start, Math.min(room / 2, room - searchGap - minSearchWidth)));
+                }
+                readonly property real searchSpace: width - tabsX - segmentedControl.implicitWidth - searchGap
+                readonly property bool inlineSearch: SystemMonitorStyle.tahoe && processListModal.currentTab === 0 && searchSpace >= minSearchWidth
+
+                Item {
+                    id: toolbarSearch
+                    visible: tahoeToolbar.inlineSearch
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: 1
-                    color: Theme.macGlassBorderColor
+                    anchors.rightMargin: SystemMonitorStyle.outerPad
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, Math.min(Theme.fontSizeMedium * 21, tahoeToolbar.searchSpace))
+                    height: SystemMonitorStyle.toolbarControlHeight
+                    z: 1
                 }
 
                 MouseArea {
                     anchors.fill: parent
-                    enabled: !tahoeToolbar.compositorDecorated
+                    enabled: !processListModal.compositorDecorated
                     onPressed: windowControls.tryStartMove()
                     onDoubleClicked: windowControls.tryToggleMaximize()
                 }
 
-                StyledText {
+                DTrafficLights {
+                    id: trafficLights
                     anchors.left: parent.left
-                    anchors.leftMargin: 16
+                    anchors.leftMargin: Theme.spacingM
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.tr("System Monitor")
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                    color: Theme.macGlassTextColor
-                    visible: !tahoeToolbar.compositorDecorated
+                    visible: !processListModal.compositorDecorated
+                    controls: windowControls
+                    onCloseRequested: processListModal.hide()
                 }
 
                 Rectangle {
                     id: segmentedControl
-                    anchors.centerIn: parent
-                    height: 30
-                    radius: 15
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: tahoeToolbar.tabsX
+                    height: SystemMonitorStyle.toolbarControlHeight
+                    radius: height / 2
                     color: Theme.macGlassTrackFill
                     border.width: 1
-                    border.color: Theme.macGlassBorderColor
+                    border.color: SystemMonitorStyle.borderColor
                     implicitWidth: segmentedRow.implicitWidth + 4
 
                     Row {
@@ -276,27 +316,31 @@ DFloatingWindow {
                         spacing: 2
 
                         Repeater {
-                            model: [
-                                { text: I18n.tr("Processes"), icon: "list_alt" },
-                                { text: I18n.tr("Performance"), icon: "monitoring" },
-                                { text: I18n.tr("Disks", "process list window tab name"), icon: "storage" },
-                                { text: I18n.tr("System", "noun, tab name, process filter and app category"), icon: "computer" }
-                            ]
+                            model: processListModal.tabModel
 
                             Rectangle {
                                 required property var modelData
                                 required property int index
                                 readonly property bool selected: processListModal.currentTab === index
 
-                                height: 26
-                                width: Math.max(88, segLabel.implicitWidth + 24)
-                                radius: 13
+                                height: segmentedControl.height - Theme.spacingXS
+                                // Sized for the bold label, so selecting a tab does not shift the others.
+                                width: Math.max(88, 13 + segLabel.spacing + boldLabel.advanceWidth + Theme.spacingXL)
+                                radius: height / 2
                                 color: selected ? Theme.macGlassControlFillStrong : (segHover.containsMouse ? Theme.macGlassControlFill : "transparent")
                                 border.width: selected ? 1 : 0
-                                border.color: selected ? Theme.macGlassBorderColor : "transparent"
+                                border.color: selected ? SystemMonitorStyle.borderColor : "transparent"
 
                                 Behavior on color {
                                     ColorAnimation { duration: 120 }
+                                }
+
+                                TextMetrics {
+                                    id: boldLabel
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                    text: modelData.text
                                 }
 
                                 Row {
@@ -308,7 +352,7 @@ DFloatingWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         name: modelData.icon
                                         size: 13
-                                        color: selected ? Theme.primary : Theme.surfaceVariantText
+                                        color: selected ? SystemMonitorStyle.accent : SystemMonitorStyle.textSecondary
                                     }
 
                                     StyledText {
@@ -316,7 +360,7 @@ DFloatingWindow {
                                         text: modelData.text
                                         font.pixelSize: 12
                                         font.weight: selected ? Font.DemiBold : Font.Medium
-                                        color: selected ? Theme.macGlassTextColor : Theme.surfaceVariantText
+                                        color: selected ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.textSecondary
                                     }
                                 }
 
@@ -331,19 +375,159 @@ DFloatingWindow {
                         }
                     }
                 }
+            }
+
+            // Paper: notebook desk bar with protruding manila index folder tabs.
+            Item {
+                id: paperTabBar
+                Layout.fillWidth: true
+                Layout.preferredHeight: SystemMonitorStyle.headerBarHeight
+                visible: SystemMonitorStyle.paper
+                z: 2
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: SystemMonitorStyle.paperDesk
+                }
+
+                // Continuous bottom ink rule under inactive tabs.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: SystemMonitorStyle.paperInkLine
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !processListModal.compositorDecorated
+                    onPressed: windowControls.tryStartMove()
+                    onDoubleClicked: windowControls.tryToggleMaximize()
+                }
+
+                Row {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+                    visible: !processListModal.compositorDecorated
+
+                    DIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "menu_book"
+                        size: 16
+                        color: SystemMonitorStyle.paperInk
+                    }
+
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("System Monitor")
+                        font.family: SystemMonitorStyle.dataFontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.Bold
+                        color: SystemMonitorStyle.paperInk
+                    }
+                }
+
+                Row {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 4
+
+                    Repeater {
+                        model: processListModal.tabModel
+
+                        Item {
+                            id: folderTab
+                            required property var modelData
+                            required property int index
+                            readonly property bool selected: processListModal.currentTab === index
+
+                            width: Math.max(84, tabLabelRow.implicitWidth + 20)
+                            height: selected ? 38 : 31
+
+                            Rectangle {
+                                anchors.fill: parent
+                                topLeftRadius: 4
+                                topRightRadius: 4
+                                bottomLeftRadius: 0
+                                bottomRightRadius: 0
+                                color: folderTab.selected ? SystemMonitorStyle.paperSheet : (tabMouse.containsMouse ? SystemMonitorStyle.paperCard : SystemMonitorStyle.paperTabIdle)
+                                border.width: 1
+                                border.color: SystemMonitorStyle.paperInkLine
+                            }
+
+                            // Mask the bottom border on the active tab so it merges into the notebook page.
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 1
+                                anchors.right: parent.right
+                                anchors.rightMargin: 1
+                                anchors.bottom: parent.bottom
+                                height: 2
+                                visible: folderTab.selected
+                                color: SystemMonitorStyle.paperSheet
+                            }
+
+                            // Ink color stripe at top edge of active folder tab.
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                height: 3
+                                topLeftRadius: 3
+                                topRightRadius: 3
+                                visible: folderTab.selected
+                                color: SystemMonitorStyle.paperChartInk
+                            }
+
+                            Row {
+                                id: tabLabelRow
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: folderTab.selected ? 1 : 0
+                                spacing: 6
+
+                                DIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: folderTab.modelData.icon
+                                    size: 13
+                                    color: folderTab.selected ? SystemMonitorStyle.paperChartInk : SystemMonitorStyle.paperInkDim
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: folderTab.modelData.text
+                                    font.family: SystemMonitorStyle.dataFontFamily
+                                    font.pixelSize: 12
+                                    font.weight: folderTab.selected ? Font.Bold : Font.Normal
+                                    color: folderTab.selected ? SystemMonitorStyle.paperInk : SystemMonitorStyle.paperInkDim
+                                }
+                            }
+
+                            MouseArea {
+                                id: tabMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: processListModal.currentTab = folderTab.index
+                            }
+                        }
+                    }
+                }
 
                 Row {
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
-                    visible: !tahoeToolbar.compositorDecorated
+                    spacing: 4
+                    visible: !processListModal.compositorDecorated
 
                     DActionButton {
                         buttonSize: 24
                         iconSize: 14
                         iconName: "minimize"
-                        iconColor: Theme.onSurfaceVariant
+                        iconColor: SystemMonitorStyle.paperInk
                         visible: windowControls.canMinimize
                         Accessible.name: I18n.tr("Minimize")
                         onClicked: windowControls.tryMinimize()
@@ -353,7 +537,7 @@ DFloatingWindow {
                         buttonSize: 24
                         iconSize: 14
                         iconName: windowControls.targetWindow?.maximized ? "fullscreen_exit" : "fullscreen"
-                        iconColor: Theme.onSurfaceVariant
+                        iconColor: SystemMonitorStyle.paperInk
                         visible: windowControls.canMaximize
                         Accessible.name: windowControls.targetWindow?.maximized ? I18n.tr("Restore") : I18n.tr("Maximize")
                         onClicked: windowControls.tryToggleMaximize()
@@ -363,23 +547,131 @@ DFloatingWindow {
                         buttonSize: 24
                         iconSize: 14
                         iconName: "close"
-                        iconColor: Theme.onSurfaceVariant
-                        backgroundColor: Theme.macGlassControlFill
+                        iconColor: SystemMonitorStyle.paperInk
                         Accessible.name: I18n.tr("Close")
                         onClicked: processListModal.hide()
                     }
                 }
             }
-            // /[patch lokal] macos tahoe ui mode
 
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
 
+                // Adwaita (GNOME Resources): full-height shaded sidebar with its own top header bar.
+                Rectangle {
+                    id: adwaitaSidebar
+                    visible: SystemMonitorStyle.adwaita
+                    Layout.preferredWidth: 224
+                    Layout.fillHeight: true
+                    color: SystemMonitorStyle.sidebarBg
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.right: parent.right
+                        width: 1
+                        color: SystemMonitorStyle.borderColor
+                    }
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 0
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: SystemMonitorStyle.headerBarHeight
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !processListModal.compositorDecorated
+                                onPressed: windowControls.tryStartMove()
+                                onDoubleClicked: windowControls.tryToggleMaximize()
+                            }
+
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: I18n.tr("System Monitor")
+                                font.pixelSize: 14
+                                font.weight: Font.Bold
+                                color: SystemMonitorStyle.textPrimary
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 8
+                            Layout.rightMargin: 8
+                            Layout.topMargin: 4
+                            spacing: 2
+
+                            Repeater {
+                                model: processListModal.tabModel
+
+                                Rectangle {
+                                    id: navRow
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool selected: processListModal.currentTab === index
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 38
+                                    radius: SystemMonitorStyle.controlRadius
+                                    color: selected
+                                        ? (navMouse.containsMouse ? SystemMonitorStyle.controlFillStrong : SystemMonitorStyle.selectedBg)
+                                        : (navMouse.containsMouse ? SystemMonitorStyle.controlHoverFill : "transparent")
+
+                                    Behavior on color {
+                                        ColorAnimation { duration: 100 }
+                                    }
+
+                                    Row {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 12
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 12
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 12
+
+                                        DIcon {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            name: navRow.modelData.icon
+                                            size: 16
+                                            color: SystemMonitorStyle.textPrimary
+                                        }
+
+                                        StyledText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: navRow.modelData.text
+                                            font.pixelSize: 14
+                                            font.weight: navRow.selected ? Font.DemiBold : Font.Normal
+                                            color: SystemMonitorStyle.textPrimary
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: navMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: processListModal.currentTab = navRow.index
+                                    }
+                                }
+                            }
+                        }
+
+                        Item {
+                            Layout.fillHeight: true
+                        }
+                    }
+                }
+
+                // Material: standard left navigation rail.
                 DNavigationBar {
                     id: viewNavigation
-                    visible: !Theme.macTahoeActive
+                    visible: SystemMonitorStyle.material
                     Layout.preferredWidth: Theme.navigationRailWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: Qt.AlignTop
@@ -387,137 +679,267 @@ DFloatingWindow {
                     evenlySpaced: false
                     spacing: Theme.spacingM
                     nextFocusTarget: currentTab === 0 ? searchField : null
-                    model: [
-                        {
-                            text: I18n.tr("Processes"),
-                            icon: "list_alt"
-                        },
-                        {
-                            text: I18n.tr("Performance"),
-                            icon: "monitoring"
-                        },
-                        {
-                            text: I18n.tr("Disks", "process list window tab name"),
-                            icon: "storage"
-                        },
-                        {
-                            text: I18n.tr("System", "noun, tab name, process filter and app category"),
-                            icon: "computer"
-                        }
-                    ]
+                    model: processListModal.tabModel
                     currentIndex: processListModal.currentTab
                     onActivated: index => processListModal.currentTab = index
                 }
 
-                ColumnLayout {
+                // Content pane (hosts unified header bar in Adwaita, plus view toolbar and active tab Loader).
+                Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.leftMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 14) : Theme.spacingS
-                    Layout.rightMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 14) : Theme.windowInset
-                    Layout.topMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 10) : 0
-                    Layout.bottomMargin: Theme.macTahoeActive ? (currentTab >= 1 ? 0 : 14) : Theme.windowInset
-                    spacing: Theme.macTahoeActive ? 10 : Theme.spacingM
+                    color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperSheet : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.contentBg : "transparent")
+                    border.width: 0
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spacingM
-                        visible: currentTab === 0
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: SystemMonitorStyle.tahoe ? (currentTab >= 1 ? 0 : 14) : (SystemMonitorStyle.material ? Theme.spacingS : 0)
+                        anchors.rightMargin: SystemMonitorStyle.tahoe ? (currentTab >= 1 ? 0 : 14) : (SystemMonitorStyle.material ? Theme.windowInset : 0)
+                        anchors.topMargin: SystemMonitorStyle.tahoe && currentTab === 0 ? Theme.spacingXS : 0
+                        anchors.bottomMargin: SystemMonitorStyle.tahoe ? (currentTab >= 1 ? 0 : 14) : (SystemMonitorStyle.material ? Theme.windowInset : 0)
+                        spacing: SystemMonitorStyle.tahoe ? 10 : (SystemMonitorStyle.material ? Theme.spacingM : 0)
 
-                        DSearchField {
-                            id: searchField
+                        // Adwaita unified right-pane header bar.
+                        Rectangle {
+                            id: adwaitaHeader
                             Layout.fillWidth: true
-                            Layout.maximumWidth: Theme.fontSizeMedium * 30
-                            placeholderText: I18n.tr("Search processes...", "process search placeholder")
-                            text: processListModal.searchText
-                            onTextChanged: processListModal.searchText = text
-                            ignoreUpDownKeys: true
-                            keyForwardTargets: [contentFocusScope]
-                            KeyNavigation.backtab: viewNavigation
-                            onInputFocusedChanged: {
-                                if (inputFocused)
-                                    processesTabLoader.item?.clearSelection();
+                            Layout.preferredHeight: SystemMonitorStyle.headerBarHeight
+                            visible: SystemMonitorStyle.adwaita
+                            color: SystemMonitorStyle.headerBg
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 1
+                                color: SystemMonitorStyle.borderColor
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !processListModal.compositorDecorated
+                                onPressed: windowControls.tryStartMove()
+                                onDoubleClicked: windowControls.tryToggleMaximize()
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 16
+                                anchors.rightMargin: 12
+                                spacing: 10
+
+                                StyledText {
+                                    text: processListModal.activeTabTitle
+                                    font.pixelSize: 15
+                                    font.weight: Font.Bold
+                                    color: SystemMonitorStyle.textPrimary
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+
+                                Row {
+                                    spacing: 4
+                                    visible: !processListModal.compositorDecorated
+
+                                    DActionButton {
+                                        buttonSize: 28
+                                        iconSize: 16
+                                        iconName: "minimize"
+                                        iconColor: SystemMonitorStyle.textPrimary
+                                        visible: windowControls.canMinimize
+                                        Accessible.name: I18n.tr("Minimize")
+                                        onClicked: windowControls.tryMinimize()
+                                    }
+
+                                    DActionButton {
+                                        buttonSize: 28
+                                        iconSize: 16
+                                        iconName: windowControls.targetWindow?.maximized ? "fullscreen_exit" : "fullscreen"
+                                        iconColor: SystemMonitorStyle.textPrimary
+                                        visible: windowControls.canMaximize
+                                        Accessible.name: windowControls.targetWindow?.maximized ? I18n.tr("Restore") : I18n.tr("Maximize")
+                                        onClicked: windowControls.tryToggleMaximize()
+                                    }
+
+                                    DActionButton {
+                                        buttonSize: 28
+                                        iconSize: 16
+                                        iconName: "close"
+                                        iconColor: SystemMonitorStyle.textPrimary
+                                        Accessible.name: I18n.tr("Close")
+                                        onClicked: processListModal.hide()
+                                    }
+                                }
                             }
                         }
 
-                        ProcessFilterChips {
-                            id: processFilterGroup
-                            Layout.preferredWidth: singleRowWidth
-                        }
-
-                        StyledText {
+                        // Processes tab toolbar (search, filter chips, count, lock, columns).
+                        Rectangle {
                             Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignRight
-                            text: processesTabLoader.item?.processCountText ?? ""
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
-                        }
-
-                        DIconButton {
-                            id: lockButton
-                            readonly property bool busy: DgopService.unlocking || DgopService.unlockLoading
-                            iconName: busy ? "" : DgopService.unlocked ? "lock_open" : "lock"
-                            variant: DgopService.unlocked ? "tonal" : "standard"
-                            enabled: !DgopService.unlocking
-                            tooltipText: DgopService.unlocked ? I18n.tr("Lock") : I18n.tr("Unlock")
-                            onClicked: DgopService.unlocked ? DgopService.lock() : DgopService.unlock()
-
-                            DSpinner {
-                                anchors.centerIn: parent
-                                size: Theme.iconSizeSmall
-                                visible: lockButton.busy
-                            }
-                        }
-
-                        DIconButton {
-                            iconName: "view_column"
-                            tooltipText: I18n.tr("Columns")
-                            onClicked: columnPicker.present()
-                        }
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        readonly property bool isFloatingWindowSurface: true
-
-                        Loader {
-                            id: processesTabLoader
-                            anchors.fill: parent
-                            active: processListModal.visible
+                            Layout.preferredHeight: toolbarRow.implicitHeight + (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? 16 : 0)
                             visible: currentTab === 0
-                            sourceComponent: ProcessesView {
-                                fullList: true
-                                searchText: processListModal.searchText
-                                expandedPid: processListModal.expandedPid
-                                contextMenu: processContextMenu
-                                columns: processListModal.processColumns
-                                onExpandedPidChanged: processListModal.expandedPid = expandedPid
+                            color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperCard : "transparent"
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 1
+                                visible: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper
+                                color: SystemMonitorStyle.dividerColor
+                            }
+
+                            RowLayout {
+                                id: toolbarRow
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.leftMargin: (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper) ? 16 : 0
+                                anchors.rightMargin: (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper) ? 16 : 0
+                                spacing: Theme.spacingM
+
+                                Item {
+                                    id: searchSlot
+                                    visible: !tahoeToolbar.inlineSearch
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: tahoeToolbar.minSearchWidth
+                                    Layout.maximumWidth: Theme.fontSizeMedium * 30
+                                    implicitHeight: searchField.fieldHeight
+                                }
+
+                                DSearchField {
+                                    id: searchField
+                                    parent: tahoeToolbar.inlineSearch ? toolbarSearch : searchSlot
+                                    anchors.fill: parent
+                                    fieldHeight: SystemMonitorStyle.tahoe ? SystemMonitorStyle.toolbarControlHeight : (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? 34 : Theme.fieldHeightLarge)
+                                    cornerRadius: SystemMonitorStyle.controlRadius
+                                    backgroundColor: SystemMonitorStyle.paper ? "transparent" : (SystemMonitorStyle.material ? Theme.chipSurface : SystemMonitorStyle.controlFill)
+                                    normalBorderColor: SystemMonitorStyle.paper ? SystemMonitorStyle.paperInkLine : SystemMonitorStyle.borderColor
+                                    focusedBorderColor: SystemMonitorStyle.tahoe ? SystemMonitorStyle.borderStrong : SystemMonitorStyle.accent
+                                    focusedBorderWidth: SystemMonitorStyle.tahoe ? Theme.outlineWidth : Math.max(borderWidth, Theme.focusRingWidth)
+                                    borderWidth: SystemMonitorStyle.paper ? 1 : (SystemMonitorStyle.adwaita ? 1 : Theme.outlineWidth)
+                                    textColor: SystemMonitorStyle.textPrimary
+                                    placeholderColor: SystemMonitorStyle.textSecondary
+                                    leftIconColor: SystemMonitorStyle.textSecondary
+                                    leftIconFocusedColor: SystemMonitorStyle.tahoe ? SystemMonitorStyle.textSecondary : SystemMonitorStyle.accent
+                                    font.family: SystemMonitorStyle.dataFontFamily
+                                    placeholderText: I18n.tr("Search processes...", "process search placeholder")
+                                    text: processListModal.searchText
+                                    onTextChanged: processListModal.searchText = text
+                                    ignoreUpDownKeys: true
+                                    keyForwardTargets: [contentFocusScope]
+                                    KeyNavigation.backtab: viewNavigation
+                                    onInputFocusedChanged: {
+                                        if (inputFocused)
+                                            processesTabLoader.item?.clearSelection();
+                                    }
+                                }
+
+                                ProcessFilterChips {
+                                    id: processFilterGroup
+                                    Layout.preferredWidth: singleRowWidth
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    elide: Text.ElideRight
+                                    horizontalAlignment: tahoeToolbar.inlineSearch ? Text.AlignLeft : Text.AlignRight
+                                    text: processesTabLoader.item?.processCountText ?? ""
+                                    font.family: SystemMonitorStyle.dataFontFamily
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    color: SystemMonitorStyle.textSecondary
+                                }
+
+                                Rectangle {
+                                    implicitWidth: toolActions.implicitWidth + (SystemMonitorStyle.tahoe ? Theme.spacingXS : 0)
+                                    implicitHeight: SystemMonitorStyle.tahoe ? SystemMonitorStyle.filterHeight : toolActions.implicitHeight
+                                    radius: height / 2
+                                    color: SystemMonitorStyle.tahoe ? Theme.macGlassTrackFill : "transparent"
+                                    border.width: SystemMonitorStyle.tahoe ? 1 : 0
+                                    border.color: SystemMonitorStyle.borderColor
+
+                                    Row {
+                                        id: toolActions
+                                        anchors.centerIn: parent
+                                        spacing: SystemMonitorStyle.tahoe ? 0 : Theme.spacingM
+
+                                        ToolAction {
+                                            id: lockButton
+                                            readonly property bool busy: DgopService.unlocking || DgopService.unlockLoading
+                                            iconName: busy ? "" : DgopService.unlocked ? "lock_open" : "lock"
+                                            variant: DgopService.unlocked ? "tonal" : "standard"
+                                            enabled: !DgopService.unlocking
+                                            tooltipText: DgopService.unlocked ? I18n.tr("Lock") : I18n.tr("Unlock")
+                                            onClicked: DgopService.unlocked ? DgopService.lock() : DgopService.unlock()
+
+                                            DSpinner {
+                                                anchors.centerIn: parent
+                                                size: Theme.iconSizeSmall
+                                                visible: lockButton.busy
+                                            }
+                                        }
+
+                                        ToolAction {
+                                            iconName: "view_column"
+                                            tooltipText: I18n.tr("Columns")
+                                            onClicked: columnPicker.present()
+                                        }
+                                    }
+                                }
                             }
                         }
 
-                        Loader {
-                            id: performanceTabLoader
-                            anchors.fill: parent
-                            active: processListModal.visible
-                            visible: currentTab === 1
-                            sourceComponent: PerformanceView {}
-                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.leftMargin: (SystemMonitorStyle.adwaita && currentTab === 0) ? 16 : 0
+                            Layout.rightMargin: (SystemMonitorStyle.adwaita && currentTab === 0) ? 16 : 0
+                            Layout.topMargin: (SystemMonitorStyle.adwaita && currentTab === 0) ? 14 : 0
+                            Layout.bottomMargin: (SystemMonitorStyle.adwaita && currentTab === 0) ? 16 : 0
+                            clip: true
+                            readonly property bool isFloatingWindowSurface: true
 
-                        Loader {
-                            id: disksTabLoader
-                            anchors.fill: parent
-                            active: processListModal.visible
-                            visible: currentTab === 2
-                            sourceComponent: DisksView {}
-                        }
+                            Loader {
+                                id: processesTabLoader
+                                anchors.fill: parent
+                                active: processListModal.visible
+                                visible: currentTab === 0
+                                sourceComponent: ProcessesView {
+                                    fullList: true
+                                    searchText: processListModal.searchText
+                                    expandedPid: processListModal.expandedPid
+                                    contextMenu: processContextMenu
+                                    columns: processListModal.processColumns
+                                    onExpandedPidChanged: processListModal.expandedPid = expandedPid
+                                }
+                            }
 
-                        Loader {
-                            id: systemTabLoader
-                            anchors.fill: parent
-                            active: processListModal.visible
-                            visible: currentTab === 3
-                            sourceComponent: SystemView {}
+                            Loader {
+                                id: performanceTabLoader
+                                anchors.fill: parent
+                                active: processListModal.visible
+                                visible: currentTab === 1
+                                sourceComponent: PerformanceView {}
+                            }
+
+                            Loader {
+                                id: disksTabLoader
+                                anchors.fill: parent
+                                active: processListModal.visible
+                                visible: currentTab === 2
+                                sourceComponent: DisksView {}
+                            }
+
+                            Loader {
+                                id: systemTabLoader
+                                anchors.fill: parent
+                                active: processListModal.visible
+                                visible: currentTab === 3
+                                sourceComponent: SystemView {}
+                            }
                         }
                     }
                 }
@@ -536,5 +958,6 @@ DFloatingWindow {
     FloatingWindowControls {
         id: windowControls
         targetWindow: processListModal
+        forceClientDecorations: true
     }
 }

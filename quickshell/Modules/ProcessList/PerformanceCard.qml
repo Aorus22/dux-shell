@@ -12,20 +12,28 @@ Rectangle {
     property string icon: ""
     property string value: ""
     property string subtitle: ""
-    property color accentColor: Theme.primary
+    property color accentColor: SystemMonitorStyle.accent
     property var history: []
     property var history2: null
     property real maxValue: 100
     property bool showSecondary: false
     property string extraInfo: ""
-    property color extraInfoColor: Theme.surfaceVariantText
+    property color extraInfoColor: SystemMonitorStyle.textSecondary
 
     implicitHeight: cardContent.implicitHeight + Theme.spacingM * 2
-    radius: Theme.macTahoeActive ? Theme.macConcentricRadius(14, 4) : Theme.cornerRadiusL
+    radius: SystemMonitorStyle.cardRadius
     property bool floatingWindow: (typeof root !== "undefined" && typeof root.isFloatingWindowSurface === "boolean") ? root.isFloatingWindowSurface : Theme.isFloatingWindow(card)
-    color: Theme.macTahoeActive ? Theme.macGlassControlFill : Theme.foregroundColor(Theme.cardSurface, floatingWindow)
-    border.width: Theme.macTahoeActive ? 1 : Theme.layerOutlineWidth
-    border.color: Theme.macTahoeActive ? Theme.macGlassBorderColor : Theme.outlineMedium
+    color: {
+        if (SystemMonitorStyle.paper)
+            return SystemMonitorStyle.paperCard;
+        if (SystemMonitorStyle.tahoe)
+            return Theme.macGlassControlFill;
+        if (SystemMonitorStyle.adwaita)
+            return SystemMonitorStyle.cardBg;
+        return Theme.foregroundColor(Theme.cardSurface, floatingWindow);
+    }
+    border.width: SystemMonitorStyle.borderWidth
+    border.color: SystemMonitorStyle.borderColor
 
     Connections {
         target: DgopService
@@ -45,9 +53,11 @@ Rectangle {
 
         property var hist: card.history
         property var hist2: card.history2
+        readonly property bool isPaper: SystemMonitorStyle.paper
 
         onHistChanged: requestPaint()
         onHist2Changed: requestPaint()
+        onIsPaperChanged: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
 
@@ -75,9 +85,10 @@ Rectangle {
                 max *= 1.1;
             }
 
+            const wobble = (idx, amp) => isPaper ? (Math.sin(idx * 1.9) * 0.6 + Math.sin(idx * 3.7) * 0.4) * amp : 0;
             const c = card.accentColor;
             const grad = ctx.createLinearGradient(0, 0, 0, height);
-            grad.addColorStop(0, Theme.withAlpha(c, 0.25));
+            grad.addColorStop(0, Theme.withAlpha(c, isPaper ? 0.16 : 0.25));
             grad.addColorStop(1, Theme.withAlpha(c, 0.02));
 
             ctx.fillStyle = grad;
@@ -85,19 +96,19 @@ Rectangle {
             ctx.moveTo(0, height);
             for (let i = 0; i < hist.length; i++) {
                 const x = (width / (DgopService.historySize - 1)) * i;
-                const y = height - (hist[i] / max) * height * 0.8;
+                const y = height - (hist[i] / max) * height * 0.8 + wobble(i, 1.2);
                 ctx.lineTo(x, y);
             }
             ctx.lineTo((width / (DgopService.historySize - 1)) * (hist.length - 1), height);
             ctx.closePath();
             ctx.fill();
 
-            ctx.strokeStyle = Theme.withAlpha(c, 0.8);
+            ctx.strokeStyle = Theme.withAlpha(c, isPaper ? 0.92 : 0.8);
             ctx.lineWidth = 2;
             ctx.beginPath();
             for (let j = 0; j < hist.length; j++) {
                 const px = (width / (DgopService.historySize - 1)) * j;
-                const py = height - (hist[j] / max) * height * 0.8;
+                const py = height - (hist[j] / max) * height * 0.8 + wobble(j, 1.2);
                 j === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
             }
             ctx.stroke();
@@ -109,7 +120,7 @@ Rectangle {
                 ctx.beginPath();
                 for (let m = 0; m < hist2.length; m++) {
                     const sx = (width / (DgopService.historySize - 1)) * m;
-                    const sy = height - (hist2[m] / max) * height * 0.8;
+                    const sy = height - (hist2[m] / max) * height * 0.8 + wobble(m + 5, 1.0);
                     m === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
                 }
                 ctx.stroke();
@@ -137,10 +148,11 @@ Rectangle {
 
             StyledText {
                 id: titleLabel
-                text: card.title
+                text: SystemMonitorStyle.paper ? card.title.toUpperCase() : card.title
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: card.compact ? Theme.fontSizeSmall : Theme.fontSizeLarge
-                font.weight: Theme.fontWeightMedium
-                color: Theme.surfaceText
+                font.weight: SystemMonitorStyle.paper ? Font.Bold : Theme.fontWeightMedium
+                color: SystemMonitorStyle.textPrimary
             }
 
             Item {
@@ -149,6 +161,7 @@ Rectangle {
 
             StyledText {
                 text: card.extraInfo
+                font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 color: card.extraInfoColor
                 visible: card.extraInfo.length > 0
@@ -164,16 +177,18 @@ Rectangle {
             Layout.maximumWidth: card.width - Theme.spacingM * 2
             elide: Text.ElideRight
             text: card.value
+            font.family: SystemMonitorStyle.dataFontFamily
             font.pixelSize: Theme.fontSizeXLarge
             font.weight: Theme.fontWeightMedium
-            color: Theme.surfaceText
+            color: SystemMonitorStyle.textPrimary
         }
 
         StyledText {
             visible: !card.compact
             text: card.subtitle
+            font.family: SystemMonitorStyle.dataFontFamily
             font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceVariantText
+            color: SystemMonitorStyle.textSecondary
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
             Layout.fillWidth: true

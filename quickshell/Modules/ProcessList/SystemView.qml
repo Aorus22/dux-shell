@@ -17,8 +17,12 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: Theme.macTahoeActive
-        color: Theme.macGlassContentPaneColor
+        visible: !SystemMonitorStyle.material
+        anchors.margins: SystemMonitorStyle.pageInset
+        radius: SystemMonitorStyle.tahoe ? SystemMonitorStyle.paneRadius : 0
+        color: SystemMonitorStyle.contentBg
+        border.width: SystemMonitorStyle.tahoe ? 1 : 0
+        border.color: SystemMonitorStyle.borderColor
     }
 
     // The page's actions sit in a FAB bar, like Settings pages; SettingsFabBar finds this property.
@@ -254,14 +258,17 @@ Item {
     DFlickable {
         id: scroll
         anchors.fill: parent
+        anchors.margins: SystemMonitorStyle.pageInset
+        clip: SystemMonitorStyle.tahoe
+        fadeEdges: !SystemMonitorStyle.tahoe
         contentWidth: width
-        contentHeight: column.implicitHeight + (Theme.macTahoeActive ? 96 : 0) + (root.fabBar?.reservedHeight ?? 0)
+        contentHeight: column.implicitHeight + (SystemMonitorStyle.material ? 0 : 96) + (root.fabBar?.reservedHeight ?? 0)
 
         ColumnLayout {
             id: column
-            x: Theme.macTahoeActive ? 20 : 0
-            y: Theme.macTahoeActive ? 20 : 0
-            width: scroll.width - (Theme.macTahoeActive ? 40 : 0)
+            x: SystemMonitorStyle.material ? 0 : SystemMonitorStyle.outerPad
+            y: SystemMonitorStyle.material ? 0 : SystemMonitorStyle.outerPad
+            width: scroll.width - (SystemMonitorStyle.material ? 0 : SystemMonitorStyle.outerPad * 2)
             spacing: Theme.spacingXL
 
             ColumnLayout {
@@ -271,8 +278,10 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     text: DgopService.hostname
-                    font.pixelSize: Theme.fontSizeXXLarge
-                    color: Theme.surfaceText
+                    font.family: SystemMonitorStyle.dataFontFamily
+                    font.pixelSize: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge
+                    font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : (SystemMonitorStyle.tahoe ? Font.DemiBold : Font.Normal)
+                    color: SystemMonitorStyle.textPrimary
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -281,30 +290,42 @@ Item {
                     Layout.fillWidth: true
                     visible: text !== ""
                     text: [DgopService.distribution, DgopService.kernelVersion ? "Linux " + DgopService.kernelVersion : ""].filter(x => x).join(", ")
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceVariantText
+                    color: SystemMonitorStyle.textSecondary
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     visible: text !== ""
                     text: DgopService.uptime ? I18n.tr("Up %1", "system uptime, %1 is a duration").arg(DgopService.uptime.slice(3)) : ""
+                    font.family: SystemMonitorStyle.dataFontFamily
                     font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceVariantText
+                    color: SystemMonitorStyle.textSecondary
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: aboutColumn.implicitHeight + (Theme.macTahoeActive ? 0 : Theme.spacingL * 2)
-                radius: Theme.macTahoeActive ? 0 : Theme.cornerRadiusL
-                color: Theme.macTahoeActive ? "transparent" : Theme.withAlpha(Theme.primaryContainer, 0.45)
+                implicitHeight: aboutColumn.implicitHeight + (SystemMonitorStyle.tahoe ? 0 : Theme.spacingL * 2)
+                radius: SystemMonitorStyle.tahoe ? 0 : SystemMonitorStyle.cardRadius
+                color: {
+                    if (SystemMonitorStyle.tahoe)
+                        return "transparent";
+                    if (SystemMonitorStyle.paper)
+                        return SystemMonitorStyle.paperCard;
+                    if (SystemMonitorStyle.adwaita)
+                        return SystemMonitorStyle.cardBg;
+                    return Theme.withAlpha(Theme.primaryContainer, 0.45);
+                }
+                border.width: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? 1 : 0
+                border.color: SystemMonitorStyle.borderColor
 
                 ColumnLayout {
                     id: aboutColumn
-                    x: Theme.macTahoeActive ? 0 : Theme.spacingL
-                    y: Theme.macTahoeActive ? 0 : Theme.spacingL
-                    width: parent.width - (Theme.macTahoeActive ? 0 : Theme.spacingL * 2)
+                    x: SystemMonitorStyle.tahoe ? 0 : Theme.spacingL
+                    y: SystemMonitorStyle.tahoe ? 0 : Theme.spacingL
+                    width: parent.width - (SystemMonitorStyle.tahoe ? 0 : Theme.spacingL * 2)
                     spacing: Theme.spacingM
 
                     SectionTitle {
@@ -320,12 +341,12 @@ Item {
 
                         Rows {
                             rows: root.aboutRows.slice(0, 5)
-                            slotColor: Theme.macTahoeActive ? SettingsMetrics.rowColor : Theme.surfaceContainer
+                            slotColor: SystemMonitorStyle.material ? Theme.surfaceContainer : SystemMonitorStyle.cardAltBg
                         }
 
                         Rows {
                             rows: root.aboutRows.slice(5)
-                            slotColor: Theme.macTahoeActive ? SettingsMetrics.rowColor : Theme.surfaceContainer
+                            slotColor: SystemMonitorStyle.material ? Theme.surfaceContainer : SystemMonitorStyle.cardAltBg
                         }
                     }
                 }
@@ -334,8 +355,8 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                visible: Theme.macTahoeActive
-                color: Theme.macGlassBorderColor
+                visible: SystemMonitorStyle.tahoe
+                color: SystemMonitorStyle.borderColor
             }
 
             GridLayout {
@@ -422,17 +443,19 @@ Item {
         DIcon {
             name: sectionTitle.iconName
             size: Theme.iconSizeSmall + 2
-            color: Theme.primary
+            color: SystemMonitorStyle.adwaita ? SystemMonitorStyle.textPrimary : (SystemMonitorStyle.tahoe ? SystemMonitorStyle.textSecondary : SystemMonitorStyle.accent)
         }
 
         StyledText {
-            text: sectionTitle.text
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.primary
+            text: SystemMonitorStyle.paper ? sectionTitle.text.toUpperCase() : sectionTitle.text
+            font.family: SystemMonitorStyle.dataFontFamily
+            font.pixelSize: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Theme.fontSizeSmall + 1 : Theme.fontSizeMedium
+            font.weight: SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Font.Bold : (SystemMonitorStyle.tahoe ? Font.DemiBold : Font.Normal)
+            color: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.accent
         }
     }
 
-    component Rows: SettingsGroup {
+    component Rows: SysmonGroup {
         id: rowsGroup
 
         property var rows: []
@@ -444,7 +467,7 @@ Item {
         visible: shown.length > 0
         flat: false
         customPaddingV: 0
-        customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
+        customPaddingH: SystemMonitorStyle.groupPadH
 
         Repeater {
             model: rowsGroup.shown.length
@@ -481,7 +504,7 @@ Item {
         }
     }
 
-    component SensorGroup: SettingsGroup {
+    component SensorGroup: SysmonGroup {
         id: group
 
         property var rows: []
@@ -490,7 +513,7 @@ Item {
         Layout.alignment: Qt.AlignTop
         flat: false
         customPaddingV: 0
-        customPaddingH: Theme.macTahoeActive ? 14 : Theme.spacingL
+        customPaddingH: SystemMonitorStyle.groupPadH
 
         Repeater {
             model: group.rows.length
@@ -501,7 +524,7 @@ Item {
                 required property int index
                 readonly property var modelData: group.rows[index] ?? ({})
 
-                height: Theme.iconButtonSize
+                height: SystemMonitorStyle.statRowHeight
 
                 StyledText {
                     anchors.left: parent.left
@@ -509,8 +532,9 @@ Item {
                     anchors.rightMargin: Theme.spacingM
                     anchors.verticalCenter: parent.verticalCenter
                     text: sensor.modelData.name ?? ""
-                    font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceVariantText
+                    font.family: SystemMonitorStyle.dataFontFamily
+                    font.pixelSize: SystemMonitorStyle.tahoe ? 12 : Theme.fontSizeMedium
+                    color: SystemMonitorStyle.textSecondary
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -522,15 +546,15 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(Theme.fontSizeSmall * 10, sensor.width / 4)
                     height: Theme.spacingS
-                    radius: height / 2
-                    color: Theme.surfaceContainerHighest
+                    radius: SystemMonitorStyle.paper ? 0 : height / 2
+                    color: SystemMonitorStyle.cardAltBg
                     opacity: sensor.modelData.ratio == null ? 0 : 1
 
                     Rectangle {
                         width: parent.width * (sensor.modelData.ratio ?? 0)
                         height: parent.height
-                        radius: height / 2
-                        color: (sensor.modelData.ratio ?? 0) >= 0.9 ? Theme.error : Theme.primary
+                        radius: parent.radius
+                        color: (sensor.modelData.ratio ?? 0) >= 0.9 ? SystemMonitorStyle.danger : SystemMonitorStyle.accent
                     }
                 }
 
@@ -540,23 +564,29 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.iconButtonSize * 2
                     text: sensor.modelData.value ?? ""
-                    font.pixelSize: Theme.fontSizeMedium
-                    color: Theme.surfaceText
+                    font.family: SystemMonitorStyle.dataFontFamily
+                    font.pixelSize: SystemMonitorStyle.tahoe ? 12 : Theme.fontSizeMedium
+                    color: SystemMonitorStyle.textPrimary
                     horizontalAlignment: Text.AlignRight
                 }
             }
         }
     }
 
+    component CopyFab: DFab {
+        // The page scrolls underneath, so the glass fill is not enough to read the label on.
+        color: SystemMonitorStyle.tahoe ? Theme.withAlpha(Theme.surfaceContainerHighest, 1) : containerColor
+    }
+
     SettingsFabBar {
-        DFab {
+        CopyFab {
             text: I18n.tr("Copy summary", "button, copies a short system overview for bug reports")
             iconName: "short_text"
             colorRole: "secondaryContainer"
             onClicked: root.copy(root.summaryText())
         }
 
-        DFab {
+        CopyFab {
             text: I18n.tr("Copy report", "button, copies the full system report without personal details")
             iconName: "content_copy"
             onClicked: root.copy(root.reportText())

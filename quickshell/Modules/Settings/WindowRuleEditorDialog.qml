@@ -231,7 +231,7 @@ DDialog {
     embedded: nativeWindow
     opened: nativeWindow
     maximumWidth: SettingsMetrics.formDialogWidth
-    surfaceColor: Theme.hostSurface
+    surfaceColor: SettingsMetrics.dialogSurface
     title: isEditMode ? I18n.tr("Edit Window Rule") : I18n.tr("New Window Rule")
     closeEnabled: !submitting
     acceptEnabled: !submitting && !halfPair

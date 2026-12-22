@@ -173,6 +173,19 @@ function extractPins(obj) {
     return pins;
 }
 
+var DESIGN_STYLES = ["adwaita", "material", "tahoe", "paper"];
+
+function resolveDesignStyleMode(obj) {
+    const mode = obj && typeof obj.designStyleMode === "string" ? obj.designStyleMode.trim().toLowerCase() : "";
+    if (DESIGN_STYLES.includes(mode))
+        return mode;
+    if (obj && obj.paperModeEnabled === true)
+        return "paper";
+    if (obj && obj.macTahoeUiEnabled === true)
+        return "tahoe";
+    return "material";
+}
+
 function styleDefault(key, style) {
     if (key === "radiusMode" && style === "classic")
         return "fixed";
@@ -223,6 +236,11 @@ function parse(root, jsonObj) {
         var coerce = spec.coerce;
         assign(root, k, coerce ? (coerce(raw) !== undefined ? coerce(raw) : root[k]) : raw);
     }
+
+    var resolvedStyle = resolveDesignStyleMode(jsonObj);
+    assign(root, "designStyleMode", resolvedStyle);
+    assign(root, "macTahoeUiEnabled", resolvedStyle === "tahoe");
+    assign(root, "paperModeEnabled", resolvedStyle === "paper");
 }
 
 // A QML root throws on an undeclared property; a shared spec key the shell has not declared must not abort the load.

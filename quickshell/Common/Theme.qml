@@ -505,8 +505,25 @@ Singleton {
     readonly property real _basePopupAlpha: (popupOpacityMode === "follow_blur" && typeof SettingsData !== "undefined" && (SettingsData.blurEnabled ?? false)) ? clearGlassWindowAlpha : popupTransparency
     readonly property real effectivePopupAlpha: macTahoeTinted ? Math.min(0.85, Math.max(_basePopupAlpha, 0.35) + 0.10) : _basePopupAlpha
     readonly property color clearGlassSurfaceColor: withAlpha(clearGlassBaseColor, effectivePopupAlpha)
+    // [patch lokal] unified design style (adwaita | material | tahoe | paper)
+    readonly property string designStyle: {
+        if (typeof SettingsData === "undefined")
+            return "material";
+        const mode = SettingsData.designStyleMode ?? "";
+        if (mode === "adwaita" || mode === "material" || mode === "tahoe" || mode === "paper")
+            return mode;
+        if (SettingsData.paperModeEnabled ?? false)
+            return "paper";
+        if (SettingsData.macTahoeUiEnabled ?? false)
+            return "tahoe";
+        return "material";
+    }
+    readonly property bool isAdwaita: designStyle === "adwaita"
+    readonly property bool isMaterial: designStyle === "material"
+    readonly property bool isTahoe: designStyle === "tahoe"
+    readonly property bool isPaper: designStyle === "paper"
     // [patch lokal] macos tahoe ui mode
-    readonly property bool macTahoeActive: typeof SettingsData !== "undefined" && (SettingsData.macTahoeUiEnabled ?? false) && !(SettingsData.paperModeEnabled ?? false)
+    readonly property bool macTahoeActive: typeof SettingsData !== "undefined" && designStyle === "tahoe"
     readonly property bool macTahoeTinted: macTahoeActive && (SettingsData.macTahoeAppearance ?? "clear") === "tinted"
     readonly property bool macTahoeSemanticAccent: macTahoeActive && (SettingsData.macTahoeAccentStyle ?? "semantic") === "semantic"
     readonly property bool macTahoeSidebarVibrancy: macTahoeActive && (SettingsData.macTahoeWindowStyle ?? "sidebar") === "sidebar"
