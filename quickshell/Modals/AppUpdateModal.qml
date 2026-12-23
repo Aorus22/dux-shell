@@ -33,6 +33,9 @@ DFloatingWindow {
     property string errorMessage: ""
     property bool _userCancelled: false
 
+    readonly property bool isTahoe: DesignSystem.tahoe
+    readonly property bool isAdwaita: DesignSystem.adwaita
+    readonly property bool useCornerBadge: isTahoe || isAdwaita
     readonly property bool isWorking: state === "checking" || state === "updating"
     readonly property bool isInstalling: state === "updating" && phase === "installing"
     readonly property bool canCancelNow: !isInstalling
@@ -116,7 +119,9 @@ DFloatingWindow {
     }
 
     objectName: "appUpdateModal"
-    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
+    surfaceColor: SettingsData.blurEnabled && !DesignSystem.adwaita && !DesignSystem.paper
+        ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg, SettingsData.glassWindowOpacity ?? 0.80))
+        : (DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg)
     title: appName !== ""
         ? (state === "updating"
             ? I18n.tr("Updating %1").arg(appName)
@@ -315,8 +320,8 @@ DFloatingWindow {
                         smooth: true
                         mipmap: true
                         asynchronous: true
-                        scale: root.isWorking ? 0.72 : (root.state === "done" || root.state === "up_to_date" || root.state === "error" ? 0.42 : 1.0)
-                        opacity: root.isWorking ? 0.68 : (root.state === "done" || root.state === "up_to_date" || root.state === "error" ? 0.0 : 1.0)
+                        scale: root.isWorking ? 0.72 : (!root.useCornerBadge && (root.state === "done" || root.state === "up_to_date" || root.state === "error") ? 0.42 : 1.0)
+                        opacity: root.isWorking ? 0.68 : (!root.useCornerBadge && (root.state === "done" || root.state === "up_to_date" || root.state === "error") ? 0.0 : 1.0)
 
                         Behavior on scale {
                             NumberAnimation {
@@ -350,8 +355,8 @@ DFloatingWindow {
                         color: root.state === "error" ? Style.errorContainer : (DesignSystem.material ? Style.primaryContainer : DesignSystem.accentColor)
                         border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
                         border.width: DesignSystem.paper ? DesignSystem.borderWidth : 0
-                        visible: opacity > 0.01
-                        opacity: (root.state === "done" || root.state === "up_to_date" || root.state === "error") ? 1.0 : 0.0
+                        visible: !root.useCornerBadge && opacity > 0.01
+                        opacity: (!root.useCornerBadge && (root.state === "done" || root.state === "up_to_date" || root.state === "error")) ? 1.0 : 0.0
                         scale: (root.state === "done" || root.state === "up_to_date" || root.state === "error") ? 1.0 : 0.5
 
                         Behavior on opacity {
@@ -373,6 +378,44 @@ DFloatingWindow {
                             name: root.state === "error" ? "error" : "check"
                             size: 24
                             color: root.state === "error" ? Style.onErrorContainer : (DesignSystem.material ? Style.onPrimaryContainer : DesignSystem.onAccentColor)
+                        }
+                    }
+
+                    // Tahoe & Adwaita: keep the app icon visible and attach a crisp corner status badge
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.rightMargin: -3
+                        anchors.bottomMargin: -3
+                        width: 22
+                        height: 22
+                        radius: 11
+                        color: root.state === "error" ? Style.error : Theme.success
+                        border.color: DesignSystem.windowBg
+                        border.width: 2
+                        visible: root.useCornerBadge && opacity > 0.01
+                        opacity: (root.useCornerBadge && (root.state === "done" || root.state === "up_to_date" || root.state === "error")) ? 1.0 : 0.0
+                        scale: (root.state === "done" || root.state === "up_to_date" || root.state === "error") ? 1.0 : 0.5
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 200
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: 260
+                                easing.type: Easing.OutBack
+                            }
+                        }
+
+                        DIcon {
+                            anchors.centerIn: parent
+                            name: root.state === "error" ? "close" : "check"
+                            size: 13
+                            color: "#ffffff"
                         }
                     }
                 }
@@ -405,8 +448,8 @@ DFloatingWindow {
                             return root.appName;
                         }
                         textFormat: Text.PlainText
-                        font.pixelSize: Style.fontSizeLarge
-                        font.weight: DesignSystem.headerFontWeight
+                        font.pixelSize: (root.isTahoe || root.isAdwaita) ? DesignSystem.fontSizeHeader : Style.fontSizeLarge
+                        font.weight: root.isTahoe ? Font.DemiBold : DesignSystem.headerFontWeight
                         color: DesignSystem.textColor
                         wrapMode: Text.Wrap
                     }
@@ -448,8 +491,8 @@ DFloatingWindow {
                             return "";
                         }
                         textFormat: Text.PlainText
-                        font.pixelSize: Style.fontSizeMedium
-                        color: Style.onSurfaceVariant
+                        font.pixelSize: (root.isTahoe || root.isAdwaita) ? DesignSystem.fontSizeBody : Style.fontSizeMedium
+                        color: (root.isTahoe || root.isAdwaita) ? DesignSystem.textMuted : Style.onSurfaceVariant
                         wrapMode: Text.Wrap
                     }
                 }
@@ -465,8 +508,8 @@ DFloatingWindow {
                 Rectangle {
                     id: progressTrack
                     width: parent.width
-                    height: DesignSystem.material ? 6 : Math.max(6, DesignSystem.sliderTrackHeight)
-                    radius: DesignSystem.pillControls ? height / 2 : DesignSystem.badgeRadius
+                    height: (root.isTahoe || root.isAdwaita) ? 5 : (DesignSystem.material ? 6 : Math.max(6, DesignSystem.sliderTrackHeight))
+                    radius: (DesignSystem.pillControls || root.isAdwaita) ? height / 2 : DesignSystem.badgeRadius
                     color: DesignSystem.material ? Style.onSurface_12 : DesignSystem.controlFill
                     border.color: DesignSystem.paper ? DesignSystem.borderStrong : "transparent"
                     border.width: DesignSystem.paper ? 1 : 0
@@ -559,60 +602,75 @@ DFloatingWindow {
             }
 
             // Action buttons
-            Row {
+            Item {
                 width: parent.width - Style.spacingL * 2
-                spacing: Style.spacingS
+                height: buttonRow.implicitHeight
 
-                DButton {
-                    visible: root.state === "updating" && windowControls.canMinimize
-                    width: (parent.width - parent.spacing) / 2
-                    text: I18n.tr("Minimize")
-                    variant: "tonal"
-                    onClicked: windowControls.tryMinimize()
-                }
+                Row {
+                    id: buttonRow
+                    width: root.isTahoe ? implicitWidth : parent.width
+                    anchors.right: root.isTahoe ? parent.right : undefined
+                    spacing: Style.spacingS
 
-                DButton {
-                    visible: root.state === "available" || root.state === "error"
-                    width: (parent.width - parent.spacing) / 2
-                    text: I18n.tr("Close")
-                    variant: "tonal"
-                    onClicked: root.requestClose()
-                }
+                    DButton {
+                        visible: root.state === "updating" && windowControls.canMinimize
+                        width: root.isTahoe ? implicitWidth : (parent.width - parent.spacing) / 2
+                        minimumWidth: root.isTahoe ? 88 : Style.buttonMinWidth
+                        text: I18n.tr("Minimize")
+                        variant: "tonal"
+                        onClicked: windowControls.tryMinimize()
+                    }
 
-                DButton {
-                    visible: root.state === "available"
-                    width: (parent.width - parent.spacing) / 2
-                    text: I18n.tr("Update")
-                    variant: "filled"
-                    onClicked: root.startUpdate()
-                }
+                    DButton {
+                        visible: root.state === "available" || root.state === "error"
+                        width: root.isTahoe ? implicitWidth : (parent.width - parent.spacing) / 2
+                        minimumWidth: root.isTahoe ? 88 : Style.buttonMinWidth
+                        text: I18n.tr("Close")
+                        variant: "tonal"
+                        onClicked: root.requestClose()
+                    }
 
-                DButton {
-                    visible: root.state === "error"
-                    width: (parent.width - parent.spacing) / 2
-                    text: I18n.tr("Retry")
-                    variant: "filled"
-                    onClicked: root.showForApp(root.appId, root.appName, root.appIcon, root.appSource, root.targetId)
-                }
+                    DButton {
+                        visible: root.state === "available"
+                        width: root.isTahoe ? implicitWidth : (parent.width - parent.spacing) / 2
+                        minimumWidth: root.isTahoe ? 88 : Style.buttonMinWidth
+                        text: I18n.tr("Update")
+                        variant: "filled"
+                        onClicked: root.startUpdate()
+                    }
 
-                DButton {
-                    visible: root.state === "checking" || root.state === "updating"
-                    width: (root.state === "updating" && windowControls.canMinimize)
-                        ? (parent.width - parent.spacing) / 2
-                        : parent.width
-                    text: root.isInstalling ? I18n.tr("Installing…") : I18n.tr("Cancel")
-                    variant: "tonal"
-                    danger: !root.isInstalling
-                    enabled: !root.isInstalling
-                    onClicked: root.requestClose()
-                }
+                    DButton {
+                        visible: root.state === "error"
+                        width: root.isTahoe ? implicitWidth : (parent.width - parent.spacing) / 2
+                        minimumWidth: root.isTahoe ? 88 : Style.buttonMinWidth
+                        text: I18n.tr("Retry")
+                        variant: "filled"
+                        onClicked: root.showForApp(root.appId, root.appName, root.appIcon, root.appSource, root.targetId)
+                    }
 
-                DButton {
-                    visible: root.state === "up_to_date" || root.state === "done"
-                    width: parent.width
-                    text: I18n.tr("Close")
-                    variant: "filled"
-                    onClicked: root.requestClose()
+                    DButton {
+                        visible: root.state === "checking" || root.state === "updating"
+                        width: root.isTahoe
+                            ? implicitWidth
+                            : ((root.state === "updating" && windowControls.canMinimize)
+                                ? (parent.width - parent.spacing) / 2
+                                : parent.width)
+                        minimumWidth: root.isTahoe ? 88 : Style.buttonMinWidth
+                        text: root.isInstalling ? I18n.tr("Installing…") : I18n.tr("Cancel")
+                        variant: "tonal"
+                        danger: !root.isInstalling
+                        enabled: !root.isInstalling
+                        onClicked: root.requestClose()
+                    }
+
+                    DButton {
+                        visible: root.state === "up_to_date" || root.state === "done"
+                        width: root.isTahoe ? implicitWidth : parent.width
+                        minimumWidth: root.isTahoe ? 88 : Style.buttonMinWidth
+                        text: I18n.tr("Close")
+                        variant: (root.isTahoe || root.isAdwaita) ? "tonal" : "filled"
+                        onClicked: root.requestClose()
+                    }
                 }
             }
         }
