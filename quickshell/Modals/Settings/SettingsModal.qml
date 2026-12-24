@@ -302,28 +302,6 @@ DFloatingWindow {
             anchors.fill: parent
             spacing: 0
 
-            DWindowHeader {
-                id: titleBar
-                width: parent.width
-                z: 10
-                controls: windowControls
-                title: I18n.tr("Settings")
-                titleFontSize: SettingsMetrics.headerTitleSize
-                titleWeight: SettingsMetrics.headerTitleWeight
-                titleAlignment: SettingsMetrics.headerTitleAlignment
-                verticalPadding: SettingsMetrics.headerVerticalPadding
-                onCloseRequested: settingsModal.hide()
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: 1
-                    visible: SettingsMetrics.isAdwaita || SettingsMetrics.isPaper
-                    color: SettingsMetrics.rowBorderColor
-                }
-            }
-
             Item {
                 id: readOnlyBanner
 
@@ -420,7 +398,7 @@ DFloatingWindow {
                 readonly property real paneSpace: width - sidebar.width - paneInset
 
                 width: parent.width
-                height: parent.height - titleBar.height - readOnlyBanner.height
+                height: parent.height - readOnlyBanner.height
                 clip: true
 
                 SettingsSidebar {
@@ -495,10 +473,45 @@ DFloatingWindow {
                 }
             }
         }
+
+        // Thin top-edge drag zone above the sidebar search field; content page header handles dragging on the right pane
+        MouseArea {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: titleBar.left
+            height: 14
+            z: 1
+            enabled: windowControls.ownDecorations
+            onPressed: windowControls.tryStartMove()
+            onDoubleClicked: windowControls.tryToggleMaximize()
+        }
+
+        DWindowHeader {
+            id: titleBar
+            anchors.top: parent.top
+            anchors.right: parent.right
+            z: 50
+            compactOverlay: true
+            controls: windowControls
+            horizontalPadding: SettingsMetrics.isTahoe ? 18 : 14
+            verticalPadding: SettingsMetrics.isTahoe ? 16 : 12
+            onCloseRequested: settingsModal.hide()
+        }
+    }
+
+    function startWindowMove() {
+        if (windowControls.ownDecorations)
+            windowControls.tryStartMove();
+    }
+
+    function toggleWindowMaximize() {
+        if (windowControls.ownDecorations)
+            windowControls.tryToggleMaximize();
     }
 
     FloatingWindowControls {
         id: windowControls
         targetWindow: settingsModal
+        forceClientDecorations: true
     }
 }

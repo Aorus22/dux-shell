@@ -384,6 +384,15 @@ FocusScope {
                 pending = false;
             }
 
+            MouseArea {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: pageHeader.height
+                onPressed: root.parentModal?.startWindowMove()
+                onDoubleClicked: root.parentModal?.toggleWindowMaximize()
+            }
+
             Item {
                 id: pageHeader
                 width: Math.min(host.item?.contentMaxWidth ?? SettingsMetrics.contentMaxWidth, parent.width - SettingsMetrics.panePadding * 2)
