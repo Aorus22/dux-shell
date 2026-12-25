@@ -326,9 +326,23 @@ printf 'uwsm=%s\nelogind=%s\nloginctl=%s\nsystemctl=%s\nusermgr=%s\nhibernate=%s
         });
     }
 
+    function _notifyLaunchBusy() {
+        const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        if (!runtimeDir)
+            return;
+        Quickshell.execDetached({
+            command: [
+                "sh", "-c",
+                "printf '?launch-busy\\n' | socat - UNIX-CONNECT:\"$1/labwc-action.sock\" >/dev/null 2>&1 || true",
+                "sh", runtimeDir
+            ]
+        });
+    }
+
     function launchDesktopEntry(desktopEntry, useNvidia, args) {
         if (!desktopEntry || !desktopEntry.command)
             return;
+        _notifyLaunchBusy();
         CompositorService.closeNiriOverviewOnWindowFocus();
         let cmd = args?.length ? [...desktopEntry.command, ...args] : desktopEntry.command;
 
@@ -387,6 +401,7 @@ printf 'uwsm=%s\nelogind=%s\nloginctl=%s\nsystemctl=%s\nusermgr=%s\nhibernate=%s
     function launchDesktopAction(desktopEntry, action, useNvidia) {
         if (!desktopEntry || !action || !action.command)
             return;
+        _notifyLaunchBusy();
         CompositorService.closeNiriOverviewOnWindowFocus();
         let cmd = action.command;
 
