@@ -257,12 +257,18 @@ Item {
 
     DFlickable {
         id: scroll
-        anchors.fill: parent
-        anchors.margins: SystemMonitorStyle.pageInset
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: SystemMonitorStyle.tahoe ? tahoeActionBar.top : parent.bottom
+        anchors.topMargin: SystemMonitorStyle.pageInset
+        anchors.leftMargin: SystemMonitorStyle.pageInset
+        anchors.rightMargin: SystemMonitorStyle.pageInset
+        anchors.bottomMargin: SystemMonitorStyle.tahoe ? 0 : SystemMonitorStyle.pageInset
         clip: SystemMonitorStyle.tahoe
         fadeEdges: !SystemMonitorStyle.tahoe
         contentWidth: width
-        contentHeight: column.implicitHeight + (SystemMonitorStyle.material ? 0 : 96) + (root.fabBar?.reservedHeight ?? 0)
+        contentHeight: column.implicitHeight + (SystemMonitorStyle.material || SystemMonitorStyle.tahoe ? Theme.spacingL : 96) + (SystemMonitorStyle.tahoe ? 0 : (root.fabBar?.reservedHeight ?? 0))
 
         ColumnLayout {
             id: column
@@ -545,9 +551,9 @@ Item {
                     anchors.rightMargin: Theme.spacingM
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(Theme.fontSizeSmall * 10, sensor.width / 4)
-                    height: Theme.spacingS
+                    height: SystemMonitorStyle.tahoe ? 4 : Theme.spacingS
                     radius: SystemMonitorStyle.paper ? 0 : height / 2
-                    color: SystemMonitorStyle.cardAltBg
+                    color: SystemMonitorStyle.tahoe ? Theme.withAlpha(Theme.surfaceText, SystemMonitorStyle.isLight ? 0.10 : 0.12) : SystemMonitorStyle.cardAltBg
                     opacity: sensor.modelData.ratio == null ? 0 : 1
 
                     Rectangle {
@@ -573,12 +579,103 @@ Item {
         }
     }
 
+    component TahoeActionBtn: Rectangle {
+        id: btn
+        property string text: ""
+        property string iconName: ""
+        property bool primary: false
+        signal clicked()
+
+        implicitHeight: 28
+        implicitWidth: btnRow.implicitWidth + 20
+        radius: 7
+        color: btn.primary
+            ? (btnMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Theme.withAlpha(Theme.primary, 0.18))
+            : (btnMouse.containsMouse ? SystemMonitorStyle.cardAltBg : SystemMonitorStyle.cardBg)
+        border.width: 1
+        border.color: btn.primary ? Theme.withAlpha(Theme.primary, 0.35) : SystemMonitorStyle.borderColor
+
+        Behavior on color {
+            ColorAnimation { duration: 100 }
+        }
+
+        Row {
+            id: btnRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            DIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: btn.iconName
+                size: 14
+                color: btn.primary ? Theme.primary : SystemMonitorStyle.textSecondary
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: btn.text
+                font.family: SystemMonitorStyle.dataFontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: btn.primary ? Font.DemiBold : Font.Medium
+                color: SystemMonitorStyle.textPrimary
+            }
+        }
+
+        MouseArea {
+            id: btnMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: btn.clicked()
+        }
+    }
+
+    Item {
+        id: tahoeActionBar
+        visible: SystemMonitorStyle.tahoe
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: SystemMonitorStyle.pageInset
+        anchors.rightMargin: SystemMonitorStyle.pageInset
+        height: 46
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            color: SystemMonitorStyle.dividerColor
+        }
+
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: SystemMonitorStyle.outerPad
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+
+            TahoeActionBtn {
+                text: I18n.tr("Copy summary", "button, copies a short system overview for bug reports")
+                iconName: "short_text"
+                onClicked: root.copy(root.summaryText())
+            }
+
+            TahoeActionBtn {
+                text: I18n.tr("Copy report", "button, copies the full system report without personal details")
+                iconName: "content_copy"
+                primary: true
+                onClicked: root.copy(root.reportText())
+            }
+        }
+    }
+
     component CopyFab: DFab {
         // The page scrolls underneath, so the glass fill is not enough to read the label on.
         color: SystemMonitorStyle.tahoe ? Theme.withAlpha(Theme.surfaceContainerHighest, 1) : containerColor
     }
 
     SettingsFabBar {
+        shown: !SystemMonitorStyle.tahoe
         CopyFab {
             text: I18n.tr("Copy summary", "button, copies a short system overview for bug reports")
             iconName: "short_text"

@@ -27,7 +27,7 @@ Rectangle {
 
     implicitHeight: content.implicitHeight + padding * 2
     radius: SystemMonitorStyle.cardRadius
-    color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperCard : (SystemMonitorStyle.tahoe ? Theme.macGlassTrackFill : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.cardBg : cardColor))
+    color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperCard : (SystemMonitorStyle.tahoe ? SystemMonitorStyle.cardBg : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.cardBg : cardColor))
     border.width: !compact && (SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe || SystemMonitorStyle.paper) ? 1 : 0
     border.color: SystemMonitorStyle.borderColor
 

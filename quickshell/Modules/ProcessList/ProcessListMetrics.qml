@@ -12,7 +12,8 @@ Singleton {
     readonly property real rowHeight: Theme.buttonHeightXS + Theme.spacingXS
     readonly property real headerHeight: Theme.buttonHeightXS + Theme.spacingXS
     readonly property real appIconSize: Theme.iconSizeMedium
-    readonly property real windowHeight: SettingsMetrics.windowHeight
+    readonly property real windowWidth: 960
+    readonly property real windowHeight: 600
     readonly property real menuRowHeight: DCommon.Style.menuRowHeight
     readonly property real menuPadding: DCommon.Style.menuPadding
     readonly property real menuWidth: 240

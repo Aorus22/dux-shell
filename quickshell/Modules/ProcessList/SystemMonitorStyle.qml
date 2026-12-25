@@ -56,7 +56,7 @@ Singleton {
         if (adwaita)
             return isLight ? Theme.blend(Theme.surfaceContainerLow, Theme.surfaceText, 0.02) : Theme.surfaceContainerHigh;
         if (tahoe)
-            return Theme.macGlassTrackFill;
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.04 : 0.05);
         return "transparent";
     }
 
@@ -66,7 +66,7 @@ Singleton {
         if (adwaita)
             return isLight ? Theme.surfaceContainerLowest : Theme.surfaceContainerLow;
         if (tahoe)
-            return Theme.macGlassContentPaneColor;
+            return "transparent";
         return Theme.surfaceContainerLow;
     }
 
@@ -76,7 +76,7 @@ Singleton {
         if (adwaita)
             return isLight ? Theme.surfaceContainerLowest : Theme.blend(Theme.surfaceContainerLow, Theme.surfaceText, 0.06);
         if (tahoe)
-            return Theme.macGlassTrackFill;
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.035 : 0.04);
         return Theme.surfaceContainer;
     }
 
@@ -86,13 +86,13 @@ Singleton {
         if (adwaita)
             return isLight ? Theme.surfaceContainerLow : Theme.surfaceContainer;
         if (tahoe)
-            return Theme.macGlassControlFill;
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.06 : 0.07);
         return Theme.surfaceContainerHigh;
     }
 
     readonly property color rowZebraBg: {
         if (tahoe)
-            return Theme.withAlpha(Theme.macGlassTextColor, isLight ? 0.032 : 0.038);
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.025 : 0.03);
         if (paper)
             return "transparent";
         if (adwaita)
@@ -156,7 +156,7 @@ Singleton {
         if (adwaita)
             return Theme.withAlpha(Theme.surfaceText, isLight ? 0.10 : 0.12);
         if (tahoe)
-            return Theme.macGlassBorderColor;
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.09 : 0.10);
         return Theme.outlineMedium;
     }
 
@@ -166,7 +166,7 @@ Singleton {
         if (adwaita)
             return Theme.withAlpha(Theme.surfaceText, isLight ? 0.14 : 0.16);
         if (tahoe)
-            return Theme.macGlassBorderStrong;
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.13 : 0.14);
         return Theme.outlineMedium;
     }
 
@@ -176,18 +176,18 @@ Singleton {
         if (adwaita)
             return Theme.withAlpha(Theme.surfaceText, isLight ? 0.08 : 0.10);
         if (tahoe)
-            return Theme.withAlpha(Theme.macGlassTextColor, isLight ? 0.10 : 0.12);
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.08 : 0.09);
         return Theme.outlineLight;
     }
 
-    readonly property color textPrimary: paper ? paperInk : (tahoe ? Theme.macGlassTextColor : Theme.surfaceText)
+    readonly property color textPrimary: paper ? paperInk : Theme.surfaceText
     readonly property color textSecondary: paper ? paperInkDim : Theme.surfaceVariantText
     // Zero and unreadable values step back, so the rows that are doing something stand out.
-    readonly property color textIdle: tahoe ? Theme.withAlpha(Theme.macGlassTextColor, isLight ? 0.50 : 0.42) : textSecondary
-    readonly property color accent: paper ? paperChartInk : (tahoe ? (isLight ? "#007AFF" : "#0A84FF") : Theme.primary)
-    readonly property color accentSecondary: paper ? paperChartInk2 : (tahoe ? (isLight ? "#FF3B30" : "#FF453A") : Theme.tertiary)
-    readonly property color danger: paper ? paperChartInk2 : (tahoe ? (isLight ? "#FF3B30" : "#FF453A") : Theme.error)
-    readonly property color warning: paper ? (isLight ? "#A16207" : "#E5B454") : (tahoe ? (isLight ? "#FF9500" : "#FF9F0A") : Theme.warning)
+    readonly property color textIdle: tahoe ? Theme.withAlpha(Theme.surfaceText, isLight ? 0.50 : 0.42) : textSecondary
+    readonly property color accent: paper ? paperChartInk : Theme.primary
+    readonly property color accentSecondary: paper ? paperChartInk2 : Theme.tertiary
+    readonly property color danger: paper ? paperChartInk2 : Theme.error
+    readonly property color warning: paper ? (isLight ? "#A16207" : "#E5B454") : Theme.warning
     readonly property color success: paper ? (isLight ? "#2F6F4E" : "#6FB38E") : Theme.success
 
     readonly property color selectedBg: {
@@ -221,9 +221,9 @@ Singleton {
 
     // Shape metrics
     readonly property real windowRadius: paper ? 2 : (adwaita ? 15 : (tahoe ? 18 : Theme.windowRadius))
-    readonly property real paneRadius: paper ? 2 : (adwaita ? 12 : (tahoe ? 14 : Theme.cornerRadiusL))
-    readonly property real cardRadius: paper ? 0 : (adwaita ? 12 : (tahoe ? 14 : Theme.cornerRadiusL))
-    readonly property real groupOuterRadius: paper ? 0 : (adwaita ? 12 : (tahoe ? 12 : Theme.groupedListOuterRadius))
+    readonly property real paneRadius: paper ? 2 : (adwaita ? 12 : (tahoe ? 12 : Theme.cornerRadiusL))
+    readonly property real cardRadius: paper ? 0 : (adwaita ? 12 : (tahoe ? 10 : Theme.cornerRadiusL))
+    readonly property real groupOuterRadius: paper ? 0 : (adwaita ? 12 : (tahoe ? 10 : Theme.groupedListOuterRadius))
     readonly property real groupInnerRadius: paper ? 0 : (adwaita ? 0 : (tahoe ? 0 : Theme.groupedListInnerRadius))
     readonly property real controlRadius: paper ? 2 : (adwaita ? 9 : (tahoe ? 999 : Theme.cornerRadiusM))
     readonly property real chipRadius: paper ? 2 : (adwaita ? 9 : (tahoe ? 999 : Theme.cornerRadiusXL))

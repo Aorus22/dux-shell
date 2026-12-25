@@ -109,7 +109,7 @@ Item {
                             readonly property real usedRatio: (parseFloat(mount.percent) || 0) / 100
 
                             width: parent?.width ?? 0
-                            height: Theme.buttonHeightS
+                            height: SystemMonitorStyle.tahoe ? 34 : Theme.buttonHeightS
                             spacing: Theme.spacingL
 
                             DIcon {
@@ -150,9 +150,9 @@ Item {
 
                             Rectangle {
                                 Layout.preferredWidth: Theme.fontSizeMedium * 10
-                                Layout.preferredHeight: Theme.spacingS
+                                Layout.preferredHeight: SystemMonitorStyle.tahoe ? 4 : Theme.spacingS
                                 radius: SystemMonitorStyle.paper ? 0 : height / 2
-                                color: SystemMonitorStyle.cardAltBg
+                                color: SystemMonitorStyle.tahoe ? Theme.withAlpha(Theme.macGlassTextColor, SystemMonitorStyle.isLight ? 0.10 : 0.12) : SystemMonitorStyle.cardAltBg
 
                                 Rectangle {
                                     width: parent.width * Math.min(1, mountRow.usedRatio)

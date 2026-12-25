@@ -46,15 +46,79 @@ DevicePane {
     maximum: 100
     maximumText: "100%"
 
-    headerActions: DButtonGroup {
+    headerActions: Item {
         visible: DgopService.perCoreCpuUsage.length > 0
-        size: "small"
-        checkEnabled: false
-        model: [I18n.tr("Overall", "CPU chart: usage of all threads together"), I18n.tr("Per thread", "CPU chart mode: one graph per thread")]
-        currentIndex: ProcessListMetrics.cpuPerThread ? 1 : 0
-        onSelectionChanged: (index, selected) => {
-            if (selected)
-                ProcessListMetrics.cpuPerThread = index === 1;
+        implicitWidth: SystemMonitorStyle.tahoe ? tahoeModePill.implicitWidth : materialModeGroup.implicitWidth
+        implicitHeight: SystemMonitorStyle.tahoe ? tahoeModePill.implicitHeight : materialModeGroup.implicitHeight
+
+        DButtonGroup {
+            id: materialModeGroup
+            visible: !SystemMonitorStyle.tahoe
+            size: "small"
+            checkEnabled: false
+            model: [I18n.tr("Overall", "CPU chart: usage of all threads together"), I18n.tr("Per thread", "CPU chart mode: one graph per thread")]
+            currentIndex: ProcessListMetrics.cpuPerThread ? 1 : 0
+            onSelectionChanged: (index, selected) => {
+                if (selected)
+                    ProcessListMetrics.cpuPerThread = index === 1;
+            }
+        }
+
+        Rectangle {
+            id: tahoeModePill
+            visible: SystemMonitorStyle.tahoe
+            implicitHeight: SystemMonitorStyle.filterHeight
+            implicitWidth: tahoeModeRow.implicitWidth + 4
+            radius: height / 2
+            color: Theme.withAlpha(Theme.macGlassTextColor, SystemMonitorStyle.isLight ? 0.05 : 0.06)
+            border.width: 1
+            border.color: Theme.withAlpha(Theme.macGlassTextColor, SystemMonitorStyle.isLight ? 0.09 : 0.10)
+
+            Row {
+                id: tahoeModeRow
+                anchors.centerIn: parent
+                spacing: 2
+
+                Repeater {
+                    model: [I18n.tr("Overall", "CPU chart: usage of all threads together"), I18n.tr("Per thread", "CPU chart mode: one graph per thread")]
+
+                    Rectangle {
+                        id: modeSeg
+                        required property string modelData
+                        required property int index
+                        readonly property bool selected: (ProcessListMetrics.cpuPerThread ? 1 : 0) === index
+
+                        height: tahoeModePill.height - 4
+                        width: Math.max(62, modeLabel.implicitWidth + 18)
+                        radius: height / 2
+                        color: modeSeg.selected ? Theme.macGlassControlFillStrong : (modeMouse.containsMouse ? SystemMonitorStyle.controlHoverFill : "transparent")
+                        border.width: modeSeg.selected ? 1 : 0
+                        border.color: Theme.withAlpha(Theme.macGlassTextColor, SystemMonitorStyle.isLight ? 0.10 : 0.12)
+
+                        Behavior on color {
+                            ColorAnimation { duration: 100 }
+                        }
+
+                        StyledText {
+                            id: modeLabel
+                            anchors.centerIn: parent
+                            text: modeSeg.modelData
+                            font.family: SystemMonitorStyle.dataFontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: modeSeg.selected ? Font.DemiBold : Font.Normal
+                            color: modeSeg.selected ? SystemMonitorStyle.textPrimary : SystemMonitorStyle.textSecondary
+                        }
+
+                        MouseArea {
+                            id: modeMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ProcessListMetrics.cpuPerThread = modeSeg.index === 1
+                        }
+                    }
+                }
+            }
         }
     }
 

@@ -89,8 +89,8 @@ DFloatingWindow {
     objectName: "processListModal"
     title: I18n.tr("System Monitor", "sysmon window title")
     minimumSize: Qt.size(Math.min(Math.round(Theme.fontSizeMedium * 48), Screen.width), Math.min(Math.round(Theme.fontSizeMedium * 34), Screen.height))
-    implicitWidth: Math.round(Theme.fontSizeMedium * 91)
-    implicitHeight: ProcessListMetrics.windowHeight
+    implicitWidth: ProcessListMetrics.windowWidth
+    implicitHeight: heightWithin(ProcessListMetrics.windowHeight, SystemMonitorStyle.outerPad * 2 + Theme.spacingL)
     visible: false
 
     Ref {
@@ -259,24 +259,18 @@ DFloatingWindow {
                 visible: SystemMonitorStyle.tahoe
                 color: "transparent"
 
-                readonly property real minSearchWidth: Theme.fontSizeMedium * 17
-                readonly property real searchGap: SystemMonitorStyle.outerPad + Theme.spacingXL
-                // Centered, but gives way to the search on narrow windows; the same on every tab, so the tabs never jump.
-                readonly property real tabsX: {
-                    const start = trafficLights.visible ? Theme.spacingM + trafficLights.width + Theme.spacingM : SystemMonitorStyle.outerPad;
-                    const room = width - segmentedControl.implicitWidth;
-                    return Math.round(Math.max(start, Math.min(room / 2, room - searchGap - minSearchWidth)));
-                }
-                readonly property real searchSpace: width - tabsX - segmentedControl.implicitWidth - searchGap
-                readonly property bool inlineSearch: SystemMonitorStyle.tahoe && processListModal.currentTab === 0 && searchSpace >= minSearchWidth
+                readonly property bool inlineSearch: false
+                // Always centered across every tab.
+                readonly property real tabsX: Math.round((width - segmentedControl.implicitWidth) / 2)
+                readonly property real searchSpace: 0
 
                 Item {
                     id: toolbarSearch
                     visible: tahoeToolbar.inlineSearch
                     anchors.right: parent.right
-                    anchors.rightMargin: SystemMonitorStyle.outerPad
+                    anchors.rightMargin: Theme.spacingM + trafficLights.width + Theme.spacingM
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, Math.min(Theme.fontSizeMedium * 21, tahoeToolbar.searchSpace))
+                    width: 0
                     height: SystemMonitorStyle.toolbarControlHeight
                     z: 1
                 }
@@ -290,8 +284,8 @@ DFloatingWindow {
 
                 DTrafficLights {
                     id: trafficLights
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.spacingM
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.spacingM
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !processListModal.compositorDecorated
                     controls: windowControls
@@ -804,8 +798,8 @@ DFloatingWindow {
                                     id: searchSlot
                                     visible: !tahoeToolbar.inlineSearch
                                     Layout.fillWidth: true
-                                    Layout.preferredWidth: tahoeToolbar.minSearchWidth
-                                    Layout.maximumWidth: Theme.fontSizeMedium * 30
+                                    Layout.preferredWidth: Theme.fontSizeMedium * 17
+                                    Layout.maximumWidth: Theme.fontSizeMedium * 24
                                     implicitHeight: searchField.fieldHeight
                                 }
 
@@ -813,7 +807,7 @@ DFloatingWindow {
                                     id: searchField
                                     parent: tahoeToolbar.inlineSearch ? toolbarSearch : searchSlot
                                     anchors.fill: parent
-                                    fieldHeight: SystemMonitorStyle.tahoe ? SystemMonitorStyle.toolbarControlHeight : (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? 34 : Theme.fieldHeightLarge)
+                                    fieldHeight: SystemMonitorStyle.tahoe ? SystemMonitorStyle.filterHeight : (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? 34 : Theme.fieldHeightLarge)
                                     cornerRadius: SystemMonitorStyle.controlRadius
                                     backgroundColor: SystemMonitorStyle.paper ? "transparent" : (SystemMonitorStyle.material ? Theme.chipSurface : SystemMonitorStyle.controlFill)
                                     normalBorderColor: SystemMonitorStyle.paper ? SystemMonitorStyle.paperInkLine : SystemMonitorStyle.borderColor
