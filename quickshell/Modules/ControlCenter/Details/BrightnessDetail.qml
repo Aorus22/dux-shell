@@ -5,6 +5,7 @@ import Quickshell
 import qs.Common
 import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Widgets
+import qs.Modules.Settings.Widgets
 import qs.Services
 import qs.DCommon.Widgets
 import "../../../Common/QmlUtils.js" as QmlUtils
@@ -33,7 +34,7 @@ Item {
         buttonSize: CcMetrics.headerActionSize
         iconSize: CcMetrics.headerActionIconSize
         iconName: "keep_off"
-        iconColor: Theme.surfaceText
+        iconColor: CcMetrics.tileInactiveContent
         tooltipText: I18n.tr("Clear All")
         Accessible.name: I18n.tr("Clear All")
         onClicked: root.clearScreenPins()
@@ -181,7 +182,7 @@ Item {
                         readonly property real exponent: SessionData.getBrightnessExponent(deviceName)
 
                         width: parent?.width ?? 0
-                        spacing: Theme.groupedListGap
+                        spacing: SettingsMetrics.groupGap
 
                         CcListRow {
                             iconName: root.deviceIcon(deviceItem.modelData, deviceItem.deviceBrightness)

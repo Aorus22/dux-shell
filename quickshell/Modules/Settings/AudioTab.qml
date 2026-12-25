@@ -205,80 +205,82 @@ Item {
 
             // System sounds (screenshot, notification, volume feedback) are
             // always shown instead of waiting for transient QtMultimedia streams.
-            Item {
+            Column {
                 width: parent.width
-                height: Math.max(Theme.iconSize, systemTitles.implicitHeight) + Theme.spacingS
+                spacing: Theme.spacingS
 
-                Image {
-                    id: systemIcon
-                    width: Theme.iconSize
-                    height: Theme.iconSize
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.spacingM
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: Paths.themedIconPath("audio-volume-high")
-                    sourceSize.width: Theme.iconSize
-                    sourceSize.height: Theme.iconSize
-                    fillMode: Image.PreserveAspectFit
-                }
+                Item {
+                    width: parent.width
+                    height: Math.max(Theme.iconSize, systemTitles.implicitHeight)
 
-                Column {
-                    id: systemTitles
-                    anchors.left: systemIcon.right
-                    anchors.leftMargin: Theme.spacingS
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.spacingM
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 0
-
-                    StyledText {
-                        width: parent.width
-                        text: I18n.tr("System")
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceText
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignLeft
+                    Image {
+                        id: systemIcon
+                        width: Theme.iconSize
+                        height: Theme.iconSize
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: Paths.themedIconPath("audio-volume-high")
+                        sourceSize.width: Theme.iconSize
+                        sourceSize.height: Theme.iconSize
+                        fillMode: Image.PreserveAspectFit
                     }
 
-                    StyledText {
-                        width: parent.width
-                        text: I18n.tr("Screenshot, notification and volume sounds")
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignLeft
-                    }
-                }
-            }
+                    Column {
+                        id: systemTitles
+                        anchors.left: systemIcon.right
+                        anchors.leftMargin: Theme.spacingM
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.spacingXXS
 
-            Item {
-                width: parent.width
-                height: systemSlider.height
+                        StyledText {
+                            width: parent.width
+                            text: I18n.tr("System")
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: SettingsMetrics.isTahoe ? Font.Medium : Theme.fontWeightMedium
+                            color: SettingsMetrics.contentTextColor
+                            elide: Text.ElideRight
+                            horizontalAlignment: Text.AlignLeft
+                        }
 
-                DSlider {
-                    id: systemSlider
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.spacingM
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.spacingM
-                    anchors.verticalCenter: parent.verticalCenter
-                    minimum: 0
-                    maximum: 100
-                    step: 1
-                    showValue: true
-                    upDownKeysStep: false
-                    onSliderValueChanged: newValue => {
-                        perAppVolumeCard.systemVolume = newValue;
-                        AudioService.notificationsVolume = newValue / 100;
-                        CacheData.set("systemSoundVolume", newValue / 100);
+                        StyledText {
+                            width: parent.width
+                            text: I18n.tr("Screenshot, notification and volume sounds")
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: SettingsMetrics.mutedTextColor
+                            elide: Text.ElideRight
+                            horizontalAlignment: Text.AlignLeft
+                        }
                     }
                 }
 
-                Binding {
-                    target: systemSlider
-                    property: "value"
-                    value: perAppVolumeCard.systemVolume
-                    when: !systemSlider.isDragging
+                Item {
+                    width: parent.width
+                    height: systemSlider.height
+
+                    DSlider {
+                        id: systemSlider
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        minimum: 0
+                        maximum: 100
+                        step: 1
+                        showValue: true
+                        upDownKeysStep: false
+                        onSliderValueChanged: newValue => {
+                            perAppVolumeCard.systemVolume = newValue;
+                            AudioService.notificationsVolume = newValue / 100;
+                            CacheData.set("systemSoundVolume", newValue / 100);
+                        }
+                    }
+
+                    Binding {
+                        target: systemSlider
+                        property: "value"
+                        value: perAppVolumeCard.systemVolume
+                        when: !systemSlider.isDragging
+                    }
                 }
             }
 
@@ -332,8 +334,9 @@ Item {
                             StyledText {
                                 width: parent.width
                                 text: AudioService.displayName(modelData)
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceText
+                                font.pixelSize: Theme.fontSizeMedium
+                                font.weight: SettingsMetrics.isTahoe ? Font.Medium : Theme.fontWeightMedium
+                                color: SettingsMetrics.contentTextColor
                                 elide: Text.ElideRight
                                 horizontalAlignment: Text.AlignLeft
                             }
@@ -426,6 +429,10 @@ Item {
 
                         readonly property var card: AudioService.cardForSink(modelData)
 
+                        paintBackground: false
+                        paddingH: 0
+                        paddingV: 0
+                        minHeight: Theme.iconSize + Theme.spacingM
                         deviceNode: modelData
                         deviceType: "output"
                         showHideButton: true
@@ -454,10 +461,10 @@ Item {
                             id: maxVolLabel
                             text: I18n.tr("Max volume") + " · " + maxVolSlider.value + "%"
                             anchors.left: parent.left
-                            anchors.leftMargin: Theme.spacingM + Theme.iconSize + Theme.spacingM
+                            anchors.leftMargin: Theme.iconSize + Theme.spacingL
                             anchors.verticalCenter: parent.verticalCenter
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
+                            color: SettingsMetrics.mutedTextColor
                             horizontalAlignment: Text.AlignLeft
                         }
 
@@ -467,7 +474,6 @@ Item {
                             anchors.left: maxVolLabel.right
                             anchors.leftMargin: Theme.spacingS
                             anchors.right: parent.right
-                            anchors.rightMargin: Theme.spacingM
                             anchors.verticalCenter: parent.verticalCenter
                             minimum: 100
                             maximum: 200
@@ -557,6 +563,8 @@ Item {
 
                             delegate: DeviceAliasRow {
                                 required property var modelData
+                                paintBackground: false
+                                paddingH: 0
                                 deviceNode: modelData
                                 deviceType: "output"
                                 isHidden: true
@@ -627,6 +635,8 @@ Item {
                             delegate: SettingsRow {
                                 required property var modelData
 
+                                paintBackground: false
+                                paddingH: 0
                                 iconName: "speaker"
                                 title: modelData.cardDescription
                                 subtitle: modelData.cardName
@@ -655,109 +665,110 @@ Item {
             iconName: "mic"
 
             SettingsRow {
+                body: StyledText {
+                    width: parent.width
+                    text: I18n.tr("Set custom names for your audio input devices", "Audio settings description")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignLeft
+                }
+            }
+
+            Repeater {
+                model: root.shownInputDevices
+
+                delegate: DeviceAliasRow {
+                    required property var modelData
+
+                    deviceNode: modelData
+                    deviceType: "input"
+                    showHideButton: true
+
+                    onEditRequested: device => root.openRenameDialog(device, "input")
+
+                    onHideRequested: device => {
+                        root.persistHiddenInputDeviceNames([...root.hiddenInputDeviceNames, device.name]);
+                    }
+                }
+            }
+
+            SettingsRow {
+                visible: root.shownInputDevices.length === 0 && root.hiddenInputDevices.length === 0
+                body: StyledText {
+                    width: parent.width
+                    text: I18n.tr("No input devices found", "Audio settings empty state")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                    horizontalAlignment: Text.AlignHCenter
+                    topPadding: Theme.spacingM
+                }
+            }
+
+            SettingsRow {
+                visible: root.hiddenInputDevices.length > 0
                 body: Column {
                     width: parent.width
-                    spacing: Theme.spacingM
+                    spacing: 0
 
-                    StyledText {
+                    Item {
                         width: parent.width
-                        text: I18n.tr("Set custom names for your audio input devices", "Audio settings description")
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignLeft
-                    }
+                        height: 36
 
-                    Repeater {
-                        model: root.shownInputDevices
+                        Row {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.spacingS
 
-                        delegate: DeviceAliasRow {
-                            required property var modelData
+                            DIcon {
+                                name: "visibility_off"
+                                size: Theme.iconSizeMedium
+                                color: Theme.surfaceVariantText
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
 
-                            deviceNode: modelData
-                            deviceType: "input"
-                            showHideButton: true
-
-                            onEditRequested: device => root.openRenameDialog(device, "input")
-
-                            onHideRequested: device => {
-                                root.persistHiddenInputDeviceNames([...root.hiddenInputDeviceNames, device.name]);
+                            StyledText {
+                                text: I18n.tr("Hidden (%1)", "count of hidden audio devices").arg(root.hiddenInputDevices.length)
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.surfaceVariantText
+                                anchors.verticalCenter: parent.verticalCenter
                             }
                         }
-                    }
 
-                    StyledText {
-                        width: parent.width
-                        text: I18n.tr("No input devices found", "Audio settings empty state")
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
-                        horizontalAlignment: Text.AlignHCenter
-                        visible: root.shownInputDevices.length === 0 && root.hiddenInputDevices.length === 0
-                        topPadding: Theme.spacingM
+                        DIcon {
+                            name: root.showHiddenInputDevices ? "expand_less" : "expand_more"
+                            size: Theme.iconSizeMedium
+                            color: Theme.surfaceVariantText
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.showHiddenInputDevices = !root.showHiddenInputDevices
+                        }
                     }
 
                     Column {
                         width: parent.width
                         spacing: 0
-                        visible: root.hiddenInputDevices.length > 0
+                        visible: root.showHiddenInputDevices
 
-                        Item {
-                            width: parent.width
-                            height: 36
+                        Repeater {
+                            model: root.hiddenInputDevices
 
-                            Row {
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.spacingS
+                            delegate: DeviceAliasRow {
+                                required property var modelData
+                                paintBackground: false
+                                paddingH: 0
+                                deviceNode: modelData
+                                deviceType: "input"
+                                isHidden: true
+                                showHideButton: true
 
-                                DIcon {
-                                    name: "visibility_off"
-                                    size: Theme.iconSizeMedium
-                                    color: Theme.surfaceVariantText
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-
-                                StyledText {
-                                    text: I18n.tr("Hidden (%1)", "count of hidden audio devices").arg(root.hiddenInputDevices.length)
-                                    font.pixelSize: Theme.fontSizeSmall
-                                    color: Theme.surfaceVariantText
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                            }
-
-                            DIcon {
-                                name: root.showHiddenInputDevices ? "expand_less" : "expand_more"
-                                size: Theme.iconSizeMedium
-                                color: Theme.surfaceVariantText
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.showHiddenInputDevices = !root.showHiddenInputDevices
-                            }
-                        }
-
-                        Column {
-                            width: parent.width
-                            spacing: 0
-                            visible: root.showHiddenInputDevices
-
-                            Repeater {
-                                model: root.hiddenInputDevices
-
-                                delegate: DeviceAliasRow {
-                                    required property var modelData
-                                    deviceNode: modelData
-                                    deviceType: "input"
-                                    isHidden: true
-                                    showHideButton: true
-
-                                    onHideRequested: device => {
-                                        root.persistHiddenInputDeviceNames(root.hiddenInputDeviceNames.filter(n => n !== device.name));
-                                    }
+                                onHideRequested: device => {
+                                    root.persistHiddenInputDeviceNames(root.hiddenInputDeviceNames.filter(n => n !== device.name));
                                 }
                             }
                         }

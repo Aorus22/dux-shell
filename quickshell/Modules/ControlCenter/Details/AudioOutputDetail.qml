@@ -103,7 +103,7 @@ Item {
                             buttonSize: Theme.buttonHeightXS
                             iconSize: Theme.iconSizeMedium
                             iconName: "tune"
-                            iconColor: Theme.surfaceText
+                            iconColor: deviceRow.contentColor
                             tooltipText: I18n.tr("Port Selection", "audio output port selector button tooltip")
                             onClicked: root.showPortSelector(deviceRow.modelData)
                         }

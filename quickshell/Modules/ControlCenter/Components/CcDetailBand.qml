@@ -159,9 +159,20 @@ FocusScope {
         width: parent.width
         height: Math.max(0, parent.height - CcMetrics.gridGap * 2)
         radius: CcMetrics.cardRadius
-        color: CcMetrics.dialogColor
+        color: CcMetrics.detailCardColor
         border.width: CcMetrics.surfaceBorderWidth
         border.color: CcMetrics.surfaceBorderColor
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: parent.radius * 0.6
+            anchors.rightMargin: parent.radius * 0.6
+            height: 1
+            color: Theme.withAlpha("#ffffff", CcMetrics.isLight ? 0.35 : 0.14)
+            visible: CcMetrics.isTahoe
+        }
 
         Item {
             id: panel
@@ -225,6 +236,8 @@ FocusScope {
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
+                    anchors.leftMargin: CcMetrics.isTahoe ? CcMetrics.rowPaddingH : 0
+                    anchors.rightMargin: CcMetrics.isTahoe ? CcMetrics.rowPaddingH : 0
                     anchors.bottom: parent.bottom
                     height: DesignSystem.dividerWidth
                     color: CcMetrics.rowDividerColor

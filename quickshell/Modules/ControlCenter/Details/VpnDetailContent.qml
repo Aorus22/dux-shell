@@ -7,7 +7,9 @@ import qs.Modals.Common
 import qs.Modals.FileBrowser
 import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Widgets
+import qs.Modules.Settings.Widgets
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 
 Item {
@@ -139,7 +141,7 @@ Item {
                 id: vpnListView
                 anchors.fill: parent
                 visible: root.hasProfiles
-                spacing: Theme.groupedListGap
+                spacing: SettingsMetrics.groupGap
                 clip: true
 
                 model: ScriptModel {
@@ -154,8 +156,9 @@ Item {
                     width: vpnListView.width
                     profile: modelData
                     isExpanded: root.expandedUuid === modelData.uuid
-                    topRadius: index === 0 ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
-                    bottomRadius: index === vpnListView.count - 1 ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
+                    dividerBefore: CcMetrics.isTahoe && index > 0
+                    topRadius: CcMetrics.isTahoe ? (isActive ? DesignSystem.navItemRadius : 0) : (index === 0 ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
+                    bottomRadius: CcMetrics.isTahoe ? (isActive ? DesignSystem.navItemRadius : 0) : (index === vpnListView.count - 1 ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
                     onToggleExpand: {
                         if (root.expandedUuid === modelData.uuid) {
                             root.expandedUuid = "";

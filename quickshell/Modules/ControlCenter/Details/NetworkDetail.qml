@@ -8,7 +8,9 @@ import qs.Modals.Common
 import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Widgets
 import qs.Modules.Network
+import qs.Modules.Settings.Widgets
 import qs.Services
+import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../Common/QmlUtils.js" as QmlUtils
@@ -103,7 +105,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             buttonSize: CcMetrics.headerActionSize
             iconSize: CcMetrics.headerActionIconSize
-            iconColor: Theme.surfaceText
+            iconColor: CcMetrics.tileInactiveContent
             visible: root.wifiMode && NetworkService.wifiEnabled && !NetworkService.wifiToggling
             busy: NetworkService.isScanning
             onClicked: NetworkService.scanWifi()
@@ -309,7 +311,7 @@ Item {
 
         anchors.fill: parent
         clip: true
-        spacing: Theme.groupedListGap
+        spacing: SettingsMetrics.groupGap
         add: null
         displaced: null
         move: null
@@ -373,7 +375,7 @@ Item {
                             return I18n.tr("WiFi disabled", "hotspot unavailable status");
                         return NetworkService.hotspotSSID || I18n.tr("Ready", "hotspot ready status");
                     }
-                    subtitleColor: warnsWifiDrop ? Theme.warning : Theme.surfaceVariantText
+                    subtitleColor: warnsWifiDrop ? Theme.warning : supportingContentColor
 
                     DSpinner {
                         anchors.verticalCenter: parent.verticalCenter
@@ -456,7 +458,7 @@ Item {
                             iconSize: Theme.iconSizeMedium
                             iconName: "more_horiz"
                             Accessible.name: I18n.tr("Options")
-                            iconColor: Theme.surfaceText
+                            iconColor: wiredRow.contentColor
                             onClicked: root.openWiredMenu(wiredRow.modelData, wiredOptionsButton)
                         }
                     }
@@ -575,8 +577,9 @@ Item {
             readonly property bool sharesQrCode: modelData.secured && modelData.saved && !(modelData.enterprise || false)
 
             width: pageList.width
-            topRadius: index === 0 ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
-            bottomRadius: index === pageList.count - 1 ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
+            dividerBefore: CcMetrics.isTahoe && index > 0
+            topRadius: CcMetrics.isTahoe ? (isConnected ? DesignSystem.navItemRadius : 0) : (index === 0 ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
+            bottomRadius: CcMetrics.isTahoe ? (isConnected ? DesignSystem.navItemRadius : 0) : (index === pageList.count - 1 ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
             iconName: {
                 if (isConnecting)
                     return "";
@@ -599,7 +602,7 @@ Item {
                 parts.push(signalStrength + "%");
                 return parts.join(" • ");
             }
-            subtitleColor: isConnecting ? Theme.warning : Theme.surfaceVariantText
+            subtitleColor: isConnecting ? Theme.warning : supportingContentColor
             clickable: true
             onClicked: {
                 if (isConnected || NetworkService.isWifiConnecting)
@@ -628,7 +631,7 @@ Item {
                     iconSize: Theme.iconSizeMedium
                     iconName: "qr_code"
                     tooltipText: I18n.tr("Show QR Code")
-                    iconColor: Theme.surfaceText
+                    iconColor: wifiRow.contentColor
                     onClicked: PopoutService.showWifiQRCodeModal(wifiRow.modelData.ssid)
                 }
             }
@@ -646,7 +649,7 @@ Item {
                 iconSize: Theme.iconSizeMedium
                 iconName: "more_horiz"
                 Accessible.name: I18n.tr("Options")
-                iconColor: Theme.surfaceText
+                iconColor: wifiRow.contentColor
                 onClicked: root.openWifiMenu(wifiRow.modelData, wifiRow.isConnected, wifiRow.isConnecting, wifiOptionsButton)
             }
         }

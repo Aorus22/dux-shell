@@ -25,6 +25,8 @@ T.Control {
     property color subtitleColor: supportingContentColor
     property string iconName: ""
     property bool iconBox: false
+    property color iconBoxColor: Theme.withAlpha(iconColor, Theme.tonalTintAlpha)
+    property color iconBoxIconColor: iconColor
     property bool clickable: false
     property bool showChevron: false
     property string trailingBadge: ""
@@ -34,10 +36,13 @@ T.Control {
     property real paddingV: SettingsMetrics.rowPaddingV
     property color rowColor: SettingsMetrics.rowColor
     property bool active: false
-    property color selectedRowColor: SettingsMetrics.selectedRowColor
-    property color selectedContentColor: SettingsMetrics.selectedContentColor
+    property color selectedRowColor: SettingsMetrics.isTahoe ? Theme.macGlassControlFillStrong : SettingsMetrics.selectedRowColor
+    property color selectedContentColor: SettingsMetrics.isTahoe ? SettingsMetrics.contentTextColor : SettingsMetrics.selectedContentColor
+    property color selectedSubtitleColor: SettingsMetrics.isTahoe ? SettingsMetrics.mutedTextColor : selectedContentColor
+    property real borderWidth: inGroup ? SettingsMetrics.groupEdgeWidth : Theme.layerOutlineWidth
+    property color borderColor: SettingsMetrics.rowBorderColor
     readonly property color contentColor: active ? selectedContentColor : SettingsMetrics.contentTextColor
-    readonly property color supportingContentColor: active ? selectedContentColor : SettingsMetrics.mutedTextColor
+    readonly property color supportingContentColor: active ? selectedSubtitleColor : SettingsMetrics.mutedTextColor
     property color iconColor: active ? Theme.accentOnSelectedContainer : Theme.primary
     property color titleColor: contentColor
 
@@ -145,14 +150,14 @@ T.Control {
         anchors.fill: parent
         visible: root.paintBackground
         color: root.active ? root.selectedRowColor : root.highlighted ? Theme.blend(root.rowColor, Theme.primary, SettingsMetrics.highlightBlend) : root.rowColor
-        border.width: root.inGroup ? SettingsMetrics.groupEdgeWidth : Theme.layerOutlineWidth
-        border.color: SettingsMetrics.rowBorderColor
+        border.width: root.borderWidth
+        border.color: root.borderColor
 
         Rectangle {
             x: SettingsMetrics.groupDividerInsetLeft
             width: Math.max(0, parent.width - SettingsMetrics.groupDividerInsetLeft - SettingsMetrics.groupDividerInsetRight)
             height: Theme.dividerWidth
-            visible: SettingsMetrics.continuousGroups && root.dividerBefore
+            visible: SettingsMetrics.continuousGroups && root.dividerBefore && !(SettingsMetrics.isTahoe && root.active)
             color: SettingsMetrics.groupDividerColor
         }
         topLeftRadius: root.topRadius
@@ -287,14 +292,14 @@ T.Control {
                     width: root.iconBox ? SettingsMetrics.heroLeadingSize : Theme.iconSize
                     height: width
                     radius: Theme.fullRadius(width, height)
-                    color: root.iconBox ? Theme.withAlpha(root.iconColor, Theme.tonalTintAlpha) : "transparent"
+                    color: root.iconBox ? root.iconBoxColor : "transparent"
                     visible: root.iconName !== ""
 
                     DIcon {
                         anchors.centerIn: parent
                         name: root.iconName
                         size: root.iconBox ? Theme.iconSizeMedium : Theme.iconSize
-                        color: root.iconColor
+                        color: root.iconBox ? root.iconBoxIconColor : root.iconColor
                     }
                 }
             }

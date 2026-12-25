@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Common
 import qs.Modules.ControlCenter
+import qs.Modules.Settings.Widgets
 import qs.DCommon.Design
 import qs.DCommon.Widgets
 import "../utils/widgets.js" as WidgetUtils
@@ -89,7 +90,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            spacing: Theme.groupedListGap
+            spacing: SettingsMetrics.groupGap
             clip: true
             model: root.matches
 
@@ -98,12 +99,13 @@ Rectangle {
                 required property int index
 
                 width: widgetList.width
+                dividerBefore: CcMetrics.isTahoe && index > 0
                 iconName: modelData.icon
                 title: modelData.text
                 subtitle: modelData.description ?? ""
                 clickable: true
-                topRadius: index === 0 ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
-                bottomRadius: index === widgetList.count - 1 ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
+                topRadius: CcMetrics.isTahoe ? 0 : (index === 0 ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
+                bottomRadius: CcMetrics.isTahoe ? 0 : (index === widgetList.count - 1 ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius)
                 onClicked: root.chosen(modelData.id)
 
                 DIcon {

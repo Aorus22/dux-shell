@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Wayland
 import qs.Common
+import qs.DCommon.Design
 import qs.Modals.Common
 import qs.Services
 
@@ -20,8 +21,8 @@ DModal {
     }
 
     layerNamespace: "dms:polkit-auth-surface"
-    modalWidth: Math.min(Theme.dialogMaxWidth, screenWidth - Theme.spacingXL * 2)
-    modalHeight: Math.min(screenHeight - Theme.spacingXL * 2, Math.max(220, contentLoader?.item?.implicitHeight ?? 0))
+    modalWidth: Math.min(DesignSystem.tahoe ? 336 : Theme.dialogMaxWidth, screenWidth - Theme.spacingXL * 2)
+    modalHeight: Math.min(screenHeight - Theme.spacingXL * 2, Math.max(DesignSystem.tahoe ? 180 : 220, contentLoader?.item?.implicitHeight ?? 0))
     closeOnEscapeKey: false
     closeOnBackgroundClick: false
     allowStacking: true

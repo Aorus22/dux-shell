@@ -279,7 +279,7 @@ Item {
                                 parts.push(modelData.signalStrength + "%");
                             return parts.join(" • ");
                         }
-                        subtitleColor: isConnecting ? Theme.warning : Theme.surfaceVariantText
+                        subtitleColor: isConnecting ? Theme.warning : supportingContentColor
                         clickable: true
                         onClicked: {
                             if (isConnected) {
@@ -302,7 +302,7 @@ Item {
                             iconSize: Theme.iconSizeMedium
                             iconName: "more_horiz"
                             Accessible.name: I18n.tr("Options")
-                            iconColor: Theme.surfaceText
+                            iconColor: pairedRow.contentColor
                             onClicked: root.openDeviceMenu(pairedRow.modelData, optionsButton)
                         }
                     }

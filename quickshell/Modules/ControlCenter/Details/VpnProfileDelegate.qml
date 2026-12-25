@@ -71,7 +71,7 @@ CcListRow {
     active: isActive
     title: profile?.name ?? ""
     subtitle: isConnecting ? I18n.tr("Connecting...") : (hasError ? DMSNetworkService.vpnError : VPNService.getVpnTypeFromProfile(profile))
-    subtitleColor: isConnecting ? Theme.warning : (hasError ? Theme.error : Theme.surfaceVariantText)
+    subtitleColor: isConnecting ? Theme.warning : (hasError ? Theme.error : supportingContentColor)
     enabled: !(DMSNetworkService.isBusy && !isConnecting)
     clickable: true
     onClicked: DMSNetworkService.toggle(profile.uuid)
@@ -103,7 +103,7 @@ CcListRow {
         iconSize: Theme.iconSizeMedium
         iconName: root.isExpanded ? "expand_less" : "expand_more"
         Accessible.name: root.isExpanded ? I18n.tr("Collapse") : I18n.tr("Expand")
-        iconColor: Theme.surfaceText
+        iconColor: root.contentColor
         onClicked: root.toggleExpand()
     }
 

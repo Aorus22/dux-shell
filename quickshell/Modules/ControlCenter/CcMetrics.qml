@@ -166,6 +166,10 @@ Singleton {
     readonly property int overlayZ: 10000
     readonly property real popupEnterScale: 0.92
     readonly property color dialogColor: isTahoe ? Theme.macGlassContentPaneColor : (isMaterial ? Theme.foregroundColor(Theme.hostSurface) : DesignSystem.popupBg)
+    readonly property color detailCardColor: isTahoe ? tileInactiveColor : dialogColor
+    readonly property color listActiveBg: isTahoe ? Theme.macGlassControlFillStrong : (isAdwaita || isPaper ? DesignSystem.selectedFill : Theme.selectedContainer)
+    readonly property color listActiveText: isTahoe ? Theme.macGlassTextColor : (isAdwaita || isPaper ? DesignSystem.textColor : Theme.onSelectedContainer)
+    readonly property color listActiveMuted: isTahoe ? Theme.withAlpha(Theme.macGlassTextColor, isLight ? 0.68 : 0.72) : (isAdwaita || isPaper ? DesignSystem.textMuted : Theme.onSelectedContainer)
     readonly property bool hideCoveredContent: BlurService.enabled && Theme.connectedSurfaceBlurEnabled && dialogColor.a < 1
 
     readonly property color tileActiveColor: {

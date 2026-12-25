@@ -35,10 +35,14 @@ DFloatingWindow {
             contentLoader.item.focusPasswordField();
     }
 
+    readonly property bool isTahoe: DesignSystem.tahoe
+
     objectName: "polkitAuthModal"
-    surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
+    surfaceColor: SettingsData.blurEnabled && !DesignSystem.adwaita && !DesignSystem.paper
+        ? (Theme.clearGlassSurfaceActive ? Theme.floatingWindowSurface : Theme.withAlpha(DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg, SettingsData.glassWindowOpacity ?? 0.80))
+        : (DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg)
     title: I18n.tr("Authentication", "noun, polkit dialog title and settings section title")
-    minimumSize: Qt.size(Theme.dialogMaxWidth, Math.min((screen?.height ?? 1080) - Theme.spacingXL * 2, Math.max(220, contentLoader.item?.implicitHeight ?? 0)))
+    minimumSize: Qt.size(isTahoe ? 336 : Theme.dialogMaxWidth, Math.min((screen?.height ?? 1080) - Theme.spacingXL * 2, Math.max(isTahoe ? 180 : 220, contentLoader.item?.implicitHeight ?? 0)))
     maximumSize: minimumSize
     implicitWidth: minimumSize.width
     implicitHeight: minimumSize.height
@@ -86,5 +90,6 @@ DFloatingWindow {
     FloatingWindowControls {
         id: authWindowControls
         targetWindow: root
+        forceClientDecorations: root.isTahoe
     }
 }
