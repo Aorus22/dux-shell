@@ -20,8 +20,25 @@ Item {
     readonly property string title: I18n.tr("Audio Output")
     readonly property var pinnedOutputs: QmlUtils.normalizePinList((CacheData.audioOutputDevicePins || {})["preferredOutput"])
 
-    readonly property Item headerActions: CcSettingsButton {
-        settingsTab: "audio"
+    readonly property Item headerActions: Row {
+        spacing: Theme.spacingS
+
+        DButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: SessionService.systemctlCommandAvailable && !AudioService.freebsdAudio
+            enabled: !AudioService.audioSystemRestarting
+            buttonHeight: Theme.buttonHeightXS
+            iconName: "restart_alt"
+            iconSize: Theme.iconSizeSmall
+            text: AudioService.audioSystemRestarting ? I18n.tr("Restarting audio system...", "Loading overlay while WirePlumber restarts") : I18n.tr("Restart")
+            variant: "tonal"
+            onClicked: AudioService.restartAudioSystem()
+        }
+
+        CcSettingsButton {
+            anchors.verticalCenter: parent.verticalCenter
+            settingsTab: "audio"
+        }
     }
 
     signal showPortSelector(var node)

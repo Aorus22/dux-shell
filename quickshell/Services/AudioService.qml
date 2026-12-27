@@ -136,6 +136,7 @@ Singleton {
     property var deviceAliases: ({})
     property string wireplumberConfigPath: Paths.strip(StandardPaths.writableLocation(StandardPaths.ConfigLocation)) + "/wireplumber/wireplumber.conf.d/51-dms-audio-aliases.conf"
     property bool wireplumberReloading: false
+    property bool audioSystemRestarting: false
 
     property var sinkPorts: ({})
     property var cards: []
@@ -942,6 +943,38 @@ EOFCONFIG
                 wireplumberReloadCompleted(false);
             }
         }, 5000);
+    }
+
+    function restartAudioSystem() {
+        if (freebsdAudio || audioSystemRestarting)
+            return;
+
+        audioSystemRestarting = true;
+
+        // Bluetooth sinks often stay gone after the restart until the device reconnects
+        const script = `macs=$(timeout 3 bluetoothctl devices Connected 2>/dev/null | cut -d' ' -f2)
+systemctl --user restart pipewire.service pipewire-pulse.service wireplumber.service 2>&1 || exit 1
+[ -n "$macs" ] || exit 0
+sleep 4
+for mac in $macs; do
+    timeout 3 bluetoothctl info "$mac" | grep -q "UUID: Audio Sink" || continue
+    id=$(echo "$mac" | tr : _)
+    timeout 3 pactl list sinks short | tr : _ | grep -qF "bluez_output.$id" && continue
+    timeout 5 bluetoothctl disconnect "$mac"
+    timeout 15 bluetoothctl connect "$mac"
+done
+exit 0`;
+
+        Proc.runCommand("restartAudioSystem", ["sh", "-c", script], (output, exitCode) => {
+            audioSystemRestarting = false;
+
+            if (exitCode === 0) {
+                ToastService.showInfo(I18n.tr("Audio system restarted"));
+                return;
+            }
+            log.error("Failed to restart audio system:", output);
+            ToastService.showError(I18n.tr("Failed to restart audio system"), output);
+        }, 0, 60000);
     }
 
     function loadDeviceAliases() {

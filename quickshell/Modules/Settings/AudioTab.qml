@@ -1,15 +1,13 @@
 import QtQuick
+import Quickshell
 import qs.Common
 import qs.Modals.Common
 import qs.Services
 import qs.DCommon.Widgets
 import qs.Modules.Settings.Widgets
-import qs.Modules.ControlCenter.Widgets
 
 Item {
     id: root
-
-    readonly property var log: Log.scoped("AudioTab")
 
     LayoutMirroring.enabled: I18n.isRtl
     LayoutMirroring.childrenInherit: true
@@ -20,17 +18,51 @@ Item {
     property var editingDevice: null
     property string editingDeviceType: ""
     property bool isReloadingAudio: false
-    property var hiddenOutputDeviceNames: SessionData.hiddenOutputDeviceNames ?? []
-    property var hiddenInputDeviceNames: SessionData.hiddenInputDeviceNames ?? []
-    // Hidden names persist for absent devices (unplugged, card disabled), so count only the present ones
-    readonly property var shownOutputDevices: outputDevices.filter(d => !hiddenOutputDeviceNames.includes(d.name))
-    readonly property var hiddenOutputDevices: outputDevices.filter(d => hiddenOutputDeviceNames.includes(d.name))
-    readonly property var shownInputDevices: inputDevices.filter(d => !hiddenInputDeviceNames.includes(d.name))
-    readonly property var hiddenInputDevices: inputDevices.filter(d => hiddenInputDeviceNames.includes(d.name))
-    property bool showHiddenOutputDevices: false
     property bool showDisabledOutputCards: false
     property var deviceSetKey: null
-    property bool showHiddenInputDevices: false
+
+    readonly property var playbackStreams: AudioService.pipewireNodes.filter(node => node.audio && node.isSink && node.isStream && !AudioService.isOwnStream(node))
+    // One app can open several identical streams (a Meet tab opens two), so they share a row
+    readonly property var playbackGroups: {
+        const seen = new Set();
+        return playbackStreams.filter(node => {
+            const key = streamKey(node);
+            return !seen.has(key) && seen.add(key);
+        });
+    }
+
+    // Flatpak provides a portal app id, regular apps only provide application.name
+    function streamAppId(node) {
+        const props = node?.properties ?? {};
+        return props["pipewire.access.portal.app_id"] || props["application.name"] || "";
+    }
+
+    function streamKey(node) {
+        return [streamAppId(node), AudioService.displayName(node), node?.properties?.["media.name"] || ""].join("\n");
+    }
+
+    function volumeOf(node) {
+        return Math.round((node?.audio?.volume ?? 0) * 100);
+    }
+
+    function setVolume(nodes, percent) {
+        SessionData.suppressOSDTemporarily();
+        for (const node of nodes) {
+            if (!node?.audio)
+                continue;
+            node.audio.volume = percent / 100;
+            if (percent > 0 && node.audio.muted)
+                node.audio.muted = false;
+        }
+    }
+
+    function setMuted(nodes, muted) {
+        SessionData.suppressOSDTemporarily();
+        for (const node of nodes) {
+            if (node?.audio)
+                node.audio.muted = muted;
+        }
+    }
 
     function openRenameDialog(device, type) {
         editingDevice = device;
@@ -58,55 +90,14 @@ Item {
         renameDialog.hide();
     }
 
-    function persistHiddenOutputDeviceNames(deviceNames) {
-        const uniqueNames = [...new Set(deviceNames)];
-        hiddenOutputDeviceNames = uniqueNames;
-        SessionData.setHiddenOutputDeviceNames(uniqueNames);
-    }
-
-    function persistHiddenInputDeviceNames(deviceNames) {
-        const uniqueNames = [...new Set(deviceNames)];
-        hiddenInputDeviceNames = uniqueNames;
-        SessionData.setHiddenInputDeviceNames(uniqueNames);
-    }
-
     function updateDeviceList() {
-        const allNodes = AudioService.allNodes;
-
-        // Sort devices: active first, then alphabetically by name
-        const sortDevices = (a, b) => {
-            if (a === AudioService.sink && b !== AudioService.sink)
-                return -1;
-            if (b === AudioService.sink && a !== AudioService.sink)
-                return 1;
-            const nameA = AudioService.displayName(a).toLowerCase();
-            const nameB = AudioService.displayName(b).toLowerCase();
-            return nameA.localeCompare(nameB);
-        };
-
-        const outputs = allNodes.filter(node => {
-            return node.audio && node.isSink && (SettingsData.audioShowStreamDevices || !node.isStream);
-        });
-        outputDevices = outputs.sort(sortDevices);
-
-        const inputs = allNodes.filter(node => {
-            return node.audio && !node.isSink && (SettingsData.audioShowStreamDevices || !node.isStream);
-        });
-
-        const sortInputs = (a, b) => {
-            if (a === AudioService.source && b !== AudioService.source)
-                return -1;
-            if (b === AudioService.source && a !== AudioService.source)
-                return 1;
-            const nameA = AudioService.displayName(a).toLowerCase();
-            const nameB = AudioService.displayName(b).toLowerCase();
-            return nameA.localeCompare(nameB);
-        };
-
-        inputDevices = inputs.sort(sortInputs);
+        const devices = AudioService.allNodes.filter(node => node.audio && (SettingsData.audioShowStreamDevices || !node.isStream));
+        const byName = (a, b) => AudioService.displayName(a).toLowerCase().localeCompare(AudioService.displayName(b).toLowerCase());
+        outputDevices = devices.filter(node => node.isSink).sort(byName);
+        inputDevices = devices.filter(node => !node.isSink).sort(byName);
 
         // deviceRevision also bumps on app streams, so re-read cards only when the device set changes
-        const key = outputs.concat(inputs).filter(node => !node.isStream).map(node => node.name).sort().join("\n");
+        const key = devices.filter(node => !node.isStream).map(node => node.name).sort().join("\n");
         if (key === deviceSetKey)
             return;
         deviceSetKey = key;
@@ -116,8 +107,6 @@ Item {
     Component.onCompleted: {
         AudioService.addRef();
         AudioService.queryMonoSetting(() => {});
-        hiddenOutputDeviceNames = SessionData.hiddenOutputDeviceNames ?? [];
-        hiddenInputDeviceNames = SessionData.hiddenInputDeviceNames ?? [];
         updateDeviceList();
     }
     Component.onDestruction: AudioService.removeRef()
@@ -168,196 +157,71 @@ Item {
 
     SettingsPage {
         id: mainColumn
-        // [patch lokal] per-app volume di Settings
+
         SettingsCard {
-            id: perAppVolumeCard
-
             tab: "audio"
-            tags: ["audio", "application", "playback", "mixer", "volume", "system"]
-            title: I18n.tr("Per-app volume")
-            settingKey: "audioAppVolumes"
-            iconName: "graphic_eq"
+            tags: ["audio", "device", "output", "speaker"]
+            title: I18n.tr("Output devices")
+            settingKey: "audioOutputDevices"
+            iconName: "volume_up"
 
-            property real systemVolume: Math.round(AudioService.notificationsVolume * 100)
-
-            // App id for the icon: flatpak provides a portal app id, regular
-            // apps only provide application.name.
-            function streamAppId(node) {
-                const props = node?.properties ?? {};
-                return props["pipewire.access.portal.app_id"]
-                    || props["application.name"] || "";
-            }
-
-            function streamIcon(node) {
-                const appId = streamAppId(node);
-                return appId !== "" ? DesktopService.resolveIconPath(appId) : "";
-            }
-
-            StyledText {
-                width: parent.width - Theme.spacingM * 2
-                x: Theme.spacingM
-                text: I18n.tr("Volume for each application that is playing audio")
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceVariantText
-                wrapMode: Text.WordWrap
-                horizontalAlignment: Text.AlignLeft
-            }
-
-            // System sounds (screenshot, notification, volume feedback) are
-            // always shown instead of waiting for transient QtMultimedia streams.
-            Column {
-                width: parent.width
-                spacing: Theme.spacingS
-
-                Item {
-                    width: parent.width
-                    height: Math.max(Theme.iconSize, systemTitles.implicitHeight)
-
-                    Image {
-                        id: systemIcon
-                        width: Theme.iconSize
-                        height: Theme.iconSize
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        source: Paths.themedIconPath("audio-volume-high")
-                        sourceSize.width: Theme.iconSize
-                        sourceSize.height: Theme.iconSize
-                        fillMode: Image.PreserveAspectFit
-                    }
-
-                    Column {
-                        id: systemTitles
-                        anchors.left: systemIcon.right
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.spacingXXS
-
-                        StyledText {
-                            width: parent.width
-                            text: I18n.tr("System")
-                            font.pixelSize: Theme.fontSizeMedium
-                            font.weight: SettingsMetrics.isTahoe ? Font.Medium : Theme.fontWeightMedium
-                            color: SettingsMetrics.contentTextColor
-                            elide: Text.ElideRight
-                            horizontalAlignment: Text.AlignLeft
-                        }
-
-                        StyledText {
-                            width: parent.width
-                            text: I18n.tr("Screenshot, notification and volume sounds")
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: SettingsMetrics.mutedTextColor
-                            elide: Text.ElideRight
-                            horizontalAlignment: Text.AlignLeft
-                        }
-                    }
+            SettingsVolumeRow {
+                title: I18n.tr("Volume")
+                glyph: AudioService.volumeIconName(AudioService.sink)
+                visible: !!AudioService.sink?.audio
+                maximum: AudioService.sinkMaxVolume
+                volume: root.volumeOf(AudioService.sink)
+                muted: AudioService.sink?.audio?.muted ?? false
+                onVolumeMoved: newValue => {
+                    root.setVolume([AudioService.sink], newValue);
+                    AudioService.playVolumeChangeSoundIfEnabled();
                 }
-
-                Item {
-                    width: parent.width
-                    height: systemSlider.height
-
-                    DSlider {
-                        id: systemSlider
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        minimum: 0
-                        maximum: 100
-                        step: 1
-                        showValue: true
-                        upDownKeysStep: false
-                        onSliderValueChanged: newValue => {
-                            perAppVolumeCard.systemVolume = newValue;
-                            AudioService.notificationsVolume = newValue / 100;
-                            CacheData.set("systemSoundVolume", newValue / 100);
-                        }
-                    }
-
-                    Binding {
-                        target: systemSlider
-                        property: "value"
-                        value: perAppVolumeCard.systemVolume
-                        when: !systemSlider.isDragging
-                    }
-                }
+                onMuteToggled: root.setMuted([AudioService.sink], !muted)
             }
 
-            StyledText {
-                width: parent.width - Theme.spacingM * 2
-                x: Theme.spacingM
-                visible: playbackRepeater.count === 0
-                text: I18n.tr("No other application is playing audio")
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceVariantText
-                horizontalAlignment: Text.AlignLeft
+            AudioDeviceList {
+                devices: root.outputDevices
+                onRenameRequested: device => root.openRenameDialog(device, "output")
+                onDisableRequested: card => root.confirmDisableCard(card)
+            }
+
+            SettingsRow {
+                visible: AudioService.disabledOutputCards.length > 0
+                clickable: true
+                title: I18n.tr("Disabled (%1)", "count of disabled audio output cards").arg(AudioService.disabledOutputCards.length)
+                titleColor: SettingsMetrics.mutedTextColor
+                onClicked: root.showDisabledOutputCards = !root.showDisabledOutputCards
+
+                DIcon {
+                    anchors.verticalCenter: parent?.verticalCenter
+                    name: root.showDisabledOutputCards ? "expand_less" : "expand_more"
+                    size: Theme.iconSizeMedium
+                    color: SettingsMetrics.mutedTextColor
+                }
             }
 
             Repeater {
-                id: playbackRepeater
-                // DMS's own sound stream is handled by the "System" row above.
-                model: AudioService.pipewireNodes.filter(node => node.audio && node.isSink && node.isStream && !AudioService.isOwnStream(node))
+                model: root.showDisabledOutputCards ? AudioService.disabledOutputCards : []
 
-                delegate: Column {
+                delegate: SettingsRow {
                     required property var modelData
-                    width: parent?.width ?? 0
-                    spacing: 0
 
-                    Item {
-                        width: parent.width
-                        height: Math.max(Theme.iconSize, streamTitles.implicitHeight) + Theme.spacingS
+                    title: modelData.cardDescription
+                    singleLineTitle: true
+                    iconName: "speaker"
+                    iconBox: true
+                    iconBoxColor: SettingsMetrics.controlColor
+                    iconBoxIconColor: SettingsMetrics.mutedTextColor
 
-                        Image {
-                            id: streamIcon
-                            width: Theme.iconSize
-                            height: Theme.iconSize
-                            anchors.left: parent.left
-                            anchors.leftMargin: Theme.spacingM
-                            anchors.verticalCenter: parent.verticalCenter
-                            source: perAppVolumeCard.streamIcon(modelData)
-                            sourceSize.width: Theme.iconSize
-                            sourceSize.height: Theme.iconSize
-                            fillMode: Image.PreserveAspectFit
-                            visible: source != ""
-                        }
-
-                        Column {
-                            id: streamTitles
-                            anchors.left: streamIcon.right
-                            anchors.leftMargin: Theme.spacingS
-                            anchors.right: parent.right
-                            anchors.rightMargin: Theme.spacingM
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 0
-
-                            StyledText {
-                                width: parent.width
-                                text: AudioService.displayName(modelData)
-                                font.pixelSize: Theme.fontSizeMedium
-                                font.weight: SettingsMetrics.isTahoe ? Font.Medium : Theme.fontWeightMedium
-                                color: SettingsMetrics.contentTextColor
-                                elide: Text.ElideRight
-                                horizontalAlignment: Text.AlignLeft
-                            }
-
-                            StyledText {
-                                width: parent.width
-                                visible: text !== ""
-                                text: modelData?.properties?.["media.name"] || ""
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceVariantText
-                                elide: Text.ElideRight
-                                horizontalAlignment: Text.AlignLeft
-                            }
-                        }
-                    }
-
-                    AudioSliderRow {
-                        width: parent.width
-                        node: modelData
-                        sliderLabel: AudioService.displayName(modelData)
-                        playFeedback: true
+                    DButton {
+                        anchors.verticalCenter: parent?.verticalCenter
+                        buttonHeight: Theme.buttonHeightXS
+                        variant: "tonal"
+                        text: I18n.tr("Enable", "audio settings button that turns a disabled sound card back on")
+                        onClicked: AudioService.setCardProfile(modelData.cardName, modelData.profile, (ok, message) => {
+                            if (!ok)
+                                ToastService.showToast(message, ToastService.levelError);
+                        })
                     }
                 }
             }
@@ -365,14 +229,84 @@ Item {
 
         SettingsCard {
             tab: "audio"
-            tags: ["audio", "accessibility", "mono"]
-            title: I18n.tr("Mono Audio", "Audio settings: mono audio toggle")
-            settingKey: "audioMono"
-            iconName: "a11y"
+            tags: ["audio", "device", "input", "microphone"]
+            title: I18n.tr("Input devices")
+            settingKey: "audioInputDevices"
+            iconName: "mic"
+
+            SettingsVolumeRow {
+                title: I18n.tr("Volume")
+                glyph: muted ? "mic_off" : "mic"
+                visible: !!AudioService.source?.audio
+                volume: root.volumeOf(AudioService.source)
+                muted: AudioService.source?.audio?.muted ?? false
+                onVolumeMoved: newValue => root.setVolume([AudioService.source], newValue)
+                onMuteToggled: root.setMuted([AudioService.source], !muted)
+            }
+
+            AudioDeviceList {
+                isInput: true
+                devices: root.inputDevices
+                onRenameRequested: device => root.openRenameDialog(device, "input")
+            }
+        }
+
+        // [patch lokal] per-app volume di Settings
+        SettingsCard {
+            tab: "audio"
+            tags: ["audio", "application", "playback", "mixer", "volume", "system"]
+            title: I18n.tr("Per-app volume")
+            settingKey: "audioAppVolumes"
+            iconName: "graphic_eq"
+
+            // Always shown: system sounds only open a stream while one is playing
+            SettingsVolumeRow {
+                title: I18n.tr("System sounds")
+                glyph: "notifications"
+                canMute: false
+                volume: Math.round(AudioService.notificationsVolume * 100)
+                onVolumeMoved: newValue => {
+                    AudioService.notificationsVolume = newValue / 100;
+                    CacheData.set("systemSoundVolume", newValue / 100);
+                }
+            }
+
+            Repeater {
+                model: ScriptModel {
+                    values: root.playbackGroups
+                }
+
+                delegate: SettingsVolumeRow {
+                    required property var modelData
+                    readonly property var streams: root.playbackStreams.filter(node => root.streamKey(node) === root.streamKey(modelData))
+                    readonly property string mediaName: modelData?.properties?.["media.name"] || ""
+                    readonly property string appId: root.streamAppId(modelData)
+
+                    title: AudioService.displayName(modelData)
+                    subtitle: mediaName !== title ? mediaName : ""
+                    glyph: muted ? "volume_off" : "graphic_eq"
+                    imageSource: appId !== "" ? DesktopService.resolveIconPath(appId) : ""
+                    volume: root.volumeOf(modelData)
+                    muted: streams.length > 0 && streams.every(node => node.audio?.muted)
+                    onVolumeMoved: newValue => {
+                        root.setVolume(streams, newValue);
+                        AudioService.playVolumeChangeSoundIfEnabled();
+                    }
+                    onMuteToggled: root.setMuted(streams, !muted)
+                }
+            }
+        }
+
+        SettingsCard {
+            tab: "audio"
+            tags: ["audio", "advanced"]
+            title: I18n.tr("Advanced")
+            settingKey: "audioAdvanced"
+            iconName: "tune"
 
             SettingsToggleRow {
                 tab: "audio"
-                tags: ["audio", "mono"]
+                tags: ["audio", "accessibility", "mono"]
                 settingKey: "audioMono"
                 text: I18n.tr("Mono Audio", "Audio settings: mono audio toggle")
                 description: I18n.tr("Mix all stereo content into a single channel", "Audio settings mono description")
@@ -387,14 +321,6 @@ Item {
                     });
                 }
             }
-        }
-
-        SettingsCard {
-            tab: "audio"
-            tags: ["audio", "device", "output", "speaker"]
-            title: I18n.tr("Output devices")
-            settingKey: "audioOutputDevices"
-            iconName: "volume_up"
 
             SettingsToggleRow {
                 tab: "audio"
@@ -406,373 +332,17 @@ Item {
             }
 
             SettingsRow {
-                body: StyledText {
-                    width: parent.width
-                    text: I18n.tr("Set custom names for your audio output devices", "Audio settings description")
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceVariantText
-                    wrapMode: Text.WordWrap
-                    horizontalAlignment: Text.AlignLeft
-                }
-            }
+                visible: SessionService.systemctlCommandAvailable && !AudioService.freebsdAudio
+                title: I18n.tr("Restart audio system", "audio settings row, restarts PipeWire and WirePlumber")
+                subtitle: I18n.tr("Use when devices stop switching. Sound and microphone cut out briefly.", "audio settings row description for restarting the audio system")
 
-            Repeater {
-                model: root.shownOutputDevices
-
-                delegate: Column {
-                    required property var modelData
-                    width: parent?.width ?? 0
-                    spacing: 0
-
-                    DeviceAliasRow {
-                        id: outputRow
-
-                        readonly property var card: AudioService.cardForSink(modelData)
-
-                        paintBackground: false
-                        paddingH: 0
-                        paddingV: 0
-                        minHeight: Theme.iconSize + Theme.spacingM
-                        deviceNode: modelData
-                        deviceType: "output"
-                        showHideButton: true
-
-                        onEditRequested: device => root.openRenameDialog(device, "output")
-
-                        onHideRequested: device => {
-                            root.persistHiddenOutputDeviceNames([...root.hiddenOutputDeviceNames, device.name]);
-                        }
-
-                        DActionButton {
-                            visible: outputRow.card !== null
-                            iconName: "power_settings_new"
-                            iconSize: Theme.iconSizeMedium
-                            iconColor: Theme.error
-                            tooltipText: I18n.tr("Disable card", "audio settings button that turns a sound card off")
-                            onClicked: root.confirmDisableCard(outputRow.card)
-                        }
-                    }
-
-                    Item {
-                        width: parent.width
-                        height: maxVolSlider.height
-
-                        StyledText {
-                            id: maxVolLabel
-                            text: I18n.tr("Max volume") + " · " + maxVolSlider.value + "%"
-                            anchors.left: parent.left
-                            anchors.leftMargin: Theme.iconSize + Theme.spacingL
-                            anchors.verticalCenter: parent.verticalCenter
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: SettingsMetrics.mutedTextColor
-                            horizontalAlignment: Text.AlignLeft
-                        }
-
-                        DSlider {
-                            id: maxVolSlider
-                            upDownKeysStep: false
-                            anchors.left: maxVolLabel.right
-                            anchors.leftMargin: Theme.spacingS
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            minimum: 100
-                            maximum: 200
-                            step: 5
-                            showValue: true
-                            wheelEnabled: false
-                            centerMinimum: true
-                            onSliderValueChanged: newValue => {
-                                SessionData.setDeviceMaxVolume(modelData.name, newValue);
-                            }
-                        }
-
-                        Binding {
-                            target: maxVolSlider
-                            property: "value"
-                            value: SessionData.deviceMaxVolumes[modelData.name] ?? 100
-                            when: !maxVolSlider.isDragging
-                        }
-                    }
-                }
-            }
-
-            SettingsRow {
-                visible: root.shownOutputDevices.length === 0 && root.hiddenOutputDevices.length === 0 && AudioService.disabledOutputCards.length === 0
-                body: StyledText {
-                    width: parent.width
-                    text: I18n.tr("No output devices found", "Audio settings empty state")
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceVariantText
-                    horizontalAlignment: Text.AlignHCenter
-                    topPadding: Theme.spacingM
-                }
-            }
-
-            SettingsRow {
-                visible: root.hiddenOutputDevices.length > 0
-                body: Column {
-                    width: parent.width
-                    spacing: 0
-
-                    Item {
-                        width: parent.width
-                        height: 36
-
-                        Row {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.spacingS
-
-                            DIcon {
-                                name: "visibility_off"
-                                size: Theme.iconSizeMedium
-                                color: Theme.surfaceVariantText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            StyledText {
-                                text: I18n.tr("Hidden (%1)", "count of hidden audio devices").arg(root.hiddenOutputDevices.length)
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceVariantText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        DIcon {
-                            name: root.showHiddenOutputDevices ? "expand_less" : "expand_more"
-                            size: Theme.iconSizeMedium
-                            color: Theme.surfaceVariantText
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.showHiddenOutputDevices = !root.showHiddenOutputDevices
-                        }
-                    }
-
-                    Column {
-                        width: parent.width
-                        spacing: 0
-                        visible: root.showHiddenOutputDevices
-
-                        Repeater {
-                            model: root.hiddenOutputDevices
-
-                            delegate: DeviceAliasRow {
-                                required property var modelData
-                                paintBackground: false
-                                paddingH: 0
-                                deviceNode: modelData
-                                deviceType: "output"
-                                isHidden: true
-                                showHideButton: true
-
-                                onHideRequested: device => {
-                                    root.persistHiddenOutputDeviceNames(root.hiddenOutputDeviceNames.filter(n => n !== device.name));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            SettingsRow {
-                visible: AudioService.disabledOutputCards.length > 0
-                body: Column {
-                    width: parent.width
-                    spacing: 0
-
-                    Item {
-                        width: parent.width
-                        height: 36
-
-                        Row {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.spacingS
-
-                            DIcon {
-                                name: "power_off"
-                                size: Theme.iconSizeMedium
-                                color: Theme.surfaceVariantText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            StyledText {
-                                text: I18n.tr("Disabled (%1)", "count of disabled audio output cards").arg(AudioService.disabledOutputCards.length)
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceVariantText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        DIcon {
-                            name: root.showDisabledOutputCards ? "expand_less" : "expand_more"
-                            size: Theme.iconSizeMedium
-                            color: Theme.surfaceVariantText
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.showDisabledOutputCards = !root.showDisabledOutputCards
-                        }
-                    }
-
-                    Column {
-                        width: parent.width
-                        spacing: 0
-                        visible: root.showDisabledOutputCards
-
-                        Repeater {
-                            model: AudioService.disabledOutputCards
-
-                            delegate: SettingsRow {
-                                required property var modelData
-
-                                paintBackground: false
-                                paddingH: 0
-                                iconName: "speaker"
-                                title: modelData.cardDescription
-                                subtitle: modelData.cardName
-
-                                DActionButton {
-                                    iconName: "power_settings_new"
-                                    iconSize: Theme.iconSizeMedium
-                                    tooltipText: I18n.tr("Enable card", "audio settings button that turns a disabled sound card back on")
-                                    onClicked: AudioService.setCardProfile(modelData.cardName, modelData.profile, (ok, message) => {
-                                        if (!ok)
-                                            ToastService.showToast(message, ToastService.levelError);
-                                    })
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        SettingsCard {
-            tab: "audio"
-            tags: ["audio", "device", "input", "microphone"]
-            title: I18n.tr("Input devices")
-            settingKey: "audioInputDevices"
-            iconName: "mic"
-
-            SettingsRow {
-                body: StyledText {
-                    width: parent.width
-                    text: I18n.tr("Set custom names for your audio input devices", "Audio settings description")
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceVariantText
-                    wrapMode: Text.WordWrap
-                    horizontalAlignment: Text.AlignLeft
-                }
-            }
-
-            Repeater {
-                model: root.shownInputDevices
-
-                delegate: DeviceAliasRow {
-                    required property var modelData
-
-                    deviceNode: modelData
-                    deviceType: "input"
-                    showHideButton: true
-
-                    onEditRequested: device => root.openRenameDialog(device, "input")
-
-                    onHideRequested: device => {
-                        root.persistHiddenInputDeviceNames([...root.hiddenInputDeviceNames, device.name]);
-                    }
-                }
-            }
-
-            SettingsRow {
-                visible: root.shownInputDevices.length === 0 && root.hiddenInputDevices.length === 0
-                body: StyledText {
-                    width: parent.width
-                    text: I18n.tr("No input devices found", "Audio settings empty state")
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.surfaceVariantText
-                    horizontalAlignment: Text.AlignHCenter
-                    topPadding: Theme.spacingM
-                }
-            }
-
-            SettingsRow {
-                visible: root.hiddenInputDevices.length > 0
-                body: Column {
-                    width: parent.width
-                    spacing: 0
-
-                    Item {
-                        width: parent.width
-                        height: 36
-
-                        Row {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.spacingS
-
-                            DIcon {
-                                name: "visibility_off"
-                                size: Theme.iconSizeMedium
-                                color: Theme.surfaceVariantText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            StyledText {
-                                text: I18n.tr("Hidden (%1)", "count of hidden audio devices").arg(root.hiddenInputDevices.length)
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: Theme.surfaceVariantText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        DIcon {
-                            name: root.showHiddenInputDevices ? "expand_less" : "expand_more"
-                            size: Theme.iconSizeMedium
-                            color: Theme.surfaceVariantText
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.showHiddenInputDevices = !root.showHiddenInputDevices
-                        }
-                    }
-
-                    Column {
-                        width: parent.width
-                        spacing: 0
-                        visible: root.showHiddenInputDevices
-
-                        Repeater {
-                            model: root.hiddenInputDevices
-
-                            delegate: DeviceAliasRow {
-                                required property var modelData
-                                paintBackground: false
-                                paddingH: 0
-                                deviceNode: modelData
-                                deviceType: "input"
-                                isHidden: true
-                                showHideButton: true
-
-                                onHideRequested: device => {
-                                    root.persistHiddenInputDeviceNames(root.hiddenInputDeviceNames.filter(n => n !== device.name));
-                                }
-                            }
-                        }
-                    }
+                DButton {
+                    anchors.verticalCenter: parent?.verticalCenter
+                    buttonHeight: Theme.buttonHeightXS
+                    variant: "tonal"
+                    enabled: !AudioService.audioSystemRestarting
+                    text: I18n.tr("Restart")
+                    onClicked: AudioService.restartAudioSystem()
                 }
             }
         }
@@ -782,7 +352,7 @@ Item {
         id: loadingOverlay
         anchors.fill: parent
         color: Theme.withAlpha(Theme.hostSurface, 0.9)
-        visible: root.isReloadingAudio
+        visible: root.isReloadingAudio || AudioService.audioSystemRestarting
         z: 100
 
         Column {
