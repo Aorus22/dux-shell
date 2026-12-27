@@ -64,6 +64,7 @@ Column {
 
     SettingsSectionLabel {
         text: root.title
+        bottomGap: SettingsMetrics.sectionLabelBottomGap - (SettingsMetrics.continuousGroups ? root.spacing : 0)
         actions: [
             DActionButton {
                 buttonSize: Theme.buttonHeightXXS

@@ -100,6 +100,7 @@ Column {
 
         headerActions: DButton {
             text: I18n.tr("Preview")
+            variant: "tonal"
             buttonHeight: Theme.buttonHeightXS
             onClicked: NotificationService.sendTestNotifications()
         }

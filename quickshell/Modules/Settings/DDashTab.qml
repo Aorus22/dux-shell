@@ -37,8 +37,6 @@ FocusScope {
 
     SettingsPage {
         SettingsCard {
-            title: I18n.tr("Weather")
-
             SettingsNavRow {
                 tab: "dank_dash"
                 settingKey: "dashWeatherSettings"
@@ -46,10 +44,6 @@ FocusScope {
                 iconName: "partly_cloudy_day"
                 onClicked: keyboard => root.parentModal?.navigateTo("weather", keyboard)
             }
-        }
-
-        SettingsCard {
-            title: I18n.tr("Media player")
 
             SettingsNavRow {
                 tab: "dank_dash"
@@ -59,10 +53,6 @@ FocusScope {
                 iconName: "music_note"
                 onClicked: keyboard => root.parentModal?.navigateTo("media_player", keyboard)
             }
-        }
-
-        SettingsCard {
-            title: I18n.tr("Digital wellbeing", "settings page and dashboard tab title, screen time tracking")
 
             SettingsNavRow {
                 tab: "dank_dash"

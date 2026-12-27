@@ -339,7 +339,7 @@ Item {
         // ListView hands focus to every new current row; cleared, filtering can't steal it from the header search
         currentIndex: -1
 
-        readonly property real columnWidth: Math.min(SettingsMetrics.contentMaxWidth, width - Theme.spacingL * 2)
+        readonly property real columnWidth: Math.min(SettingsMetrics.contentMaxWidth, width - SettingsMetrics.focusGutter * 2)
         property Item fabBar: null
         property bool pinnedTop: false
         property bool pinning: false
@@ -351,8 +351,10 @@ Item {
         }
 
         anchors.fill: parent
+        anchors.leftMargin: -SettingsMetrics.focusGutter
+        anchors.rightMargin: -SettingsMetrics.focusGutter
         clip: true
-        spacing: Theme.groupedListGap
+        spacing: SettingsMetrics.groupGap
         Component.onCompleted: {
             pinnedTop = true;
             pinToTop();
@@ -567,6 +569,23 @@ Item {
                 readOnly: KeybindsService.readOnly
                 onEditRequested: keyIndex => keybindsTab.openEditor(bindDelegate.modelData, keyIndex)
                 onRemoveRequested: key => keybindsTab.confirmRemoveBind(key)
+            }
+
+            // One outline around the whole list: each row clips out its own slice
+            Item {
+                anchors.fill: bindRow
+                clip: true
+                visible: SettingsMetrics.groupFrameWidth > 0
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.topMargin: bindRow.firstInGroup ? 0 : -radius
+                    anchors.bottomMargin: bindRow.lastInGroup ? 0 : -radius
+                    radius: SettingsMetrics.cardOuterRadius
+                    color: "transparent"
+                    border.width: SettingsMetrics.groupFrameWidth
+                    border.color: SettingsMetrics.rowBorderColor
+                }
             }
         }
 

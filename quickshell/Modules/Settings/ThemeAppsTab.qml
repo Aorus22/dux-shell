@@ -457,6 +457,7 @@ Item {
                 resetKeys: []
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 value: (SettingsData.matugenTemplateNeovimSettings?.dark?.harmony ?? 0.5) * 100
                 onSliderValueChanged: value => root.setNeovimSetting("dark", "harmony", value / 100)
             }
@@ -469,6 +470,7 @@ Item {
                 resetKeys: []
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 value: (SettingsData.matugenTemplateNeovimSettings?.light?.harmony ?? 0.5) * 100
                 onSliderValueChanged: value => root.setNeovimSetting("light", "harmony", value / 100)
             }

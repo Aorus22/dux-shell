@@ -228,6 +228,7 @@ done
             BatteryHistoryChart {
                 height: implicitHeight
                 color: "transparent"
+                border.width: 0
                 pad: 0
                 samples: history.samples
                 rangeStart: history.rangeStart
@@ -249,6 +250,7 @@ done
                 value: SettingsData.batteryChargeLimit
                 minimum: 50
                 maximum: 100
+                unit: "%"
                 onSliderValueChanged: newValue => SettingsData.set("batteryChargeLimit", newValue)
             }
 
@@ -338,6 +340,7 @@ done
                 value: SettingsData.batteryLowThreshold
                 minimum: 5
                 maximum: 40
+                unit: "%"
                 onSliderValueChanged: newValue => SettingsData.set("batteryLowThreshold", newValue)
             }
 
@@ -375,6 +378,7 @@ done
                 value: SettingsData.batteryCriticalThreshold
                 minimum: 1
                 maximum: 30
+                unit: "%"
                 onSliderValueChanged: newValue => SettingsData.set("batteryCriticalThreshold", newValue)
             }
 

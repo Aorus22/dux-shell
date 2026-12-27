@@ -357,6 +357,8 @@ Item {
 
     DFlickable {
         anchors.fill: parent
+        anchors.leftMargin: -SettingsMetrics.focusGutter
+        anchors.rightMargin: -SettingsMetrics.focusGutter
         clip: true
         contentHeight: mainColumn.height + Theme.spacingXL
         contentWidth: width
@@ -371,9 +373,9 @@ Item {
         Column {
             id: mainColumn
             topPadding: Theme.spacingXS
-            width: Math.min(SettingsMetrics.contentMaxWidth, parent.width - Theme.spacingL * 2)
+            width: Math.min(SettingsMetrics.contentMaxWidth, parent.width - SettingsMetrics.focusGutter * 2)
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.spacingXL
+            spacing: SettingsMetrics.cardGap
 
             SettingsNoteRow {
                 width: parent.width

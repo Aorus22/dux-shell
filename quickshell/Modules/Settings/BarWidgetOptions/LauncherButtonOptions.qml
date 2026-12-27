@@ -124,6 +124,7 @@ Column {
             value: Math.round(root.page.value("launcherLogoBrightness") * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onSliderValueChanged: value => root.page.set("launcherLogoBrightness", value / 100)
         }
 
@@ -135,6 +136,7 @@ Column {
             value: Math.round(root.page.value("launcherLogoContrast") * 100)
             minimum: 0
             maximum: 200
+            unit: "%"
             onSliderValueChanged: value => root.page.set("launcherLogoContrast", value / 100)
         }
     }

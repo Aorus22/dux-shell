@@ -107,6 +107,11 @@ Singleton {
     readonly property real avatarSize: 64
     readonly property real splitDividerHeight: Theme.iconSize
     readonly property real buttonGroupCompactThreshold: 200
+    readonly property real inlineSliderMaxWidth: 300
+    readonly property real inlineSliderRatio: 0.42
+    readonly property real inlineValueWidth: 52
+    readonly property real inlineFieldMaxWidth: 360
+    readonly property real inlineFieldRatio: 0.5
     readonly property real choiceCardPreviewRatio: 10 / 16
     readonly property real positionPickerMaxWidth: 360
     readonly property real wallpaperThumbRatio: 10 / 16

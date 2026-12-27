@@ -272,6 +272,7 @@ Column {
             minimumLabel: I18n.tr("Off")
             minimum: 0
             maximum: 40
+            unit: "%"
             step: 1
             value: Math.round((SettingsData.sectionDividerOpacity ?? 0) * 100)
             onSliderValueChanged: newValue => SettingsData.set("sectionDividerOpacity", newValue / 100)
@@ -293,6 +294,7 @@ Column {
             value: Math.round(SettingsData.popupTransparency * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onSliderValueChanged: newValue => SettingsData.set("popupTransparency", newValue / 100)
         }
 
@@ -307,6 +309,7 @@ Column {
             value: Math.round((SettingsData.foregroundLayerTransparency ?? 1.0) * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onToggled: checked => SettingsData.set("blurForegroundLayers", checked)
             onSliderValueChanged: newValue => SettingsData.set("foregroundLayerTransparency", newValue / 100)
         }
@@ -322,6 +325,7 @@ Column {
             value: Math.round((SettingsData.blurLayerOutlineOpacity ?? 0) * 100)
             minimum: 1
             maximum: 40
+            unit: "%"
             onToggled: checked => SettingsData.set("blurLayerOutlineOpacity", checked ? 0.12 : 0)
             onSliderValueChanged: newValue => SettingsData.set("blurLayerOutlineOpacity", newValue / 100)
         }
@@ -338,6 +342,7 @@ Column {
             value: Math.round((SettingsData.blurBorderOpacity ?? 0.35) * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onToggled: checked => SettingsData.set("blurBorderEnabled", checked)
             onSliderValueChanged: newValue => SettingsData.set("blurBorderOpacity", newValue / 100)
 
@@ -1751,6 +1756,7 @@ Column {
             value: Math.round((SettingsData.popupTransparency ?? 1.0) * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onSliderValueChanged: newValue => SettingsData.set("popupTransparency", newValue / 100)
         }
     }
@@ -1787,6 +1793,7 @@ Column {
             value: Math.round((SettingsData.floatingWindowTransparency ?? 1.0) * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onSliderValueChanged: newValue => SettingsData.set("floatingWindowTransparency", newValue / 100)
         }
 
@@ -1801,6 +1808,7 @@ Column {
             value: Math.round(Theme.floatingWindowForegroundTransparency * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onToggled: checked => SettingsData.set("floatingWindowForegroundLayers", checked)
             onSliderValueChanged: newValue => SettingsData.set("floatingWindowForegroundTransparency", newValue / 100)
         }
@@ -1875,6 +1883,7 @@ Column {
                 value: Math.round((overrideRow.target?.transparency ?? 1) * 100)
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 onSliderDragFinished: finalValue => root.setOpacityOverride(overrideRow.target, {
                         transparency: finalValue / 100
                     })
@@ -1937,6 +1946,7 @@ Column {
             value: SettingsData.containerSaturation
             minimum: 0
             maximum: 200
+            unit: "%"
             step: 5
             onSliderValueChanged: newValue => SettingsData.set("containerSaturation", newValue)
         }

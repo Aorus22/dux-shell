@@ -31,41 +31,72 @@ Item {
             Repeater {
                 model: SettingsData.appIdSubstitutions
 
-                delegate: SettingsGroup {
-                    id: substitutionGroup
+                delegate: SettingsRow {
+                    id: substitutionRow
                     required property var modelData
                     required property int index
-                    readonly property bool isSettingsRow: true
-                    readonly property bool transparentSlot: true
 
-                    SettingsTextFieldRow {
-                        id: patternField
-                        leftIconName: "filter_list"
-                        text: I18n.tr("Pattern", "noun, text field label for a match or filter pattern")
-                        value: substitutionGroup.modelData.pattern
-                        onEditingFinished: value => SettingsData.updateAppIdSubstitution(substitutionGroup.index, value, replacementField.value, substitutionGroup.modelData.type)
+                    function save(pattern, replacement, type) {
+                        SettingsData.updateAppIdSubstitution(index, pattern, replacement, type);
+                    }
 
-                        actions: DActionButton {
+                    body: Row {
+                        id: fields
+                        readonly property real fieldWidth: (width - arrow.width - typePicker.width - removeButton.width - spacing * 4) / 2
+
+                        width: parent.width
+                        spacing: Theme.spacingS
+
+                        DTextField {
+                            id: patternField
+                            width: fields.fieldWidth
+                            anchors.verticalCenter: parent.verticalCenter
+                            outlined: true
+                            placeholderText: I18n.tr("Pattern", "noun, text field label for a match or filter pattern")
+                            Accessible.name: placeholderText
+                            text: substitutionRow.modelData.pattern
+                            onEditingFinished: substitutionRow.save(text, replacementField.text, substitutionRow.modelData.type)
+                        }
+
+                        DIcon {
+                            id: arrow
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "arrow_forward"
+                            size: Theme.iconSizeMedium
+                            color: SettingsMetrics.mutedTextColor
+                            rotation: I18n.isRtl ? 180 : 0
+                        }
+
+                        DTextField {
+                            id: replacementField
+                            width: fields.fieldWidth
+                            anchors.verticalCenter: parent.verticalCenter
+                            outlined: true
+                            placeholderText: I18n.tr("Replacement", "text field label, replacement for the matched app name pattern")
+                            Accessible.name: placeholderText
+                            text: substitutionRow.modelData.replacement
+                            onEditingFinished: substitutionRow.save(patternField.text, text, substitutionRow.modelData.type)
+                        }
+
+                        DDropdown {
+                            id: typePicker
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.fontSizeMedium * 8
+                            backgroundColor: SettingsMetrics.controlSurface
+                            Accessible.name: I18n.tr("Type")
+                            options: ["exact", "contains", "regex"]
+                            currentValue: substitutionRow.modelData.type
+                            onValueChanged: value => substitutionRow.save(substitutionRow.modelData.pattern, substitutionRow.modelData.replacement, value)
+                        }
+
+                        DActionButton {
+                            id: removeButton
+                            anchors.verticalCenter: parent.verticalCenter
                             iconName: "delete"
                             iconColor: Theme.error
                             Accessible.name: I18n.tr("Remove")
-                            onClicked: SettingsData.removeAppIdSubstitution(substitutionGroup.index)
+                            onClicked: SettingsData.removeAppIdSubstitution(substitutionRow.index)
                         }
-                    }
-
-                    SettingsTextFieldRow {
-                        id: replacementField
-                        leftIconName: "swap_horiz"
-                        text: I18n.tr("Replacement", "text field label, replacement for the matched app name pattern")
-                        value: substitutionGroup.modelData.replacement
-                        onEditingFinished: value => SettingsData.updateAppIdSubstitution(substitutionGroup.index, patternField.value, value, substitutionGroup.modelData.type)
-                    }
-
-                    SettingsDropdownRow {
-                        text: I18n.tr("Type")
-                        currentValue: substitutionGroup.modelData.type
-                        options: ["exact", "contains", "regex"]
-                        onValueChanged: value => SettingsData.updateAppIdSubstitution(substitutionGroup.index, substitutionGroup.modelData.pattern, substitutionGroup.modelData.replacement, value)
                     }
                 }
             }

@@ -102,9 +102,9 @@ Item {
 
             SettingsSliderControl {
                 id: control
-                x: SettingsMetrics.rowPaddingH
+                x: parent.width - SettingsMetrics.rowPaddingH - width
                 y: Theme.focusRingOffset
-                width: parent.width - SettingsMetrics.rowPaddingH * 2
+                width: inline ? Math.min(SettingsMetrics.inlineSliderMaxWidth, parent.width * SettingsMetrics.inlineSliderRatio) + SettingsMetrics.inlineValueWidth + Theme.spacingS : parent.width - SettingsMetrics.rowPaddingH * 2
                 enabled: root.checked
                 value: root.value
                 accessibleName: root.text

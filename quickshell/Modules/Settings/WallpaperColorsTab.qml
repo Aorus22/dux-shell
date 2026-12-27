@@ -260,6 +260,7 @@ Column {
             settingKey: "colorMode"
             tags: ["light", "dark", "mode", "theme", "color", "palette"]
             property bool transparentSlot: Theme.macTahoeActive
+            readonly property bool unframedSlot: transparentSlot
             paddingH: Theme.macTahoeActive ? 0 : SettingsMetrics.heroPadding
             paddingV: Theme.macTahoeActive ? 0 : SettingsMetrics.heroPadding
             body: Flow {

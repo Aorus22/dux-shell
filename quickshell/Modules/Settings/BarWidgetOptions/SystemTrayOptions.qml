@@ -85,6 +85,7 @@ Column {
             value: SettingsData.systemTrayIconTintSaturation ?? 50
             minimum: 0
             maximum: 100
+            unit: "%"
             onSliderDragFinished: finalValue => SettingsData.set("systemTrayIconTintSaturation", finalValue)
         }
 
@@ -96,6 +97,7 @@ Column {
             value: SettingsData.systemTrayIconTintStrength ?? 135
             minimum: 0
             maximum: 200
+            unit: "%"
             onSliderDragFinished: finalValue => SettingsData.set("systemTrayIconTintStrength", finalValue)
         }
     }

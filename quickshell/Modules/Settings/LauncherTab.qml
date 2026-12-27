@@ -760,7 +760,8 @@ Item {
                     DTextField {
                         outlined: true
                         leftIconName: "keyboard"
-                        labelText: I18n.tr("Trigger", "noun, launcher plugin trigger prefix text field label")
+                        labelText: SettingsMetrics.isTahoe ? "" : I18n.tr("Trigger", "noun, launcher plugin trigger prefix text field label")
+                        placeholderText: I18n.tr("Trigger", "noun, launcher plugin trigger prefix text field label")
                         width: Theme.fontSizeMedium * 6 + Theme.iconButtonSize
                         anchors.verticalCenter: parent.verticalCenter
                         onTextEdited: SettingsData.setBuiltInPluginSetting(builtInRow.modelData, "trigger", text)

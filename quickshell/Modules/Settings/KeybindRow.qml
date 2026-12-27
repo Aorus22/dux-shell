@@ -33,8 +33,9 @@ SettingsRow {
     singleLineTitle: true
     subtitle: [bindData.category || "", releaseText, statusText].filter(part => part !== "").join(" · ")
     subtitleColor: hasConfigConflict ? Theme.primary : Theme.surfaceVariantText
-    topRadius: firstInGroup ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
-    bottomRadius: lastInGroup ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
+    dividerBefore: !firstInGroup
+    topRadius: firstInGroup ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
+    bottomRadius: lastInGroup ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
 
     Column {
         anchors.verticalCenter: parent.verticalCenter

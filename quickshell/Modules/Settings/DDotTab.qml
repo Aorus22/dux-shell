@@ -247,6 +247,7 @@ Item {
                 enabled: !root.highContrast
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 step: 1
                 value: Math.round(SettingsData.barTransparency(dot.config) * 100)
                 onSliderDragFinished: finalValue => SettingsData.updateBarConfig(dot.config.id, {

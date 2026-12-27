@@ -38,6 +38,7 @@ SettingsReorderRow {
         },
         SettingsDivider {
             vertical: true
+            visible: !root.fixed
         },
         DToggle {
             anchors.verticalCenter: parent.verticalCenter

@@ -12,4 +12,14 @@ DReorderList {
     readonly property bool lastInGroup: parent?.isSettingsGroupHost ? parent.isEdge(root, false) : true
     spacing: SettingsMetrics.groupGap
     Component.onCompleted: flickable = QmlUtils.findParentFlickable(root.parent)
+
+    Rectangle {
+        anchors.fill: parent
+        z: 1
+        radius: SettingsMetrics.cardOuterRadius
+        color: "transparent"
+        border.width: SettingsMetrics.groupFrameWidth
+        border.color: SettingsMetrics.rowBorderColor
+        visible: border.width > 0 && root.count > 0 && !(root.parent?.isSettingsGroupHost ?? false)
+    }
 }

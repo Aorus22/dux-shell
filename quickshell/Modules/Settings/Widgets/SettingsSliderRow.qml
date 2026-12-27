@@ -39,16 +39,33 @@ SettingsRow {
         text: root.minimumLabel
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.surfaceVariantText
-        visible: root.atMinimum
+        visible: root.atMinimum && !control.inline
         anchors.verticalCenter: parent.verticalCenter
     }
 
-    body: SettingsSliderControl {
+    Item {
+        id: inlineHolder
+        visible: control.inline
+        width: control.inline ? Math.min(SettingsMetrics.inlineSliderMaxWidth, root.width * SettingsMetrics.inlineSliderRatio) + SettingsMetrics.inlineValueWidth + Theme.spacingS : 0
+        height: control.inline ? control.height : 0
+        anchors.verticalCenter: parent.verticalCenter
+    }
+
+    body: Item {
+        id: bodyHolder
+        visible: !control.inline
+        width: parent.width
+        height: control.inline ? 0 : control.height
+    }
+
+    SettingsSliderControl {
         id: control
+        parent: inline ? inlineHolder : bodyHolder
         width: parent.width
         value: root.value
         enabled: root.enabled
-        showValue: !root.atMinimum
+        showValue: !root.atMinimum && !inline
+        valueText: root.atMinimum ? root.minimumLabel : ""
         wheelEnabled: root.wheelEnabled
         accessibleName: root.text
         accessibleDescription: root.description

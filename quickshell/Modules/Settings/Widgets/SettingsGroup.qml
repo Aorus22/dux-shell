@@ -49,7 +49,7 @@ Item {
         if (a.length !== b.length)
             return false;
         for (let i = 0; i < a.length; i++) {
-            if (a[i].item !== b[i].item || a[i].y !== b[i].y || a[i].height !== b[i].height || a[i].transparent !== b[i].transparent)
+            if (a[i].item !== b[i].item || a[i].y !== b[i].y || a[i].height !== b[i].height || a[i].transparent !== b[i].transparent || a[i].framed !== b[i].framed)
                 return false;
         }
         return true;
@@ -97,7 +97,8 @@ Item {
                 "item": c,
                 "y": top,
                 "height": h,
-                "transparent": c.transparentSlot === true || container
+                "transparent": c.transparentSlot === true || container,
+                "framed": c.unframedSlot !== true
             });
             y += h + spacing;
         }
@@ -168,7 +169,7 @@ Item {
         color: "transparent"
         border.width: root.flat ? 0 : SettingsMetrics.groupFrameWidth
         border.color: SettingsMetrics.rowBorderColor
-        visible: !root.flat && border.width > 0 && root.slots.some(s => !s.transparent)
+        visible: !root.flat && border.width > 0 && root.slots.some(s => s.framed)
     }
 
     // Translucent washi masking tape accent on Paper cards

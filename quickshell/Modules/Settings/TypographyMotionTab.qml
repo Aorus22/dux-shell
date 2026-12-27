@@ -91,6 +91,7 @@ Item {
                 text: I18n.tr("Scale", "noun, font scale slider and display scale setting label")
                 minimum: 75
                 maximum: 150
+                unit: "%"
                 value: Math.round(SettingsData.fontScale * 100)
                 onSliderValueChanged: newValue => SettingsData.set("fontScale", newValue / 100)
             }

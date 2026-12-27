@@ -36,6 +36,7 @@ Column {
             text: I18n.tr("Opacity")
             minimum: 0
             maximum: 100
+            unit: "%"
             value: Math.round((root.cfg.transparency ?? (root.lockScreenInstance ? 0 : 0.8)) * 100)
             onSliderValueChanged: newValue => root.updateConfig("transparency", newValue / 100)
         }

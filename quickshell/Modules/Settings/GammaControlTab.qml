@@ -96,6 +96,7 @@ Item {
                 text: I18n.tr("Contrast")
                 minimum: 50
                 maximum: 200
+                unit: "%"
                 step: 5
                 value: Math.round(SessionData.displayContrast * 100)
                 onSliderValueChanged: newValue => NightModeService.setDisplayContrast(newValue / 100)

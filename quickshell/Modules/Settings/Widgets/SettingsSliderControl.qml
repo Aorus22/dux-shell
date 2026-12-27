@@ -20,6 +20,8 @@ Row {
     property string accessibleName: ""
     property string accessibleDescription: ""
     property bool showReset: false
+    readonly property bool inline: SettingsMetrics.isTahoe
+    property string valueText: ""
 
     readonly property int stepAmount: Math.max(1, step)
 
@@ -44,6 +46,7 @@ Row {
     spacing: Theme.spacingS
 
     DActionButton {
+        visible: !root.inline
         buttonSize: Theme.iconButtonSize
         iconName: "remove"
         Accessible.name: I18n.tr("Decrease", "verb, minus button next to a settings slider")
@@ -60,7 +63,7 @@ Row {
         Accessible.name: root.accessibleName
         Accessible.description: root.accessibleDescription
         size: "s"
-        width: parent.width - (Theme.iconButtonSize + parent.spacing) * 2
+        width: parent.width - (root.inline ? valueLabel.width + parent.spacing : (Theme.iconButtonSize + parent.spacing) * 2)
         anchors.verticalCenter: parent.verticalCenter
         enabled: root.enabled
         wheelEnabled: root.wheelEnabled
@@ -74,7 +77,24 @@ Row {
         onSliderDragFinished: finalValue => root.sliderDragFinished(finalValue)
     }
 
+    StyledText {
+        id: valueLabel
+        visible: root.inline
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(SettingsMetrics.inlineValueWidth, implicitWidth)
+        text: root.valueText || slider.formatValue(slider.value)
+        font.pixelSize: Theme.fontSizeSmall
+        font.features: {
+            "tnum": 1
+        }
+        color: SettingsMetrics.mutedTextColor
+        opacity: root.enabled ? 1 : SettingsMetrics.disabledOpacity
+        elide: Text.ElideNone
+        horizontalAlignment: Text.AlignRight
+    }
+
     DActionButton {
+        visible: !root.inline
         buttonSize: Theme.iconButtonSize
         iconName: "add"
         Accessible.name: I18n.tr("Increase", "verb, plus button next to a settings slider")

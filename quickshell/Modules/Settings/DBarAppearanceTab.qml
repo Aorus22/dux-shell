@@ -147,6 +147,7 @@ Item {
                 value: Math.round((root.frameBar?.transparency ?? 1) * 100)
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 modified: root.frameBarOverridden
                 valueModified: (root.frameBar?.transparency ?? 1) !== 1
                 onResetRequested: root.updateFrameBar({
@@ -322,6 +323,7 @@ Item {
                 value: (bar.selectedBarConfig?.borderOpacity ?? 1.0) * 100
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 onSliderDragFinished: finalValue => SettingsData.updateBarConfig(bar.selectedBarId, {
                         borderOpacity: finalValue / 100
                     })
@@ -388,6 +390,7 @@ Item {
                 value: Math.round((bar.selectedBarConfig?.fontScale ?? 1.0) * 100)
                 minimum: 50
                 maximum: 200
+                unit: "%"
                 onSliderValueChanged: newValue => SettingsData.updateBarConfig(bar.selectedBarId, {
                         fontScale: newValue / 100
                     })
@@ -402,6 +405,7 @@ Item {
                 value: Math.round((bar.selectedBarConfig?.iconScale ?? 1.0) * 100)
                 minimum: 50
                 maximum: 200
+                unit: "%"
                 onSliderValueChanged: newValue => SettingsData.updateBarConfig(bar.selectedBarId, {
                         iconScale: newValue / 100
                     })
@@ -602,6 +606,7 @@ Item {
                 checked: !bar.islandSetting("islandSatelliteFollowInterfaceStyle")
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 step: 1
                 value: Math.round(SettingsData.islandSatelliteTransparency(bar.selectedBarConfig) * 100)
                 visible: bar.islandSetting("islandSatellitesEnabled")
@@ -686,6 +691,7 @@ Item {
                 value: Math.round(SettingsData.barWidgetTransparency(bar.selectedBarConfig) * 100)
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 onToggled: checked => SettingsData.updateBarConfig(bar.selectedBarId, {
                         widgetFollowInterfaceStyle: !checked
                     })
@@ -765,6 +771,7 @@ Item {
                 value: (bar.selectedBarConfig?.widgetOutlineOpacity ?? 1.0) * 100
                 minimum: 0
                 maximum: 100
+                unit: "%"
                 onSliderDragFinished: finalValue => SettingsData.updateBarConfig(bar.selectedBarId, {
                         widgetOutlineOpacity: finalValue / 100
                     })

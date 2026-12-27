@@ -16,6 +16,7 @@ SettingsRow {
     rowColor: dragging ? Theme.blend(SettingsMetrics.rowColor, Theme.onSurface, Theme.stateLayerDrag) : SettingsMetrics.rowColor
     topRadius: dragging || (position === 0 && reorderList.firstInGroup) ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
     bottomRadius: dragging || (position === reorderList.count - 1 && reorderList.lastInGroup) ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
+    dividerBefore: !dragging && (position > 0 || !reorderList.firstInGroup)
     z: dragging ? 100 : 0
 
     function focusHandle(reason) {

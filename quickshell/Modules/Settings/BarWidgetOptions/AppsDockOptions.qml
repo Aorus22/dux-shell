@@ -217,6 +217,7 @@ Column {
             value: Math.round(root.apps.get("launcherLogoBrightness") * 100)
             minimum: 0
             maximum: 100
+            unit: "%"
             onSliderValueChanged: value => root.apps.set("launcherLogoBrightness", value / 100)
         }
 
@@ -228,6 +229,7 @@ Column {
             value: Math.round(root.apps.get("launcherLogoContrast") * 100)
             minimum: 0
             maximum: 200
+            unit: "%"
             onSliderValueChanged: value => root.apps.set("launcherLogoContrast", value / 100)
         }
     }
@@ -312,6 +314,7 @@ Column {
             value: root.page.value("appsDockIconSizePercentage")
             minimum: 50
             maximum: 200
+            unit: "%"
             step: 5
             onSliderValueChanged: newValue => root.page.set("appsDockIconSizePercentage", newValue)
         }

@@ -37,7 +37,7 @@ Item {
         anchors.fill: parent
         radius: SettingsMetrics.cardOuterRadius
         color: SettingsMetrics.rowColor
-        border.width: Theme.layerOutlineWidth
+        border.width: SettingsMetrics.continuousGroups ? SettingsMetrics.groupFrameWidth : Theme.layerOutlineWidth
         border.color: SettingsMetrics.rowBorderColor
         visible: root.standalone
     }
