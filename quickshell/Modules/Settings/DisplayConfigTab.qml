@@ -409,6 +409,10 @@ Item {
             }
         }
 
+        VirtualSessionCard {
+            width: parent.width
+        }
+
         Repeater {
             model: {
                 if (!DisplayConfigState.hasOutputBackend)
