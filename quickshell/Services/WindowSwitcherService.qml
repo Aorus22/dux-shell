@@ -6,31 +6,21 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Common
 import qs.Services
-import LabwcCapture 1.0
+import WindowCapture 1.0
 
 // [local patch] Alt+Tab Window Switcher (Quickshell / DMS Material 3 + Thumbnail Preview).
 //
 // Uses ToplevelManager.toplevels directly (0 ms) in MRU order and caches
-// per-window preview thumbnails in the background via
-// ~/.local/bin/aorus/aorus-labwc-overview-capture so previews appear instantly on Alt+Tab.
+// per-window preview thumbnails in the background so previews appear instantly on Alt+Tab.
 Singleton {
     id: root
 
-    readonly property bool available: CompositorService.isLabwc
-    // Referenced by DMSShell.qml so the singleton & MRU tracker stay alive.
-    readonly property bool active: available
-    readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string cacheBase: Quickshell.env("XDG_CACHE_HOME") || (home + "/.cache")
-    readonly property string captureHelper: home + "/.local/bin/aorus/aorus-labwc-overview-capture"
-
+    readonly property bool available: CompositorService.backend.supportsWindowControl
     property bool open: false
     property var items: []
     property int selectedIndex: 0
     // MRU toplevel order (index 0 = most recently active).
     property var mruList: []
-    // Map of key -> "file:///...png?t=..." for each window thumbnail.
-    property var previewMap: ({})
-    property var pendingCaptures: ({})
     property var pendingBgToplevel: null
 
     function isSwitchable(tl) {
@@ -42,21 +32,6 @@ Singleton {
         return true;
     }
 
-    function keyFor(tl) {
-        if (!tl)
-            return "";
-        return String(tl.appId || "") + "\x1f" + String(tl.title || "");
-    }
-
-    function safeHash(text) {
-        let h = 2166136261;
-        for (let i = 0; i < text.length; i++) {
-            h ^= text.charCodeAt(i);
-            h = Math.imul(h, 16777619);
-        }
-        return (h >>> 0).toString(16);
-    }
-
     function identifierFor(tl) {
         if (!tl)
             return "";
@@ -64,7 +39,7 @@ Singleton {
         const title = String(tl.title || "");
         if (!appId && !title)
             return "";
-        const workspaces = LabwcOverviewService.workspaces || [];
+        const workspaces = DesktopOverviewService.workspaces || [];
         let foundId = "";
         let count = 0;
         for (let i = 0; i < workspaces.length; i++) {

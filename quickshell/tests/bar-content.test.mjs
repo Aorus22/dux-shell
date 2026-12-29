@@ -37,7 +37,7 @@ test("focus discovery keeps compositor names separate from first-screen fallback
         isHyprland: false, isNiri: false, isSway: false, isScroll: false, isMiracle: false, isMango: false, isUmbriel: false,
         Hyprland: { focusedMonitor: { name: "second" } },
         NiriService: { currentOutput: "second" }, I3: { workspaces: { values: [{ focused: true, monitor: { name: "second" } }] } },
-        MangoService: { activeOutput: "second" }, Quickshell: { screens: [{ name: "first" }, { name: "second" }] }
+        MangoService: { activeOutput: "second" }, backend: { focusedOutput: "" }, Quickshell: { screens: [{ name: "first" }, { name: "second" }] }
     });
     vm.runInContext(method(source, "getFocusedScreenName") + method(source, "getFocusedScreen"), context);
     assert.equal(context.getFocusedScreenName(), "");

@@ -411,6 +411,7 @@ test("shared launcher entry points bypass a previously loaded launcher and forwa
     const source = readFileSync(new URL("../Services/PopoutService.qml", import.meta.url), "utf8");
     const service = functions(source, "    ", vm.createContext({
         CompositorService: { getFocusedScreen: () => screen },
+        DesktopOverviewService: { available: false },
         SettingsData: { sharedShortcutsOverridden: () => overridden },
         dankIslandRouter: {
             openLauncher: (...args) => { calls.push(["open", ...args]); return true; },
@@ -443,6 +444,7 @@ test("an IPC close takes down every surface showing the activity", () => {
     let islandShowing = {};
     const closed = [];
     const service = functions(source, "    ", vm.createContext({
+        DesktopOverviewService: { available: false },
         dankIslandRouter: {
             closeActivity: activity => {
                 if (!islandShowing[activity])

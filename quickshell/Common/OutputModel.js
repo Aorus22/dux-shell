@@ -654,7 +654,7 @@ function outputNeutralConfig(outputName, outputData, niriSettings, hyprlandSetti
         "scale": outputData.logical?.scale || 1.0,
         "transform": outputData.logical?.transform ?? "Normal",
         "vrr": outputData.vrr_enabled ?? false,
-        // [patch lokal] labwc display modes
+        // [patch lokal] display modes
         "disabled": outputData.enabled === false
     };
     switch (compositor) {

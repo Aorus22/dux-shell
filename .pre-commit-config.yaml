@@ -68,3 +68,12 @@ repos:
         language: system
         files: ^quickshell/.*\.qml$
         exclude: ^quickshell/(Services/Log\.qml$|dms-plugins/|PLUGINS/|tests/)
+  - repo: local
+    hooks:
+      # The excluded files are upstream's detection, logos and process names, and the migration of old setting names
+      - id: labwc-stays-in-backend
+        name: labwc is only named in Services/Compositor
+        entry: bash -c 'if grep -niE "labwc" "$@"; then echo "Add a capability or function to CompositorBackend.qml and implement it in LabwcBackend.qml" >&2; exit 1; fi' --
+        language: system
+        files: ^quickshell/.*\.(qml|js|mjs)$
+        exclude: ^quickshell/(Services/(Compositor/|CompositorService\.qml$|LabwcService\.qml$|SessionService\.qml$)|Modules/ProcessList/|Modules/Settings/(AboutTab|PluginBrowser)\.qml$|Widgets/LauncherLogo\.qml$|Common/settings/SettingsStore\.js$|tests/|PLUGINS/)

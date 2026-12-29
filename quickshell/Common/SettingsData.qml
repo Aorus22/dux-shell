@@ -318,18 +318,18 @@ Singleton {
     property int popoutAnimationDuration: Spec.SPEC.popoutAnimationDuration.def
     property int modalAnimationDuration: Spec.SPEC.modalAnimationDuration.def
     property bool reduceMotion: Spec.SPEC.reduceMotion.def
-    // [patch lokal] window animations (labwc)
-    property string labwcMinimizeStyle: Spec.SPEC.labwcMinimizeStyle.def
-    property int labwcMinimizeDuration: Spec.SPEC.labwcMinimizeDuration.def
-    // [patch lokal] window session restore (labwc), read by labwc at startup
-    property bool labwcSessionRestoreEnabled: Spec.SPEC.labwcSessionRestoreEnabled.def
-    property bool labwcSessionRestoreWaitForShell: Spec.SPEC.labwcSessionRestoreWaitForShell.def
-    property int labwcSessionRestoreDelay: Spec.SPEC.labwcSessionRestoreDelay.def
-    onLabwcSessionRestoreEnabledChanged: saveSettings()
-    onLabwcSessionRestoreWaitForShellChanged: saveSettings()
-    onLabwcSessionRestoreDelayChanged: saveSettings()
-    onLabwcMinimizeStyleChanged: saveSettings()
-    onLabwcMinimizeDurationChanged: saveSettings()
+    // [patch lokal] window animations
+    property string windowMinimizeStyle: Spec.SPEC.windowMinimizeStyle.def
+    property int windowMinimizeDuration: Spec.SPEC.windowMinimizeDuration.def
+    // [patch lokal] window session restore
+    property bool sessionRestoreEnabled: Spec.SPEC.sessionRestoreEnabled.def
+    property bool sessionRestoreWaitForShell: Spec.SPEC.sessionRestoreWaitForShell.def
+    property int sessionRestoreDelay: Spec.SPEC.sessionRestoreDelay.def
+    onSessionRestoreEnabledChanged: saveSettings()
+    onSessionRestoreWaitForShellChanged: saveSettings()
+    onSessionRestoreDelayChanged: saveSettings()
+    onWindowMinimizeStyleChanged: saveSettings()
+    onWindowMinimizeDurationChanged: saveSettings()
     onReduceMotionChanged: saveSettings()
     property int springBounce: Spec.SPEC.springBounce.def
     onSpringBounceChanged: saveSettings()
@@ -407,7 +407,7 @@ Singleton {
     onMacTahoeAppearanceChanged: saveSettings()
     onMacTahoeWindowStyleChanged: saveSettings()
     onMacTahoeAccentStyleChanged: saveSettings()
-    // [patch lokal] snow glass (labwc)
+    // [patch lokal] snow glass
     property bool snowGlassEnabled: Spec.SPEC.snowGlassEnabled.def
     property bool snowOutdoorEnabled: Spec.SPEC.snowOutdoorEnabled.def
     property bool snowOverlayEnabled: Spec.SPEC.snowOverlayEnabled.def
@@ -432,7 +432,7 @@ Singleton {
     onSnowCapEnabledChanged: saveSettings()
     onSnowCapHeightChanged: saveSettings()
     onSnowWindAngleChanged: saveSettings()
-    // [patch lokal] rain glass (labwc)
+    // [patch lokal] rain glass
     property bool rainGlassEnabled: Spec.SPEC.rainGlassEnabled.def
     property bool rainGlassAnimation: Spec.SPEC.rainGlassAnimation.def
     property real rainGlassIntensity: Spec.SPEC.rainGlassIntensity.def
@@ -449,7 +449,7 @@ Singleton {
     onRainGlassBlurChanged: saveSettings()
     onRainOutdoorEnabledChanged: saveSettings()
     onRainWindAngleChanged: saveSettings()
-    // [patch lokal] paper mode (labwc)
+    // [patch lokal] paper mode
     property bool paperModeEnabled: Spec.SPEC.paperModeEnabled.def
     property bool paperCompositorShader: Spec.SPEC.paperCompositorShader.def
     property real paperTearRoughness: Spec.SPEC.paperTearRoughness.def
@@ -466,7 +466,7 @@ Singleton {
     onPaperGrainChanged: saveSettings()
     onPaperShowTapeChanged: saveSettings()
     onPaperExcludedAppsChanged: saveSettings()
-    // [patch lokal] liquid glass (labwc)
+    // [patch lokal] liquid glass
     property real glassRefraction: Spec.SPEC.glassRefraction.def
     property real glassThickness: Spec.SPEC.glassThickness.def
     property real glassBezel: Spec.SPEC.glassBezel.def
@@ -2212,6 +2212,8 @@ Singleton {
             obj.clockFormat = obj.use24HourClock ? "24h" : "12h";
             delete obj.use24HourClock;
         }
+
+        Store.renameKeys(obj);
 
         const prevFrameEnabled = frameEnabled;
         const prevFrameMode = frameMode;

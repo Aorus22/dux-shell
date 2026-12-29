@@ -116,7 +116,7 @@ Column {
                         {
                             "id": "paper",
                             "label": I18n.tr("Paper"),
-                            "desc": CompositorService.isLabwc ? I18n.tr("Tactile & shader") : I18n.tr("Shell UI only")
+                            "desc": WindowEffectsService.paperAvailable ? I18n.tr("Tactile & shader") : I18n.tr("Shell UI only")
                         }
                     ]
 
@@ -133,11 +133,11 @@ Column {
         }
 
         SettingsNoteRow {
-            visible: Theme.isPaper && !CompositorService.isLabwc
+            visible: Theme.isPaper && !WindowEffectsService.paperAvailable
             noteIconName: "info"
             tint: SettingsMetrics.contentTextColor
             tintBackground: SettingsMetrics.controlSurface
-            text: I18n.tr("Paper styling applies live to Settings and shell surfaces. Compositor torn-paper window shaders require LabWC.")
+            text: I18n.tr("Paper styling applies live to Settings and shell surfaces. Torn-paper window edges are not available on this compositor.")
         }
 
         SettingsButtonGroupRow {
@@ -186,7 +186,7 @@ Column {
             tab: "theme"
             tags: ["paper", "shader", "torn", "window", "wlroots"]
             settingKey: "paperCompositorShader"
-            visible: CompositorService.isLabwc && Theme.isPaper
+            visible: WindowEffectsService.paperAvailable && Theme.isPaper
             text: I18n.tr("Compositor torn-paper edges")
             description: I18n.tr("Apply procedural torn-paper silhouette and subtle fiber grain to floating windows (disabled when maximized/fullscreen).")
             checked: SettingsData.paperCompositorShader ?? true
@@ -197,7 +197,7 @@ Column {
             tab: "theme"
             tags: ["paper", "tear", "roughness", "edge"]
             settingKey: "paperTearRoughness"
-            visible: CompositorService.isLabwc && Theme.isPaper
+            visible: WindowEffectsService.paperAvailable && Theme.isPaper
             text: I18n.tr("Tear roughness")
             value: Math.round((SettingsData.paperTearRoughness ?? 5.0) * 10)
             minimum: 0
@@ -211,7 +211,7 @@ Column {
             tab: "theme"
             tags: ["paper", "grain", "texture", "fiber"]
             settingKey: "paperGrain"
-            visible: CompositorService.isLabwc && Theme.isPaper
+            visible: WindowEffectsService.paperAvailable && Theme.isPaper
             text: I18n.tr("Paper grain")
             value: Math.round((SettingsData.paperGrain ?? 0.04) * 1000)
             minimum: 0
@@ -419,14 +419,14 @@ Column {
         }
     }
 
-    // [patch lokal] snow glass (labwc)
+    // [patch lokal] snow glass
     SettingsCard {
         tab: "theme"
-        tags: ["snow", "frost", "winter", "ice", "glass", "overlay", "cap", "labwc"]
+        tags: ["snow", "frost", "winter", "ice", "glass", "overlay", "cap"]
         title: I18n.tr("Snow & Frost Glass")
         iconName: "ac_unit"
         settingKey: "surfaceSnowGlass"
-        visible: CompositorService.isLabwc
+        visible: WindowEffectsService.snowAvailable
 
         SettingsToggleRow {
             tab: "theme"
@@ -571,14 +571,14 @@ Column {
         }
     }
 
-    // [patch lokal] rain glass (labwc)
+    // [patch lokal] rain glass
     SettingsCard {
         tab: "theme"
-        tags: ["rain", "glass", "raindrop", "water", "blur", "outdoor", "wind", "labwc"]
+        tags: ["rain", "glass", "raindrop", "water", "blur", "outdoor", "wind"]
         title: I18n.tr("Rain Glass")
         iconName: "water_drop"
         settingKey: "surfaceRainGlass"
-        visible: CompositorService.isLabwc
+        visible: WindowEffectsService.rainAvailable
 
         SettingsToggleRow {
             tab: "theme"
@@ -678,10 +678,10 @@ Column {
         }
     }
 
-    // [patch lokal] liquid glass (labwc)
+    // [patch lokal] liquid glass
     SettingsCard {
         tab: "theme"
-        tags: ["background", "effect", "blur", "glass", "liquid", "frosted", "labwc", "refraction", "bezel", "specular", "transparency", "gtk", "ssd", "titlebar", "window", "opacity", "nautilus", "force", "compositor"]
+        tags: ["background", "effect", "blur", "glass", "liquid", "frosted", "refraction", "bezel", "specular", "transparency", "gtk", "ssd", "titlebar", "window", "opacity", "nautilus", "force", "compositor"]
         title: I18n.tr("Background Effect")
         iconName: "blur_on"
         settingKey: "surfaceBackgroundEffect"
@@ -742,7 +742,7 @@ Column {
 
         SettingsDropdownRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             id: glassPresetRow
             tab: "theme"
             tags: ["preset", "style", "frosted", "acrylic", "mica", "crystal", "smoked", "lite", "liquid", "glass", "theme", "tahoe"]
@@ -815,7 +815,7 @@ Column {
 
         SettingsButtonGroupRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["blur", "source", "wallpaper", "mica", "backdrop", "window"]
             settingKey: "glassBlurSource"
@@ -830,7 +830,7 @@ Column {
 
         SettingsButtonGroupRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["glass", "surface", "clear", "neutral", "theme", "transparent", "tahoe", "matugen"]
             settingKey: "glassSurfaceMode"
@@ -845,7 +845,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["glass", "window", "ssd", "titlebar", "dfiles", "settings", "opacity", "transparent", "tahoe"]
             settingKey: "glassWindowOpacity"
@@ -859,7 +859,7 @@ Column {
 
         SettingsToggleRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["clear", "mask", "alpha", "transparent", "tahoe", "glass"]
             settingKey: "glassClearMask"
@@ -871,7 +871,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["adaptive", "tint", "luminance", "contrast", "tahoe"]
             settingKey: "glassAdaptiveTint"
@@ -885,7 +885,7 @@ Column {
 
         SettingsToggleRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["adaptive", "darken", "luminance", "clamp", "smoky", "contrast", "readability", "dark", "tahoe"]
             settingKey: "glassAdaptiveDarkenEnabled"
@@ -896,7 +896,7 @@ Column {
         }
 
         SettingsSliderRow {
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["adaptive", "darken", "luminance", "clamp", "smoky", "contrast", "readability", "tahoe"]
             settingKey: "glassAdaptiveDarken"
@@ -911,7 +911,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["rim", "crisp", "sharp", "refraction", "bezel", "tahoe"]
             settingKey: "glassRimCrispness"
@@ -925,7 +925,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["rim", "dynamic", "specular", "edge", "light", "tahoe"]
             settingKey: "glassRimDynamic"
@@ -939,7 +939,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["meniscus", "liquid", "bezel", "highlight", "tahoe"]
             settingKey: "glassMeniscus"
@@ -953,7 +953,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["sheen", "top", "gloss", "light", "tahoe"]
             settingKey: "glassTopSheen"
@@ -967,7 +967,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["corner", "radius", "rounded", "sdf", "bezel", "tahoe"]
             settingKey: "glassCornerRadius"
@@ -981,7 +981,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["thickness", "bezel", "depth"]
             settingKey: "glassThickness"
@@ -995,7 +995,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["bezel", "edge", "width"]
             settingKey: "glassBezel"
@@ -1009,7 +1009,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["ior", "index", "refraction"]
             settingKey: "glassIOR"
@@ -1024,7 +1024,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["scale", "ratio", "lens"]
             settingKey: "glassScaleRatio"
@@ -1039,7 +1039,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["refraction", "glass", "distortion"]
             settingKey: "glassRefraction"
@@ -1053,7 +1053,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["blur", "radius", "softness"]
             settingKey: "glassBlurRadius"
@@ -1067,7 +1067,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["specular", "highlight", "shine"]
             settingKey: "glassSpecular"
@@ -1081,7 +1081,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["specular", "saturation", "highlight"]
             settingKey: "glassSpecularSaturation"
@@ -1096,7 +1096,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["dispersion", "chromatic", "rainbow"]
             settingKey: "glassDispersion"
@@ -1110,7 +1110,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["shadow", "inner", "depth"]
             settingKey: "glassInnerShadow"
@@ -1124,7 +1124,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["shadow", "inner", "blur"]
             settingKey: "glassInnerShadowBlur"
@@ -1138,7 +1138,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["shadow", "inner", "spread"]
             settingKey: "glassInnerShadowSpread"
@@ -1152,7 +1152,7 @@ Column {
 
         SettingsRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["shadow", "inner", "color"]
             settingKey: "glassInnerShadowColor"
@@ -1214,7 +1214,7 @@ Column {
 
         SettingsRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["tint", "color", "glass"]
             settingKey: "glassTint"
@@ -1276,7 +1276,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["tint", "opacity", "glass"]
             settingKey: "glassTintStrength"
@@ -1290,7 +1290,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["noise", "grain", "texture"]
             settingKey: "glassNoise"
@@ -1304,7 +1304,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["saturation", "color", "vibrance"]
             settingKey: "glassSaturation"
@@ -1318,7 +1318,7 @@ Column {
 
         SettingsSliderRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["passes", "quality", "blur"]
             settingKey: "glassPasses"
@@ -1331,7 +1331,7 @@ Column {
 
         SettingsToggleRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["specular", "rim", "shadow", "highlight"]
             settingKey: "glassEdgeHighlights"
@@ -1343,9 +1343,9 @@ Column {
 
         SettingsToggleRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
-            tags: ["ssd", "titlebar", "blur", "decoration", "labwc"]
+            tags: ["ssd", "titlebar", "blur", "decoration"]
             settingKey: "glassSsdBlurEnabled"
             text: I18n.tr("SSD titlebar blur")
             description: I18n.tr("Blur behind server-side window titlebars (Telegram, Qt, XWayland).")
@@ -1355,7 +1355,7 @@ Column {
 
         SettingsToggleRow {
             enabled: !(SettingsData.paperModeEnabled ?? false) && (SettingsData.blurEnabled ?? false)
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["gtk", "gtk3", "gtk4", "nautilus", "blur"]
             settingKey: "glassGtkBlurEnabled"
@@ -1366,7 +1366,7 @@ Column {
         }
 
         SettingsButtonGroupRow {
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["gtk", "blur", "mode", "chrome", "sidebar", "headerbar", "full"]
             settingKey: "glassGtkBlurMode"
@@ -1381,7 +1381,7 @@ Column {
         }
 
         SettingsSliderRow {
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["gtk", "window", "opacity", "transparency"]
             settingKey: "glassGtkWindowOpacity"
@@ -1395,7 +1395,7 @@ Column {
         }
 
         SettingsSliderRow {
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["gtk", "headerbar", "opacity", "transparency"]
             settingKey: "glassGtkHeaderOpacity"
@@ -1409,7 +1409,7 @@ Column {
         }
 
         SettingsSliderRow {
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["gtk", "sidebar", "opacity", "transparency"]
             settingKey: "glassGtkSidebarOpacity"
@@ -1423,7 +1423,7 @@ Column {
         }
 
         SettingsSliderRow {
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["gtk", "secondary", "sidebar", "opacity"]
             settingKey: "glassGtkSecondaryOpacity"
@@ -1437,7 +1437,7 @@ Column {
         }
 
         SettingsToggleRow {
-            visible: CompositorService.isLabwc && BlurService.available
+            visible: WindowEffectsService.blurAvailable && BlurService.available
             tab: "theme"
             tags: ["gtk", "maximized", "fullscreen", "opaque", "solid"]
             settingKey: "glassGtkOpaqueWhenMaximized"
@@ -1451,7 +1451,7 @@ Column {
 
         SettingsToggleRow {
             enabled: !(SettingsData.paperModeEnabled ?? false)
-            visible: CompositorService.isLabwc
+            visible: WindowEffectsService.blurAvailable
             tab: "theme"
             tags: ["force", "transparency", "opacity", "compositor", "window", "app"]
             settingKey: "compositorForceTransparency"
@@ -1462,7 +1462,7 @@ Column {
         }
 
         SettingsSliderRow {
-            visible: CompositorService.isLabwc
+            visible: WindowEffectsService.blurAvailable
             tab: "theme"
             tags: ["force", "opacity", "transparency", "window", "compositor"]
             settingKey: "compositorForceOpacity"
@@ -1476,7 +1476,7 @@ Column {
         }
 
         SettingsToggleRow {
-            visible: CompositorService.isLabwc
+            visible: WindowEffectsService.blurAvailable
             tab: "theme"
             tags: ["force", "maximized", "opaque", "window", "compositor"]
             settingKey: "compositorForceSkipMaximized"

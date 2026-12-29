@@ -8,7 +8,7 @@ import Quickshell
  *
  * Touchpad di mesin ini tidak mengirim scroll horizontal yang bisa dipakai
  * Qt (selalu vertikal lebih besar), jadi gerakan dua jari dibaca oleh
- * `labwc-overview-gestured` dari event libinput mentah. Daemon itu mengirim
+ * daemon input backend compositor dari event libinput mentah. Daemon itu mengirim
  * delta horizontal secara terus-menerus (bukan satu "step" setelah ambang),
  * supaya PagedAppsGrid bisa menggeser halaman 1:1 dengan jari lalu
  * menyelesaikan snap saat gerakan berhenti.

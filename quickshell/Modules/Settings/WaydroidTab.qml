@@ -15,7 +15,7 @@ Item {
     LayoutMirroring.enabled: I18n.isRtl
     LayoutMirroring.childrenInherit: true
 
-    readonly property string helper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-waydroid-set"
+    readonly property string helper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-waydroid-set"
 
     property bool loading: true
     property bool busy: false
@@ -81,7 +81,7 @@ Item {
             "--letterbox", lb ? "yes" : "no"
         ], (out, exitCode) => {
             if (exitCode !== 0) {
-                ToastService.showError(out ? String(out).trim() : I18n.tr("Failed to update labwc rule"));
+                ToastService.showError(out ? String(out).trim() : I18n.tr("Failed to update the window rule"));
                 refreshStatus();
                 return;
             }
@@ -210,15 +210,15 @@ Item {
 
         SettingsCard {
             tab: "waydroid"
-            tags: ["waydroid", "labwc", "window", "titlebar", "letterbox", "resize", "scale", "decoration"]
-            title: I18n.tr("Window behavior (labwc)")
+            tags: ["waydroid", "window", "titlebar", "letterbox", "resize", "scale", "decoration"]
+            title: I18n.tr("Window behavior")
             settingKey: "waydroidWindowBehavior"
             iconName: "aspect_ratio"
-            visible: CompositorService.isLabwc
+            visible: CompositorService.backend.supportsWaydroidRules
 
             SettingsToggleRow {
                 tab: "waydroid"
-                tags: ["waydroid", "titlebar", "decoration", "ssd", "move", "minimize", "close", "labwc"]
+                tags: ["waydroid", "titlebar", "decoration", "ssd", "move", "minimize", "close"]
                 settingKey: "waydroidServerDecoration"
                 text: I18n.tr("Show window titlebar")
                 description: I18n.tr("Force server-side titlebar and borders on Waydroid so it can be dragged, minimized, and closed.")
@@ -228,7 +228,7 @@ Item {
 
             SettingsToggleRow {
                 tab: "waydroid"
-                tags: ["waydroid", "letterbox", "scale", "aspect", "ratio", "resize", "maximize", "fullscreen", "black", "labwc"]
+                tags: ["waydroid", "letterbox", "scale", "aspect", "ratio", "resize", "maximize", "fullscreen", "black"]
                 settingKey: "waydroidLetterbox"
                 text: I18n.tr("Letterbox scaling")
                 description: I18n.tr("Keep Waydroid's internal resolution and aspect ratio when resizing, maximizing, or fullscreening the window.")

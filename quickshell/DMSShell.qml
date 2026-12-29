@@ -226,8 +226,9 @@ Item {
         PortalService.systemColorScheme;
         DesktopService.isSystemd;
         TrashService.count;
-        LabwcSwitcherService.active;
-        LabwcAnimService.active;
+        WindowSwitcherService.available;
+        WindowAnimationService.available;
+        WindowSessionService.available;
         backgroundStartup.start();
     }
 
@@ -244,9 +245,7 @@ Item {
                 ThemeAutoService.active;
                 break;
             case 1:
-                PaperModeService.active;
-                LiquidGlassService.active;
-                RainGlassService.active;
+                WindowEffectsService.blurAvailable;
                 break;
             default:
                 stop();
@@ -1411,9 +1410,9 @@ Item {
     }
 
     LazyLoader {
-        id: labwcOverviewLoader
-        active: LabwcOverviewService.available
-        component: LabwcOverview {}
+        id: desktopOverviewLoader
+        active: DesktopOverviewService.available
+        component: DesktopOverview {}
     }
 
     LazyLoader {
@@ -1424,20 +1423,20 @@ Item {
 
     LazyLoader {
         id: snowOverlayLoader
-        active: SnowGlassService.available && SnowGlassService.overlayEnabled
+        active: WindowEffectsService.snowAvailable && WindowEffectsService.snowOverlayEnabled
         component: SnowOverlay {}
     }
 
     LazyLoader {
-        id: labwcWorkspaceSwitcherLoader
-        active: LabwcOverviewService.available
+        id: workspaceSwitcherLoader
+        active: DesktopOverviewService.available
         component: WorkspaceSwitcher {}
     }
 
     LazyLoader {
-        id: labwcSwitcherLoader
-        active: LabwcSwitcherService.available
-        component: LabwcSwitcher {}
+        id: windowSwitcherLoader
+        active: WindowSwitcherService.available
+        component: WindowSwitcher {}
     }
 
     Loader {

@@ -1,10 +1,10 @@
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.Services
 import qs.Widgets
 
-// Menu window ala DMS (rounded, blur, animasi) yang menjalankan aksi labwc
-// lewat bridge `aorus-labwc-action.sh` (unix socket di $XDG_RUNTIME_DIR).
+// Menu window ala DMS (rounded, blur, animasi) untuk window yang sedang fokus.
 DContextMenu {
     id: root
 
@@ -14,33 +14,27 @@ DContextMenu {
     property bool isAlwaysOnTop: false
     property string lockSnap: "none"
     property int _stateGeneration: 0
-    readonly property string actionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-action.sh"
 
     function refreshActiveWindowState() {
         const gen = ++_stateGeneration;
         root.isAlwaysOnTop = false;
         root.lockSnap = "none";
-        Proc.runCommand("labwc-windowmenu-state", [root.actionHelper, "?active-window"], (output, exitCode) => {
-            if (gen !== root._stateGeneration || exitCode !== 0 || !output)
+        CompositorService.backend.queryActiveWindow(info => {
+            if (gen !== root._stateGeneration || !info)
                 return;
-            try {
-                const info = JSON.parse(String(output).trim());
-                root.isAlwaysOnTop = !!info.alwaysOnTop;
-                root.lockSnap = String(info.lockSnap || "none");
-            } catch (e) {}
-        }, 0, 1000, root);
+            root.isAlwaysOnTop = info.pinned;
+            root.lockSnap = info.snapLock;
+        });
     }
 
-    // POSISI. `aorus-labwc-windowmenu` mengirim koordinat kursor dari `?cursor`
-    // (src/action-ipc.c). Di wlroots 0.21 koordinat itu LOGIS di ruang layout --
-    // lihat komentar di src/magnifier.c: "Cursor position in per-output logical
-    // coordinate" -- dan `Quickshell.screens[i].x/y/width/height` juga logis.
+    // POSISI. Pemanggil IPC mengirim koordinat kursor dari compositor. Koordinat itu
+    // LOGIS di ruang layout, dan `Quickshell.screens[i].x/y/width/height` juga logis.
     // Jadi x,y dipakai apa adanya: yang perlu hanya memilih output yang benar
     // lalu kurangi origin output-nya. (Sempat ada yang menganggapnya piksel
     // fisik lalu membaginya dengan scale; itu salah dan menggandakan konversi.)
     //
-    // Argumen ke-3 opsional: nama output dari labwc (kalau nanti `?cursor`
-    // ikut mengirim nama). Kalau kosong, output dicari lewat hit-test.
+    // Argumen ke-3 opsional: nama output dari compositor (kalau pemanggil
+    // tahu namanya). Kalau kosong, output dicari lewat hit-test.
     function openAt(x, y, screenName) {
         let screen = null;
 
@@ -66,7 +60,7 @@ DContextMenu {
     }
 
     // Klik kanan kedua saat menu masih terbuka mendarat di backdrop overlay
-    // yang fullscreen (layer-shell menggenggam pointer), jadi mousebind labwc
+    // yang fullscreen (layer-shell menggenggam pointer), jadi mousebind compositor
     // tidak pernah jalan dan menu tetap menempel di titik pertama. Handler ini
     // memindahkannya ke titik klik baru. DesktopContextMenu punya handler yang
     // sama; WindowMenu sebelumnya tidak.
@@ -76,7 +70,7 @@ DContextMenu {
     }
 
     function run(actionName) {
-        Quickshell.execDetached([root.actionHelper, actionName]);
+        CompositorService.backend.runWindowAction(actionName);
         root.hide();
     }
 
@@ -85,13 +79,13 @@ DContextMenu {
             type: "item",
             icon: "open_with",
             text: I18n.tr("Move"),
-            action: () => root.run("Move")
+            action: () => root.run("move")
         },
         {
             type: "item",
             icon: "aspect_ratio",
             text: I18n.tr("Resize"),
-            action: () => root.run("Resize")
+            action: () => root.run("resize")
         },
         {
             type: "separator"
@@ -101,21 +95,21 @@ DContextMenu {
             icon: "push_pin",
             text: I18n.tr("Always on Top"),
             trailingIcon: root.isAlwaysOnTop ? "check" : "",
-            action: () => root.run("ToggleAlwaysOnTop")
+            action: () => root.run("pin")
         },
         {
             type: "item",
             icon: "align_horizontal_left",
             text: I18n.tr("Lock Snap Left"),
             trailingIcon: root.lockSnap === "left" ? "check" : "",
-            action: () => root.run("ToggleLockSnapLeft")
+            action: () => root.run("snapLockLeft")
         },
         {
             type: "item",
             icon: "align_horizontal_right",
             text: I18n.tr("Lock Snap Right"),
             trailingIcon: root.lockSnap === "right" ? "check" : "",
-            action: () => root.run("ToggleLockSnapRight")
+            action: () => root.run("snapLockRight")
         },
         {
             type: "separator"
@@ -124,19 +118,19 @@ DContextMenu {
             type: "item",
             icon: "remove",
             text: I18n.tr("Minimize"),
-            action: () => root.run("Iconify")
+            action: () => root.run("minimize")
         },
         {
             type: "item",
             icon: "crop_square",
             text: I18n.tr("Maximize"),
-            action: () => root.run("ToggleMaximize")
+            action: () => root.run("maximize")
         },
         {
             type: "item",
             icon: "fullscreen",
             text: I18n.tr("Fullscreen"),
-            action: () => root.run("ToggleFullscreen")
+            action: () => root.run("fullscreen")
         },
         {
             type: "separator"
@@ -145,14 +139,14 @@ DContextMenu {
             type: "item",
             icon: "close",
             text: I18n.tr("Close"),
-            action: () => root.run("Close")
+            action: () => root.run("close")
         },
         {
             type: "item",
             icon: "dangerous",
             text: I18n.tr("Force Close"),
             isDestructive: true,
-            action: () => root.run("ForceClose")
+            action: () => root.run("kill")
         }
     ]
 }

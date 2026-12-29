@@ -2015,7 +2015,7 @@ Item {
                             }
                         }
 
-                        // [patch lokal] snow glass (labwc)
+                        // [patch lokal] snow glass
                         SnowSurface {
                             y: -root.topOverflow
                             width: parent.width
@@ -2238,7 +2238,7 @@ Item {
                     border.width: PopoutMetrics.borderWidth
                     z: 100
 
-                    // [patch lokal] snow glass (labwc)
+                    // [patch lokal] snow glass
                     SnowSurface {
                         anchors.fill: parent
                         visible: PopoutMetrics.snowGlassActive && contentWindow.visible

@@ -144,9 +144,7 @@ Item {
     function handlePress(mouse, source) {
         if (source !== root && "pressed" in source)
             pressSource = source;
-        // [patch lokal] labwc focused screen
-        if (CompositorService.isLabwc && root.parentScreen?.name)
-            CompositorService.setLabwcFocusedOutput(root.parentScreen.name);
+        CompositorService.backend.noteFocusedOutput(root.parentScreen?.name ?? "");
         pressedSegment = segmentIndexAt(source, mouse.x, mouse.y);
         if (mouse.button === Qt.RightButton) {
             const rPos = source.mapToItem(root, mouse.x, mouse.y);
@@ -359,7 +357,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
         }
 
-        // [patch lokal] snow glass (labwc)
+        // [patch lokal] snow glass
         SnowSurface {
             anchors.fill: parent
             z: 50

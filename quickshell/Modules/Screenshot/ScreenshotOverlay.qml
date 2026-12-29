@@ -79,7 +79,7 @@ Scope {
             screen: modelData
             // Surface baru dipetakan setelah frame beku selesai diambil
             // (uiVisible=true). Kalau dipetakan lebih awal dengan
-            // WlrKeyboardFocus.Exclusive, labwc langsung memindahkan fokus
+            // WlrKeyboardFocus.Exclusive, compositor langsung memindahkan fokus
             // keyboard sebelum grim berjalan sehingga popup/context menu
             // (mis. klik kanan browser) langsung tertutup sebelum sempat
             // terfoto.

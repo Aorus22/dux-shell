@@ -25,17 +25,16 @@ Singleton {
     readonly property string dmsBin: Quickshell.env("DMS_EXECUTABLE") || "dms"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     readonly property string tmpDir: runtimeDir + "/dms-screenshot"
-    readonly property string stateHelper: home + "/.local/bin/aorus/aorus-labwc-overview-state"
     readonly property string cropHelper: home + "/.local/bin/aorus/aorus-dms-png-crop"
     readonly property string recorder: home + "/.local/bin/aorus/aorus-dms-screen-record.sh"
     readonly property string shutterSound: "/usr/share/sounds/freedesktop/stereo/camera-shutter.oga"
     // DMS_SCREENSHOT_DIR hanya untuk pengujian di sesi nested.
     readonly property string picturesDir: Quickshell.env("DMS_SCREENSHOT_DIR")
         || (home + "/Pictures/Screenshots")
-    readonly property bool available: CompositorService.isLabwc
+    readonly property bool available: CompositorService.backend.supportsWindowControl
 
     // Output fokus yang dibaca saat PrtScr ditekan (lihat open()).
-    // LabwcOverviewService.focusedOutputName hanya terisi selama overview
+    // DesktopOverviewService.focusedOutputName hanya terisi selama overview
     // dibuka, jadi di luar itu kosong dan dulu screenshot selalu jatuh ke
     // layar pertama.
     property string targetOutputName: ""
@@ -43,13 +42,13 @@ Singleton {
     readonly property var screen: {
         const screens = Quickshell.screens || [];
         const name = root.targetOutputName !== ""
-            ? root.targetOutputName : LabwcOverviewService.focusedOutputName;
+            ? root.targetOutputName : DesktopOverviewService.focusedOutputName;
         return screens.find(s => s.name === name) || screens[0] || null;
     }
     readonly property string screenName: root.screen?.name || ""
     readonly property real screenScale: root.screen?.devicePixelRatio || 1
     // Ukuran layar dalam satuan layout (logis), sama dengan koordinat window
-    // dari labwc action socket.
+    // dari backend compositor.
     readonly property real viewWidth: root.screen?.width || 0
     readonly property real viewHeight: root.screen?.height || 0
     // Sesi aktif (overlay atau rekaman sedang berjalan).
@@ -169,16 +168,6 @@ Singleton {
     property string pendingOpenMode: ""
     property bool resolvingOutput: false
 
-    function parseFocusedOutput(payload) {
-        try {
-            const snapshot = JSON.parse(String(payload).trim());
-            return typeof snapshot?.focusedOutput === "string" ? snapshot.focusedOutput : "";
-        } catch (error) {
-            root.log.warn("Gagal baca output fokus:", error);
-            return "";
-        }
-    }
-
     // Nama layar yang memuat titik (x, y) di ruang layout.
     function screenAt(x, y) {
         const screens = Quickshell.screens || [];
@@ -190,31 +179,21 @@ Singleton {
         return "";
     }
 
-    // Output fokus labwc mengikuti window yang fokus, bukan posisi pointer --
-    // kalau mouse digeser ke monitor lain tanpa klik, nilainya tetap monitor
-    // lama. Jadi utamakan posisi kursor ("?cursor"), dan baru pakai
-    // focusedOutput sebagai cadangan.
+    // Output fokus mengikuti window yang fokus, bukan posisi pointer -- kalau mouse
+    // digeser ke monitor lain tanpa klik, nilainya tetap monitor lama. Jadi utamakan
+    // posisi kursor, dan baru pakai focusedOutput sebagai cadangan.
     function resolveOutputName(callback) {
-        Proc.runCommand("screenshot-cursor", [root.stateHelper, "--cursor"], (out, exitCode) => {
-            let name = "";
-            if (exitCode === 0 && out) {
-                const parts = String(out).trim().split(/\s+/);
-                const x = Number(parts[0]);
-                const y = Number(parts[1]);
-                if (Number.isFinite(x) && Number.isFinite(y))
-                    name = root.screenAt(x, y);
-            }
+        CompositorService.backend.queryCursor(cursor => {
+            const name = cursor ? root.screenAt(cursor.x, cursor.y) : "";
             if (name !== "") {
                 callback(name);
                 return;
             }
-            Proc.runCommand("screenshot-focus-output", [root.stateHelper], (out2, exit2) => {
-                callback(exit2 === 0 && out2 ? root.parseFocusedOutput(out2) : "");
-            }, 0, 1500, root);
-        }, 0, 1500, root);
+            CompositorService.backend.queryWindowState(state => callback(state?.focusedOutput ?? ""));
+        });
     }
 
-    // Output fokus tidak bisa dibaca sinkron dari labwc: tanya state helper
+    // Output fokus tidak bisa dibaca sinkron: tanya compositor
     // dulu (beberapa milidetik), baru mulai sesi supaya overlay, grim, dan
     // koordinat seleksi semuanya memakai layar yang benar.
     function open(requestedMode) {
@@ -419,22 +398,13 @@ Singleton {
     }
 
     // ------------------------------------------------------------------
-    // Window mode (rect dari labwc action socket)
+    // Window mode (rect dari backend compositor)
     // ------------------------------------------------------------------
     function refreshWindows() {
-        if (!root.available || root.stateHelper === "")
+        if (!root.available)
             return;
-        Proc.runCommand("screenshot-windows", [root.stateHelper], (out, exitCode) => {
-            if (exitCode !== 0 || !out)
-                return;
-            let snapshot = null;
-            try {
-                snapshot = JSON.parse(String(out).trim());
-            } catch (error) {
-                root.log.warn("Gagal parse state labwc:", error);
-                return;
-            }
-            if (!snapshot || !Array.isArray(snapshot.workspaces))
+        CompositorService.backend.queryWindowState(snapshot => {
+            if (!snapshot)
                 return;
             const list = [];
             for (const workspace of snapshot.workspaces) {

@@ -18,8 +18,8 @@ Item {
 
     function activate() {
         // [patch lokal] launcher dock memakai app list overview (unified)
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.toggleLauncherFast();
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.toggleLauncherFast();
             return;
         }
         PopoutService.toggleDankLauncherV2();
@@ -37,9 +37,7 @@ Item {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
-            // [patch lokal] labwc focused screen
-            if (CompositorService.isLabwc && root.dockApps?.surfaceContext?.screen?.name)
-                CompositorService.setLabwcFocusedOutput(root.dockApps.surfaceContext.screen.name);
+            CompositorService.backend.noteFocusedOutput(root.dockApps?.surfaceContext?.screen?.name ?? "");
             if (mouse.button === Qt.RightButton) {
                 root.secondaryActivate();
             } else {

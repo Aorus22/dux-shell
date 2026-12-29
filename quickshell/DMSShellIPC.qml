@@ -866,128 +866,128 @@ Item {
 
     IpcHandler {
         function next(): string {
-            if (!LabwcSwitcherService.available)
-                return "LABWC_SWITCHER_NOT_AVAILABLE";
-            LabwcSwitcherService.next();
-            return "LABWC_SWITCHER_NEXT";
+            if (!WindowSwitcherService.available)
+                return "SWITCHER_NOT_AVAILABLE";
+            WindowSwitcherService.next();
+            return "SWITCHER_NEXT";
         }
 
         function prev(): string {
-            if (!LabwcSwitcherService.available)
-                return "LABWC_SWITCHER_NOT_AVAILABLE";
-            LabwcSwitcherService.prev();
-            return "LABWC_SWITCHER_PREV";
+            if (!WindowSwitcherService.available)
+                return "SWITCHER_NOT_AVAILABLE";
+            WindowSwitcherService.prev();
+            return "SWITCHER_PREV";
         }
 
         function commit(): string {
-            LabwcSwitcherService.commit();
-            return "LABWC_SWITCHER_COMMIT";
+            WindowSwitcherService.commit();
+            return "SWITCHER_COMMIT";
         }
 
         function cancel(): string {
-            LabwcSwitcherService.cancel();
-            return "LABWC_SWITCHER_CANCEL";
+            WindowSwitcherService.cancel();
+            return "SWITCHER_CANCEL";
         }
 
-        target: "labwcSwitcher"
+        target: "windowSwitcher"
     }
 
 
     IpcHandler {
         function toggle(): string {
-            if (!LabwcOverviewService.available)
-                return "LABWC_OVERVIEW_NOT_AVAILABLE";
-            LabwcOverviewService.toggle();
-            return LabwcOverviewService.overviewOpen
-                ? "LABWC_OVERVIEW_OPEN_SUCCESS"
-                : "LABWC_OVERVIEW_CLOSE_SUCCESS";
+            if (!DesktopOverviewService.available)
+                return "OVERVIEW_NOT_AVAILABLE";
+            DesktopOverviewService.toggle();
+            return DesktopOverviewService.overviewOpen
+                ? "OVERVIEW_OPEN_SUCCESS"
+                : "OVERVIEW_CLOSE_SUCCESS";
         }
 
         function close(): string {
-            LabwcOverviewService.close();
-            return "LABWC_OVERVIEW_CLOSE_SUCCESS";
+            DesktopOverviewService.close();
+            return "OVERVIEW_CLOSE_SUCCESS";
         }
 
         function showWorkspace(): string {
-            if (!LabwcOverviewService.available)
-                return "LABWC_OVERVIEW_NOT_AVAILABLE";
-            LabwcOverviewService.showWorkspace();
-            if (LabwcOverviewService.appGridOpen)
-                return "LABWC_OVERVIEW_APPGRID_OPEN";
-            return LabwcOverviewService.overviewOpen && !LabwcOverviewService.closing
-                ? "LABWC_OVERVIEW_OPEN_SUCCESS"
-                : "LABWC_OVERVIEW_CLOSE_SUCCESS";
+            if (!DesktopOverviewService.available)
+                return "OVERVIEW_NOT_AVAILABLE";
+            DesktopOverviewService.showWorkspace();
+            if (DesktopOverviewService.appGridOpen)
+                return "OVERVIEW_APPGRID_OPEN";
+            return DesktopOverviewService.overviewOpen && !DesktopOverviewService.closing
+                ? "OVERVIEW_OPEN_SUCCESS"
+                : "OVERVIEW_CLOSE_SUCCESS";
         }
 
         function debug(): string {
-            return LabwcOverviewService.debugState();
+            return DesktopOverviewService.debugState();
         }
 
         function closeAppGrid(): string {
-            LabwcOverviewService.closeAppGrid();
-            return LabwcOverviewService.launcherOpen
-                ? "LABWC_OVERVIEW_APPGRID_STILL_OPEN"
-                : "LABWC_OVERVIEW_APPGRID_CLOSED";
+            DesktopOverviewService.closeAppGrid();
+            return DesktopOverviewService.launcherOpen
+                ? "OVERVIEW_APPGRID_STILL_OPEN"
+                : "OVERVIEW_APPGRID_CLOSED";
         }
 
         function progress(value: string): string {
-            LabwcOverviewService.setDebugProgress(Number(value));
-            return "LABWC_OVERVIEW_PROGRESS " + String(LabwcOverviewService.revealProgress);
+            DesktopOverviewService.setDebugProgress(Number(value));
+            return "OVERVIEW_PROGRESS " + String(DesktopOverviewService.revealProgress);
         }
 
         function gestureBeginDebug(): string {
-            LabwcOverviewService.gestureBegin();
-            return "LABWC_OVERVIEW_GESTURE_BEGIN";
+            DesktopOverviewService.gestureBegin();
+            return "OVERVIEW_GESTURE_BEGIN";
         }
 
         function gestureMoveDebug(dx: string, dy: string): string {
-            LabwcOverviewService.gestureUpdate(Number(dx), Number(dy));
-            return "LABWC_OVERVIEW_GESTURE " + String(LabwcOverviewService.revealProgress);
+            DesktopOverviewService.gestureUpdate(Number(dx), Number(dy));
+            return "OVERVIEW_GESTURE " + String(DesktopOverviewService.revealProgress);
         }
 
         function gestureEndDebug(): string {
-            LabwcOverviewService.gestureEnd(false);
-            return "LABWC_OVERVIEW_GESTURE_END " + String(LabwcOverviewService.revealProgress);
+            DesktopOverviewService.gestureEnd(false);
+            return "OVERVIEW_GESTURE_END " + String(DesktopOverviewService.revealProgress);
         }
 
         function pageDebug(step: string): string {
             AppGridPageService.request(Number(step));
-            return "LABWC_OVERVIEW_PAGE " + String(step);
+            return "OVERVIEW_PAGE " + String(step);
         }
 
         function workspaceSwipeDebug(offset: string): string {
-            LabwcOverviewService.setWorkspaceSwipeDebug(Number(offset));
-            return "LABWC_WORKSPACE_SWIPE "
-                + String(LabwcOverviewService.workspaceSwipeIndexOffset);
+            DesktopOverviewService.setWorkspaceSwipeDebug(Number(offset));
+            return "WORKSPACE_SWIPE "
+                + String(DesktopOverviewService.workspaceSwipeIndexOffset);
         }
 
         function workspaceSwipeEndDebug(): string {
-            LabwcOverviewService.workspaceSwipeFinish();
-            return "LABWC_WORKSPACE_SWIPE_END";
+            DesktopOverviewService.workspaceSwipeFinish();
+            return "WORKSPACE_SWIPE_END";
         }
 
         function swipeUp(): string {
-            if (!LabwcOverviewService.available)
-                return "LABWC_OVERVIEW_NOT_AVAILABLE";
-            LabwcOverviewService.swipeUp();
-            if (LabwcOverviewService.appGridOpen)
-                return "LABWC_OVERVIEW_APPGRID_SUCCESS";
-            return LabwcOverviewService.overviewOpen && !LabwcOverviewService.closing
-                ? "LABWC_OVERVIEW_OPEN_SUCCESS"
-                : "LABWC_OVERVIEW_CLOSE_SUCCESS";
+            if (!DesktopOverviewService.available)
+                return "OVERVIEW_NOT_AVAILABLE";
+            DesktopOverviewService.swipeUp();
+            if (DesktopOverviewService.appGridOpen)
+                return "OVERVIEW_APPGRID_SUCCESS";
+            return DesktopOverviewService.overviewOpen && !DesktopOverviewService.closing
+                ? "OVERVIEW_OPEN_SUCCESS"
+                : "OVERVIEW_CLOSE_SUCCESS";
         }
 
         function swipeDown(): string {
-            if (!LabwcOverviewService.available)
-                return "LABWC_OVERVIEW_NOT_AVAILABLE";
-            const wasLauncher = LabwcOverviewService.launcherOpen;
-            LabwcOverviewService.swipeDown();
+            if (!DesktopOverviewService.available)
+                return "OVERVIEW_NOT_AVAILABLE";
+            const wasLauncher = DesktopOverviewService.launcherOpen;
+            DesktopOverviewService.swipeDown();
             if (wasLauncher)
-                return "LABWC_OVERVIEW_APPGRID_CLOSED";
-            return "LABWC_OVERVIEW_CLOSE_SUCCESS";
+                return "OVERVIEW_APPGRID_CLOSED";
+            return "OVERVIEW_CLOSE_SUCCESS";
         }
 
-        target: "labwcOverview"
+        target: "desktopOverview"
     }
 
     // ! TODO - remove for v1.6

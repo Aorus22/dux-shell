@@ -18,7 +18,7 @@ import qs.Widgets
 Scope {
     id: root
 
-    readonly property var service: LabwcOverviewService
+    readonly property var service: DesktopOverviewService
     readonly property var targetScreen: CompositorService.getFocusedScreen()
 
     Variants {
@@ -133,7 +133,7 @@ Scope {
             visible: true
             color: "transparent"
             mask: Region {}
-            WlrLayershell.namespace: "dms:labwc-workspace-switcher"
+            WlrLayershell.namespace: "dms:workspace-switcher"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.exclusiveZone: -1
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

@@ -8,17 +8,17 @@ import qs.Common
 import qs.Services
 import qs.Widgets
 import qs.DCommon.Widgets
-import LabwcCapture 1.0
+import WindowCapture 1.0
 
 // [local patch] Material 3 Expressive + Liquid Glass Alt+Tab window switcher.
 // No outer container: window cards float directly centered on screen.
 Scope {
     id: root
-    readonly property var service: LabwcSwitcherService
+    readonly property var service: WindowSwitcherService
 
     readonly property var targetScreen: {
         const screens = Quickshell.screens || [];
-        const focusedName = LabwcOverviewService.focusedOutputName || "";
+        const focusedName = DesktopOverviewService.focusedOutputName || "";
         return screens.find(s => s.name === focusedName) || screens[0] || null;
     }
 
@@ -41,7 +41,7 @@ Scope {
                 right: true
             }
 
-            WlrLayershell.namespace: "dms:labwc-window-switcher"
+            WlrLayershell.namespace: "dms:window-switcher"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.exclusiveZone: -1
             WlrLayershell.keyboardFocus: root.service.open
@@ -162,7 +162,7 @@ Scope {
                 visible: switcherWindow.renderActive
 
                 Keys.onPressed: event => {
-                    // Alt+Tab & Alt+Shift+Tab are handled in <1ms by aorus-labwc-overview-gestured;
+                    // Alt+Tab & Alt+Shift+Tab come from the backend's input events;
                     // handle only arrow navigation, Enter/Space, Esc, and plain Tab here.
                     if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
                             && !(event.modifiers & Qt.AltModifier)) {

@@ -149,7 +149,7 @@ Item {
 
     signal itemExecuted
 
-    // Delay activation briefly: labwc refuses to transfer focus while the
+    // Delay activation briefly: the compositor refuses to transfer focus while the
     // launcher layer surface still holds keyboard focus.
     Timer {
         id: activateDelayTimer

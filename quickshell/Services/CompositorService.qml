@@ -9,6 +9,7 @@ import Quickshell.Hyprland
 import qs.Common
 import qs.DCommon.Common as DCommon
 import qs.Services
+import qs.Services.Compositor
 import "../Common/WorkspaceModel.js" as WorkspaceModel
 import "../Common/WindowModel.js" as WindowModel
 import "NiriFullscreen.js" as NiriFullscreen
@@ -29,10 +30,22 @@ Singleton {
     property string compositor: "unknown"
     property bool compositorDetected: false
     property bool outputPowerAvailable: false
+    // What this fork adds beyond the switches below; see Compositor/CompositorBackend.qml
+    readonly property CompositorBackend backend: backendLoader.item ?? noBackend
     readonly property bool genericPowerBackend: compositorDetected && !isNiri && !isHyprland && !isMango && !isSway && !isScroll && !isMiracle && !isLabwc && !isUmbriel
     onGenericPowerBackendChanged: probeOutputPower()
 
     readonly property bool inOverview: (isHyprland && HyprlandService.inOverview) || (isNiri && NiriService.inOverview) || (isMango && MangoService.inOverview)
+
+    CompositorBackend {
+        id: noBackend
+    }
+
+    LazyLoader {
+        id: backendLoader
+        active: root.isLabwc
+        component: LabwcBackend {}
+    }
 
     function probeOutputPower() {
         outputPowerAvailable = false;
@@ -399,27 +412,8 @@ Singleton {
             return MangoService.activeOutput;
         if (isUmbriel)
             return UmbrielService.focusedOutput;
-        // [patch lokal] labwc focused screen
-        if (isLabwc)
-            return labwcFocusedOutput || LabwcWorkspaceWindows.focusedOutput || "";
 
-        return "";
-    }
-
-    property string labwcFocusedOutput: ""
-
-    function setLabwcFocusedOutput(name) {
-        if (name && typeof name === "string")
-            labwcFocusedOutput = name;
-    }
-
-    Connections {
-        target: LabwcWorkspaceWindows
-        enabled: root.isLabwc
-        function onFocusedOutputChanged() {
-            if (LabwcWorkspaceWindows.focusedOutput)
-                root.labwcFocusedOutput = LabwcWorkspaceWindows.focusedOutput;
-        }
+        return backend.focusedOutput;
     }
 
     function getFocusedScreen() {
@@ -806,10 +800,7 @@ Singleton {
             return MangoService.filterCurrentWorkspace(toplevels, screen);
         if (isHyprland)
             return filterHyprlandCurrentWorkspaceSafe(toplevels, screen);
-        // [patch lokal] labwc: saring window sesuai workspace aktif
-        if (isLabwc)
-            return LabwcWorkspaceWindows.filterToplevels(toplevels, screen);
-        return toplevels;
+        return backend.filterToplevels(toplevels, screen);
     }
 
     readonly property string toplevelKey: {

@@ -286,8 +286,8 @@ Singleton {
     }
 
     function openAppDrawer(x, y, width, section, screen) {
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.openDirectAppGrid();
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.openDirectAppGrid();
             return;
         }
         if (appDrawerPopout) {
@@ -297,9 +297,9 @@ Singleton {
     }
 
     function closeAppDrawer() {
-        if (LabwcOverviewService.available && LabwcOverviewService.appGridOpen
-                && !LabwcOverviewService.overviewOpen)
-            LabwcOverviewService.closeAppGrid();
+        if (DesktopOverviewService.available && DesktopOverviewService.appGridOpen
+                && !DesktopOverviewService.overviewOpen)
+            DesktopOverviewService.closeAppGrid();
         appDrawerPopout?.close();
     }
 
@@ -308,8 +308,8 @@ Singleton {
     }
 
     function toggleAppDrawer(x, y, width, section, screen) {
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.toggleLauncherFast();
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.toggleLauncherFast();
             return;
         }
         if (appDrawerPopout) {
@@ -808,9 +808,9 @@ Singleton {
     }
 
     function openDankLauncherV2(triggerUsesOverlayLayer, edgeHoverManaged) {
-        // [patch lokal] unified launcher via LabwcOverviewService v2
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.openDirectAppGrid();
+        // [patch lokal] unified launcher via DesktopOverviewService v2
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.openDirectAppGrid();
             return;
         }
         if (_routeSharedLauncher("", "", false))
@@ -827,8 +827,8 @@ Singleton {
     }
 
     function openDankLauncherV2WithQuery(query: string, triggerUsesOverlayLayer) {
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.openDirectAppGridWith("", query);
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.openDirectAppGridWith("", query);
             return;
         }
         if (_routeSharedLauncher(query, "", false))
@@ -845,8 +845,8 @@ Singleton {
     }
 
     function openDankLauncherV2WithMode(mode: string, triggerUsesOverlayLayer) {
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.openDirectAppGridWith(mode, "");
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.openDirectAppGridWith(mode, "");
             return;
         }
         if (_routeSharedLauncher("", mode, false))
@@ -863,9 +863,9 @@ Singleton {
     }
 
     function closeDankLauncherV2() {
-        if (LabwcOverviewService.available && LabwcOverviewService.appGridOpen
-                && !LabwcOverviewService.overviewOpen)
-            LabwcOverviewService.closeAppGrid();
+        if (DesktopOverviewService.available && DesktopOverviewService.appGridOpen
+                && !DesktopOverviewService.overviewOpen)
+            DesktopOverviewService.closeAppGrid();
         closeIslandActivity("launcher");
         dankLauncherV2Modal?.hide();
     }
@@ -878,8 +878,8 @@ Singleton {
     }
 
     function toggleDankLauncherV2(triggerUsesOverlayLayer) {
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.toggleLauncherFast();
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.toggleLauncherFast();
             return;
         }
         if (_routeSharedLauncher("", "", true))
@@ -895,8 +895,8 @@ Singleton {
     }
 
     function toggleDankLauncherV2WithMode(mode: string, triggerUsesOverlayLayer) {
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.toggleDirectAppGridWith(mode, "");
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.toggleDirectAppGridWith(mode, "");
             return;
         }
         if (_routeSharedLauncher("", mode, true))
@@ -913,8 +913,8 @@ Singleton {
     }
 
     function toggleDankLauncherV2WithQuery(query: string, triggerUsesOverlayLayer) {
-        if (LabwcOverviewService.available) {
-            LabwcOverviewService.toggleDirectAppGridWith("", query);
+        if (DesktopOverviewService.available) {
+            DesktopOverviewService.toggleDirectAppGridWith("", query);
             return;
         }
         if (_routeSharedLauncher(query, "", true))

@@ -339,7 +339,7 @@ Item {
                 }
             }
 
-            // [patch lokal] labwc display modes
+            // [patch lokal] display modes
             SettingsDropdownRow {
                 id: displayModeRow
 
@@ -365,7 +365,7 @@ Item {
                     return DisplayConfigState.getCurrentDisplayMode();
                 }
 
-                visible: CompositorService.isLabwc && connectedOutputs.length > 1
+                visible: CompositorService.backend.supportsDisplayModes && connectedOutputs.length > 1
                 text: I18n.tr("Multiple displays")
                 options: modeEntries.map(e => e.label)
                 currentValue: {

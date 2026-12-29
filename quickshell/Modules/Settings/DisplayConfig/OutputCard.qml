@@ -17,7 +17,7 @@ Column {
     required property string outputName
     required property var outputData
     readonly property bool isConnected: outputData?.connected ?? false
-    // [patch lokal] labwc display modes
+    // [patch lokal] display modes
     readonly property bool isDisabled: {
         void (DisplayConfigState.pendingChanges);
         void (DisplayConfigState.pendingHyprlandChanges);
@@ -70,7 +70,7 @@ Column {
         }
 
         SettingsToggleRow {
-            visible: CompositorService.isLabwc && root.isConnected && (Object.keys(DisplayConfigState.outputs || {}).length > 1 || root.isDisabled)
+            visible: CompositorService.backend.supportsDisplayModes && root.isConnected && (Object.keys(DisplayConfigState.outputs || {}).length > 1 || root.isDisabled)
             text: I18n.tr("Enabled")
             enabled: root.isDisabled || DisplayConfigState.canDisableOutput()
             checked: !root.isDisabled

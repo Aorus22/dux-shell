@@ -579,49 +579,49 @@ Item {
                 }
             }
 
-            // [patch lokal] window session restore (labwc)
+            // [patch lokal] window session restore
             SettingsCard {
-                settingKey: "labwcSessionRestore"
-                tags: ["restore", "session", "windows", "login", "labwc", "reopen"]
+                settingKey: "sessionRestore"
+                tags: ["restore", "session", "windows", "login", "reopen"]
                 width: parent.width
                 iconName: "restore"
-                title: I18n.tr("Restore windows on login (labwc)")
-                visible: CompositorService.isLabwc
+                title: I18n.tr("Restore windows on login")
+                visible: WindowSessionService.available
 
                 SettingsToggleRow {
                     tab: "autostart"
                     tags: ["restore", "session", "windows"]
-                    settingKey: "labwcSessionRestoreEnabled"
+                    settingKey: "sessionRestoreEnabled"
                     text: I18n.tr("Reopen windows from last session")
                     description: I18n.tr("Re-launch the apps that were open and put their windows back where they were. Takes effect on next login.")
-                    checked: SettingsData.labwcSessionRestoreEnabled ?? true
-                    onToggled: newValue => SettingsData.set("labwcSessionRestoreEnabled", newValue)
+                    checked: SettingsData.sessionRestoreEnabled ?? true
+                    onToggled: newValue => SettingsData.set("sessionRestoreEnabled", newValue)
                 }
 
                 SettingsToggleRow {
                     tab: "autostart"
                     tags: ["restore", "shell", "wait"]
-                    settingKey: "labwcSessionRestoreWaitForShell"
+                    settingKey: "sessionRestoreWaitForShell"
                     text: I18n.tr("Wait for the shell to finish loading")
                     description: I18n.tr("Start restored apps only after the shell is ready. Turn this off to start them during login.")
-                    enabled: SettingsData.labwcSessionRestoreEnabled ?? true
-                    checked: SettingsData.labwcSessionRestoreWaitForShell ?? true
-                    onToggled: newValue => SettingsData.set("labwcSessionRestoreWaitForShell", newValue)
+                    enabled: SettingsData.sessionRestoreEnabled ?? true
+                    checked: SettingsData.sessionRestoreWaitForShell ?? true
+                    onToggled: newValue => SettingsData.set("sessionRestoreWaitForShell", newValue)
                 }
 
                 SettingsSliderRow {
                     tab: "autostart"
                     tags: ["restore", "delay", "wait"]
-                    settingKey: "labwcSessionRestoreDelay"
+                    settingKey: "sessionRestoreDelay"
                     text: I18n.tr("Extra delay")
                     description: I18n.tr("Wait before launching restored apps. The delay starts when the shell is ready or, if waiting is off, at login.")
                     minimum: 0
                     maximum: 30
                     step: 1
-                    value: Math.round(SettingsData.labwcSessionRestoreDelay ?? 0)
+                    value: Math.round(SettingsData.sessionRestoreDelay ?? 0)
                     unit: "s"
-                    enabled: SettingsData.labwcSessionRestoreEnabled ?? true
-                    onSliderValueChanged: value => SettingsData.set("labwcSessionRestoreDelay", value)
+                    enabled: SettingsData.sessionRestoreEnabled ?? true
+                    onSliderValueChanged: value => SettingsData.set("sessionRestoreDelay", value)
                 }
             }
 

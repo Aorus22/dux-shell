@@ -697,7 +697,7 @@ Item {
         isClosing = false;
         contentVisible = false;
         // perf: keep the layer surface mapped so the next open does not pay
-        // scene-graph + buffer allocation again (~200 ms on labwc/i915).
+        // scene-graph + buffer allocation again (~200 ms on i915).
         // ModalManager closed above, input region is emptied separately.
         _fluidMotionActive = false;
         _renderActive = false;

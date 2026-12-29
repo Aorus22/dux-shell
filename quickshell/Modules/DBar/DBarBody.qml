@@ -25,11 +25,11 @@ Item {
 
     readonly property bool barRevealed: inputMask.showing
     readonly property bool autoHideActive: topBarCore.autoHide
-    // [patch lokal] fullscreen: labwc pakai toplevel manager
+    // [patch lokal] fullscreen: compositor lain pakai toplevel manager
     readonly property bool fullscreenAutoHide: !barWindow.isIsland && !usesFrameBarChrome && (barConfig?.hideOnFullscreen ?? false) && hostWindow?.dBarLayer === WlrLayer.Overlay && (CompositorService.isNiri ? !CompositorService.overviewActiveOnScreen(screenName) && CompositorService.visibleNiriFullscreenToplevelOnScreen(screen) : CompositorService.fullscreenToplevelOnScreen(screen))
 
 
-    // [patch lokal] paper mode (labwc)
+    // [patch lokal] paper mode
     PaperSurface {
         anchors.fill: parent
         anchors.bottomMargin: -4

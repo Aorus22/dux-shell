@@ -72,6 +72,25 @@ var ISLAND_KEY_MOVES = {
     dankIslandSpringMass: "islandSpringMass"
 };
 
+// Outside configVersion so that upstream's numbering stays free
+var RENAMED_KEYS = {
+    labwcMinimizeStyle: "windowMinimizeStyle",
+    labwcMinimizeDuration: "windowMinimizeDuration",
+    labwcSessionRestoreEnabled: "sessionRestoreEnabled",
+    labwcSessionRestoreWaitForShell: "sessionRestoreWaitForShell",
+    labwcSessionRestoreDelay: "sessionRestoreDelay"
+};
+
+function renameKeys(settings) {
+    for (var oldKey in RENAMED_KEYS) {
+        if (settings?.[oldKey] === undefined)
+            continue;
+        if (settings[RENAMED_KEYS[oldKey]] === undefined)
+            settings[RENAMED_KEYS[oldKey]] = settings[oldKey];
+        delete settings[oldKey];
+    }
+}
+
 function migrateBatteryPillStyle(target) {
     if (!target || typeof target !== "object" || target.batteryPillStyle === undefined)
         return;

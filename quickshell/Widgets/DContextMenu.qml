@@ -384,7 +384,7 @@ Item {
                     shadowEnabled: PopoutMetrics.shadowEnabled
                 }
 
-                // [patch lokal] snow glass (labwc)
+                // [patch lokal] snow glass
                 SnowSurface {
                     anchors.fill: parent
                     z: 100

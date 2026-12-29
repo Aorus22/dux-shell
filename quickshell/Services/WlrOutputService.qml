@@ -184,7 +184,7 @@ Singleton {
         for (const name in outputsData) {
             if (!connectedOutputs[name])
                 continue;
-            // [patch lokal] labwc display modes
+            // [patch lokal] display modes
             const output = outputsData[name];
             let mode = (output.modes && output.current_mode >= 0) ? output.modes[output.current_mode] : null;
             if (!mode && output.enabled !== false && output.modes && output.modes.length > 0) {

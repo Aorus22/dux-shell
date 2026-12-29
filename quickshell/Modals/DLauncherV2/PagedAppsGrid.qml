@@ -579,7 +579,7 @@ Item {
     property var glassScreen: null
     property bool glassVisible: true
 
-    // Disable separate WlrLayer.Overlay PanelWindows (caused 1-2 frame blink on labwc handoff).
+    // Disable separate WlrLayer.Overlay PanelWindows (caused 1-2 frame blink on handoff).
     readonly property bool glassTiles: false
 
     property var _cells: []
@@ -798,7 +798,7 @@ Item {
             const px = event.pixelDelta.x;
 
             if (isTouchpadPhase) {
-                // Horizontal touchpad swipe is handled by aorus-labwc-overview-gestured (AppGridPageService.drag).
+                // Horizontal touchpad swipe arrives through AppGridPageService.drag.
                 const verticalDominant = (py !== 0 || px !== 0)
                     ? Math.abs(py) > Math.abs(px) * 1.25
                     : Math.abs(ay) > Math.abs(ax) * 1.25;

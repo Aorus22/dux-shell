@@ -12,7 +12,7 @@ import qs.Services
 Scope {
     id: root
 
-    readonly property var service: SnowGlassService
+    readonly property var service: WindowEffectsService
 
     Variants {
         model: Quickshell.screens
@@ -25,7 +25,7 @@ Scope {
                 id: snowWindow
 
                 screen: screenScope.modelData
-                visible: root.service.overlayEnabled
+                visible: root.service.snowOverlayEnabled
                 color: "transparent"
 
                 anchors {
@@ -51,13 +51,13 @@ Scope {
 
                     property var flakes: []
                     property real simTime: 0
-                    property int targetCount: Math.max(16, Math.round(24 + root.service.intensity * 76))
+                    property int targetCount: Math.max(16, Math.round(24 + root.service.snow.intensity * 76))
 
                     function spawnFlake(randomY) {
                         const w = Math.max(width, 1);
                         const h = Math.max(height, 1);
                         const depth = Math.random(); // 0 = far, 1 = near
-                        const baseR = (root.service.flakeSize * 0.24) * (0.45 + depth * 0.95);
+                        const baseR = (root.service.snow.flakeSize * 0.24) * (0.45 + depth * 0.95);
                         return {
                             x: Math.random() * w,
                             y: randomY ? (Math.random() * h) : (-baseR * 2 - Math.random() * 24),
@@ -107,7 +107,7 @@ Scope {
                         id: stepTimer
                         interval: 33 // ~30fps, light on Radeon 610M
                         repeat: true
-                        running: snowWindow.visible && root.service.animate
+                        running: snowWindow.visible && root.service.snow.animate
                         onTriggered: {
                             if (snowCanvas.width <= 0 || snowCanvas.height <= 0)
                                 return;
@@ -115,8 +115,8 @@ Scope {
                                 snowCanvas.ensureFlakes();
 
                             const dt = 0.033;
-                            const speedScale = Math.max(0.0, root.service.fallSpeed);
-                            const windRad = root.service.windAngle * Math.PI / 180.0;
+                            const speedScale = Math.max(0.0, root.service.snow.fallSpeed);
+                            const windRad = root.service.snow.windAngle * Math.PI / 180.0;
                             const windFactor = Math.tan(windRad);
                             const w = snowCanvas.width;
                             const h = snowCanvas.height;
@@ -124,7 +124,7 @@ Scope {
                             snowCanvas.simTime += dt;
                             const t = snowCanvas.simTime;
                             const list = snowCanvas.flakes;
-                            const sizeScale = root.service.flakeSize / 6.0;
+                            const sizeScale = root.service.snow.flakeSize / 6.0;
 
                             for (let i = 0; i < list.length; i++) {
                                 const f = list[i];
@@ -156,7 +156,7 @@ Scope {
                 readonly property bool isPrimary: Quickshell.screens.length > 0 && screenScope.modelData === Quickshell.screens[0]
 
                 screen: screenScope.modelData
-                visible: root.service.overlayEnabled && root.service.showHidePill && isPrimary
+                visible: root.service.snowOverlayEnabled && (SettingsData.snowShowHidePill ?? true) && isPrimary
                 color: "transparent"
 
                 anchors {
@@ -217,7 +217,7 @@ Scope {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.service.disableAll()
+                        onClicked: root.service.disableSnow()
                     }
                 }
             }

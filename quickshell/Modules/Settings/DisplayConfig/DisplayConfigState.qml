@@ -249,19 +249,17 @@ Singleton {
         callback(monitorsCache);
     }
 
-    // [patch lokal] labwc kanshi display sync
-    property string _pendingKanshiProfileId: ""
+    property string _pendingProfileId: ""
 
-    function syncKanshiConfig(preferredId) {
-        if (!CompositorService.isLabwc)
+    function syncDisplayProfile(preferredId) {
+        const id = preferredId || _pendingProfileId || SessionData.getActiveDisplayProfile(CompositorService.compositor) || "";
+        const command = CompositorService.backend.displayProfileCommand(id);
+        if (command.length === 0)
             return;
-        const id = preferredId || _pendingKanshiProfileId || SessionData.getActiveDisplayProfile("labwc") || "";
-        _pendingKanshiProfileId = "";
-        const script = Paths.strip(Paths.home) + "/.local/bin/aorus/aorus-dms-kanshi-sync";
-        const args = id ? [script, id] : [script];
-        Proc.runCommand("aorus-dms-kanshi-sync", args, (out, code) => {
+        _pendingProfileId = "";
+        Proc.runCommand("display-profile-sync", command, (out, code) => {
             if (code !== 0)
-                log.warn("aorus-dms-kanshi-sync failed:", code, out);
+                log.warn("display profile sync failed:", code, out);
         });
     }
 
@@ -269,7 +267,7 @@ Singleton {
         monitorsCache = data;
         _monitorsSelfWrite = true;
         monitorsFile.setText(JSON.stringify(data, null, 2));
-        syncKanshiConfig(_pendingKanshiProfileId);
+        syncDisplayProfile(_pendingProfileId);
         if (callback)
             callback(true);
     }
@@ -475,7 +473,7 @@ Singleton {
         const onWriteSuccess = () => {
             SessionData.setActiveDisplayProfile(CompositorService.compositor, configId);
             publishActiveProfileModes();
-            syncKanshiConfig(configId);
+            syncDisplayProfile(configId);
             if (isManual) {
                 profilesLoading = false;
                 profileActivated(configId, profileName);
@@ -1445,7 +1443,7 @@ Singleton {
     // Prevents disabling all outputs and prevents disabling the only output
     // in a single-display configuration.
     function canDisableOutput() {
-        if (!CompositorService.isNiri && !CompositorService.isHyprland && !CompositorService.isLabwc)
+        if (!CompositorService.isNiri && !CompositorService.isHyprland && !CompositorService.backend.supportsDisplayModes)
             return false;
         const totalOutputs = Object.keys(outputs).length;
         if (totalOutputs <= 1)
@@ -1727,7 +1725,7 @@ Singleton {
                 else
                     data.configurations.push(entry);
             }
-            _pendingKanshiProfileId = targetId;
+            _pendingProfileId = targetId;
             SessionData.setActiveDisplayProfile(CompositorService.compositor, targetId);
             writeMonitorsJson(data, success => {
                 if (!success)
@@ -1799,7 +1797,7 @@ Singleton {
         return OutputModel.logicalSize(output, CompositorService.compositor);
     }
 
-    // [patch lokal] labwc display modes
+    // [patch lokal] display modes
     function isOutputDisabled(outputName) {
         if (!outputs[outputName])
             return false;
@@ -1897,7 +1895,7 @@ Singleton {
     }
 
     function applyDisplayModePreset(modeId) {
-        if (!CompositorService.isLabwc)
+        if (!CompositorService.backend.supportsDisplayModes)
             return;
         const names = getOrderedConnectedOutputs();
         if (names.length < 2)

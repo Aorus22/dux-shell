@@ -11,7 +11,7 @@ Item {
     required property var options
 
     function reportAnimIconPos() {
-        if (!CompositorService.isLabwc || !root.visible || root.width <= 0 || root.height <= 0)
+        if (!WindowAnimationService.available || !root.visible || root.width <= 0 || root.height <= 0)
             return;
         const appId = appData?.appId || "";
         const win = root.Window.window;
@@ -29,7 +29,7 @@ Item {
             else if (pos === SettingsData.Position.Right && win.width > 0 && win.width < scr.width)
                 sx = (scr.width - win.width) + pt.x;
         }
-        LabwcAnimService.reportDockIcon(outName, appId, sx, sy);
+        WindowAnimationService.reportDockIcon(outName, appId, sx, sy);
     }
 
     onXChanged: Qt.callLater(reportAnimIconPos)
@@ -211,7 +211,7 @@ Item {
     // overviewFocusedToplevel), so toggleToplevel() would minimize the clicked
     // window. While overview is open, clicking the dock should focus it instead.
     function activateFromOverview(toplevel, forceActivate, delayMs) {
-        if (!toplevel || (!forceActivate && !LabwcOverviewService.overviewOpen && !LabwcOverviewService.appGridOpen))
+        if (!toplevel || (!forceActivate && !DesktopOverviewService.overviewOpen && !DesktopOverviewService.appGridOpen))
             return false;
         if (restoreSpecialWorkspaceWindow(toplevel))
             return true;
@@ -432,8 +432,8 @@ Item {
             // clicking the dock should focus the window, not toggle-minimize it.
             const launcherWasVisible = PopoutService.dankLauncherV2Modal
                 && PopoutService.dankLauncherV2Modal.shouldBeVisible;
-            const overviewWasOpen = (LabwcOverviewService.overviewOpen
-                && !LabwcOverviewService.closing) || LabwcOverviewService.appGridOpen;
+            const overviewWasOpen = (DesktopOverviewService.overviewOpen
+                && !DesktopOverviewService.closing) || DesktopOverviewService.appGridOpen;
 
             // Fullscreen launcher sits on top; close it first so the focused
             // window isn't covered.
@@ -442,7 +442,7 @@ Item {
 
             // [local patch] close overview when a dock app is clicked
             if (overviewWasOpen)
-                LabwcOverviewService.close();
+                DesktopOverviewService.close();
 
             switch (appData.type) {
             case "pinned":

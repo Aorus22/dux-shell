@@ -250,7 +250,7 @@ Item {
         LauncherButton {
             id: launcherButton
             // [patch lokal] topbar launcher memakai unified App Grid
-            isActive: LabwcOverviewService.available ? LabwcOverviewService.appGridOpen : false
+            isActive: DesktopOverviewService.available ? DesktopOverviewService.appGridOpen : false
             widgetThickness: surfaceContext.widgetThickness
             barThickness: surfaceContext.thickness
             section: root.getWidgetSection(parent)
@@ -270,8 +270,8 @@ Item {
             }
 
             function openWithMode(mode) {
-                if (LabwcOverviewService.available) {
-                    LabwcOverviewService.openDirectAppGridWith(mode, "");
+                if (DesktopOverviewService.available) {
+                    DesktopOverviewService.openDirectAppGridWith(mode, "");
                     return;
                 }
                 if (!_preparePopout())
@@ -280,8 +280,8 @@ Item {
             }
 
             function toggleWithMode(mode) {
-                if (LabwcOverviewService.available) {
-                    LabwcOverviewService.toggleDirectAppGridWith(mode, "");
+                if (DesktopOverviewService.available) {
+                    DesktopOverviewService.toggleDirectAppGridWith(mode, "");
                     return;
                 }
                 if (!_preparePopout())
@@ -290,8 +290,8 @@ Item {
             }
 
             function openWithQuery(query) {
-                if (LabwcOverviewService.available) {
-                    LabwcOverviewService.openDirectAppGridWith("", query);
+                if (DesktopOverviewService.available) {
+                    DesktopOverviewService.openDirectAppGridWith("", query);
                     return;
                 }
                 if (!_preparePopout())
@@ -300,8 +300,8 @@ Item {
             }
 
             function toggleWithQuery(query) {
-                if (LabwcOverviewService.available) {
-                    LabwcOverviewService.toggleDirectAppGridWith("", query);
+                if (DesktopOverviewService.available) {
+                    DesktopOverviewService.toggleDirectAppGridWith("", query);
                     return;
                 }
                 if (!_preparePopout())
@@ -310,8 +310,8 @@ Item {
             }
 
             onClicked: {
-                if (LabwcOverviewService.available) {
-                    LabwcOverviewService.toggleLauncherFast();
+                if (DesktopOverviewService.available) {
+                    DesktopOverviewService.toggleLauncherFast();
                     return;
                 }
                 root.openWidgetPopout({

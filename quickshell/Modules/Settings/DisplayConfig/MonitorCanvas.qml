@@ -10,7 +10,7 @@ Rectangle {
     property string draggingOutput: ""
     readonly property bool identifyActive: draggingOutput !== "" || identifyButton.pressed
 
-    // [patch lokal] labwc display modes
+    // [patch lokal] display modes
     property var filteredOutputs: {
         void (DisplayConfigState.pendingChanges);
         void (DisplayConfigState.pendingHyprlandChanges);

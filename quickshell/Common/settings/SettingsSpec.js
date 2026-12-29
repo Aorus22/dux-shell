@@ -627,7 +627,7 @@ var LOCAL_SPEC = {
     macTahoeAccentStyle: {
         def: "semantic"
     },
-    // [patch lokal] snow glass (labwc)
+    // [patch lokal] snow glass
     snowGlassEnabled: {
         def: false
     },
@@ -664,7 +664,7 @@ var LOCAL_SPEC = {
     snowWindAngle: {
         def: 8.0
     },
-    // [patch lokal] rain glass (labwc)
+    // [patch lokal] rain glass
     rainGlassEnabled: {
         def: false
     },
@@ -689,7 +689,7 @@ var LOCAL_SPEC = {
     rainWindAngle: {
         def: 12.0
     },
-    // [patch lokal] paper mode (labwc)
+    // [patch lokal] paper mode
     paperModeEnabled: {
         def: false
     },
@@ -708,7 +708,7 @@ var LOCAL_SPEC = {
     paperExcludedApps: {
         def: "mpv,vlc,imv,steam,gamescope"
     },
-    // [patch lokal] liquid glass (labwc)
+    // [patch lokal] liquid glass
     glassRefraction: {
         def: 0.45
     },
@@ -835,21 +835,21 @@ var LOCAL_SPEC = {
     compositorForceSkipMaximized: {
         def: false
     },
-    // [patch lokal] window animations (labwc)
-    labwcMinimizeStyle: {
+    // [patch lokal] window animations
+    windowMinimizeStyle: {
         def: "windows"
     },
-    labwcMinimizeDuration: {
+    windowMinimizeDuration: {
         def: 220
     },
-    // [patch lokal] window session restore (labwc)
-    labwcSessionRestoreEnabled: {
+    // [patch lokal] window session restore
+    sessionRestoreEnabled: {
         def: true
     },
-    labwcSessionRestoreWaitForShell: {
+    sessionRestoreWaitForShell: {
         def: true
     },
-    labwcSessionRestoreDelay: {
+    sessionRestoreDelay: {
         def: 0
     },
     systemTrayIconTintMode: {

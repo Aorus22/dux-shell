@@ -13,12 +13,12 @@ import qs.Widgets
 import qs.Widgets as Widgets
 import qs.Modals.DLauncherV2
 import qs.Modals.DLauncherV2.Components
-import LabwcCapture 1.0
+import WindowCapture 1.0
 
 // GNOME 40+ style Overview & App Grid on a single layer-shell surface.
 //
 // - Keep the surface mapped (empty mask while idle) so the first 3-finger
-//   swipe frame avoids buffer-allocation stall (~200 ms on labwc/i915).
+//   swipe frame avoids buffer-allocation stall (~200 ms on i915).
 // - 144Hz FrameAnimation smooths incremental touchpad deltas without
 //   restarting a NumberAnimation on every event.
 // - Workspace cards & spatial window morphing use pure scale+x+y transforms
@@ -27,7 +27,7 @@ import LabwcCapture 1.0
 //   compositor blur matching the launcher.
 Scope {
     id: root
-    readonly property var service: LabwcOverviewService
+    readonly property var service: DesktopOverviewService
     readonly property var focusedScreen: {
         const screens = Quickshell.screens || [];
         return screens.find(s => s.name === service.focusedOutputName)
@@ -234,7 +234,7 @@ Scope {
 
             visible: true
             anchors { top: true; left: true; right: true; bottom: true }
-            WlrLayershell.namespace: "dms:labwc-workspace-overview"
+            WlrLayershell.namespace: "dms:desktop-overview"
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.exclusiveZone: -1
             WlrLayershell.keyboardFocus: overviewWindow.interactive
@@ -444,7 +444,7 @@ Scope {
                         const v = parseFloat(data.trim());
                         if (!isNaN(v)) {
                             overviewWindow.wallpaperLuminance = v;
-                            console.info("[LabwcOverview] wallpaperLuma=" + v
+                            console.info("[DesktopOverview] wallpaperLuma=" + v
                                 + " effective=" + overviewWindow.effectiveAppListLuminance.toFixed(3)
                                 + " textColor=" + overviewWindow.appListTextColor);
                         }

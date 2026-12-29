@@ -8,21 +8,14 @@ import Quickshell.Wayland
 import Quickshell.WindowManager
 import qs.Common
 import qs.Services
-import LabwcCapture 1.0
+import WindowCapture 1.0
 
 Singleton {
     id: root
 
-    readonly property var log: Log.scoped("LabwcOverviewService")
-    readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string stateHelper: home + "/.local/bin/aorus/aorus-labwc-overview-state"
-    readonly property string actionHelper: home + "/.local/bin/aorus/aorus-labwc-action.sh"
-    readonly property string activateHelper: home + "/.local/bin/aorus/aorus-labwc-overview-activate"
-    readonly property string moveHelper: home + "/.local/bin/aorus/aorus-labwc-overview-move"
-    readonly property string captureHelper: home + "/.local/bin/aorus/aorus-labwc-overview-capture"
-    readonly property string gestureHelper: home + "/.local/bin/aorus/aorus-labwc-overview-gestured"
-    readonly property string desktopSession: Quickshell.env("DESKTOP_SESSION") || ""
-    readonly property bool available: CompositorService.isLabwc
+    readonly property var log: Log.scoped("DesktopOverviewService")
+    readonly property var backend: CompositorService.backend
+    readonly property bool available: backend.supportsWindowControl
     property bool overviewOpen: false
     property bool closing: false
     // 0 = desktop, 1 = overview fully open. Driven 1:1 while the fingers move,
@@ -51,7 +44,7 @@ Singleton {
 
     // ------------------------------------------------------------------
     // GNOME-style workspace strip during horizontal 3-finger swipe.
-    // labwc-anim shifts workspaces by `dx * 18` px.
+    // Must match how far the compositor shifts workspaces: `dx * 18` px.
     // ------------------------------------------------------------------
     readonly property real workspaceSwipeGain: 18.0
     readonly property real workspaceSwipeLayoutWidth: {
@@ -95,19 +88,6 @@ Singleton {
     property string lastError: ""
     property bool panelAlive: false
     property bool panelMapped: false
-    property bool capturing: false
-    property bool snapshotTaken: false
-    property string screenshotPath: ""
-    property var windowScreenshots: ({})
-    property var pendingCaptures: ({})
-    property var failedCaptures: ({})
-    property var pendingCaptureWorkspaces: []
-    property bool captureScheduled: false
-    property bool captureRefreshed: false
-    property var _batchPathToId: ({})
-    property int _batchGeneration: 0
-    property string _batchStdinPayload: ""
-    property var _lastKnownWindowIds: ({})
     readonly property bool launcherOpen: {
         const modal = PopoutService.dankLauncherV2Modal;
         return modal ? modal.spotlightOpen === true : false;
@@ -153,10 +133,7 @@ Singleton {
             activeWorkspaceNumber: activeWorkspaceNumber,
             windowsetCount: (WindowManager.windowsets || []).length,
             windowsetNames: (WindowManager.windowsets || []).map(ws => ws.name + ":" + ws.active).join(","),
-            capturing: capturing,
-            snapshotTaken: snapshotTaken,
             snapshotReady: snapshotReady,
-            screenshotPath: screenshotPath,
             capturedWindows: CaptureHub.cachedCount,
             workspaceCount: workspaces.length,
             activeIndex: selectedWorkspaceIndex,
@@ -216,8 +193,8 @@ Singleton {
 
     Process {
         id: gestureReader
-        running: root.available
-        command: [root.gestureHelper]
+        running: command.length > 0
+        command: root.backend.inputEventCommand
         stdout: SplitParser {
             onRead: line => root.handleGestureLine(line)
         }
@@ -228,62 +205,7 @@ Singleton {
         id: gestureRestart
         interval: 800
         repeat: false
-        onTriggered: gestureReader.running = root.available
-    }
-
-    // ------------------------------------------------------------------
-    // Batch window capture (1 Wayland connection per refresh)
-    // ------------------------------------------------------------------
-    Process {
-        id: captureBatchProcess
-        command: [root.captureHelper, "--batch"]
-        stdinEnabled: true
-        onStarted: {
-            if (root._batchStdinPayload)
-                write(root._batchStdinPayload);
-            stdinEnabled = false;
-        }
-        stdout: SplitParser {
-            onRead: line => root.handleCaptureBatchLine(line)
-        }
-        onExited: {
-            root.pendingCaptures = ({});
-            root._batchPathToId = ({});
-        }
-    }
-
-    function handleCaptureBatchLine(line) {
-        if (!overviewOpen || closing)
-            return;
-        const parts = String(line || "").split("\t");
-        if (parts.length < 2)
-            return;
-        const status = parts[0];
-        const path = parts[1];
-        const id = _batchPathToId[path];
-        if (!id)
-            return;
-
-        const nextPending = Object.assign({}, pendingCaptures);
-        delete nextPending[id];
-        pendingCaptures = nextPending;
-
-        if (status === "OK") {
-            const images = Object.assign({}, windowScreenshots);
-            images[id] = "file://" + path + "?t=" + Date.now();
-            windowScreenshots = images;
-            if (failedCaptures[id]) {
-                const nextFailed = Object.assign({}, failedCaptures);
-                delete nextFailed[id];
-                failedCaptures = nextFailed;
-            }
-        } else {
-            const failed = Object.assign({}, failedCaptures);
-            failed[id] = true;
-            failedCaptures = failed;
-            if (parts[2])
-                log.warn("Window capture unavailable:", id, parts[2]);
-        }
+        onTriggered: gestureReader.running = gestureReader.command.length > 0
     }
 
     function workspaceSwipeBegin() {
@@ -487,12 +409,12 @@ Singleton {
             handleHotkey(String(event.action || ""));
         else if (event.phase === "altTab") {
             if (event.shift === true)
-                LabwcSwitcherService.prev();
+                WindowSwitcherService.prev();
             else
-                LabwcSwitcherService.next();
+                WindowSwitcherService.next();
         }
         else if (event.phase === "altRelease")
-            LabwcSwitcherService.commit();
+            WindowSwitcherService.commit();
         else if (event.phase === "scrollEnd")
             AppGridPageService.endDrag();
         else if (event.phase === "scroll" && (appGridOpen || launcherOpen)) {
@@ -576,31 +498,6 @@ Singleton {
         gestureActive = false;
         gestureIntent = "pending";
         gestureStartProgress = (overviewOpen && !closing) ? 1 : 0;
-    }
-
-    function prefetchState() {
-        if (!available || requestPending)
-            return;
-        requestPending = true;
-        Proc.runCommand("aorus-labwc-overview-state", [stateHelper], (output, exitCode) => {
-            requestPending = false;
-            if (exitCode !== 0 || !output)
-                return;
-            try {
-                const snapshot = JSON.parse(output.trim());
-                const validated = validateSnapshot(snapshot);
-                if (!validated)
-                    return;
-                workspaces = validated.workspaces;
-                focusedOutputName = validated.focusedOutput;
-                snapshotReady = true;
-                selectedWorkspaceIndex = Math.max(0,
-                    Math.min(selectedWorkspaceIndex, workspaces.length - 1));
-                pendingCaptureWorkspaces = validated.workspaces;
-                cleanupStaleCaches(validated.workspaces);
-            } catch (error) {
-            }
-        }, 0, 2000, root);
     }
 
     function gestureUpdate(dx, dy, tMs) {
@@ -760,8 +657,6 @@ Singleton {
             setOpen(true);
         revealProgress = 1;
         gestureActive = false;
-        if (pendingCaptureWorkspaces.length > 0)
-            captureWindows(pendingCaptureWorkspaces, false);
     }
 
     function swipeUp() {
@@ -857,16 +752,6 @@ Singleton {
             openGeneration++;
             requestPending = false;
             snapshotReady = workspaces.length > 0;
-            snapshotTaken = false;
-            screenshotPath = "";
-            pendingCaptures = ({});
-            failedCaptures = ({});
-            pendingCaptureWorkspaces = [];
-            captureScheduled = false;
-            captureRefreshed = false;
-            captureDelay.stop();
-            captureRefresh.stop();
-            capturing = false;
             lastError = "";
             if (!gestureActive) {
                 revealProgress = 0;
@@ -892,8 +777,6 @@ Singleton {
         activationDelay.stop();
         openGeneration++;
         requestPending = false;
-        if (captureBatchProcess.running)
-            captureBatchProcess.running = false;
         if (!gestureActive)
             revealProgress = 0;
         closeAnimation.restart();
@@ -903,136 +786,29 @@ Singleton {
         setOpen(false);
     }
 
-    function validateSnapshot(snapshot) {
-        if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)
-                || snapshot.error || typeof snapshot.focusedOutput !== "string"
-                || !Array.isArray(snapshot.workspaces) || snapshot.workspaces.length < 1) {
-            return null;
-        }
-
-        const indexes = Object.create(null);
-        const globalIds = Object.create(null);
-        const validated = [];
-        let activeCount = 0;
-
-        for (const sourceWorkspace of snapshot.workspaces) {
-            if (!sourceWorkspace || typeof sourceWorkspace !== "object"
-                    || !Number.isInteger(sourceWorkspace.index) || sourceWorkspace.index <= 0
-                    || typeof sourceWorkspace.name !== "string"
-                    || typeof sourceWorkspace.active !== "boolean"
-                    || !Array.isArray(sourceWorkspace.windows)) {
-                return null;
-            }
-            const indexKey = String(sourceWorkspace.index);
-            if (indexes[indexKey])
-                return null;
-            indexes[indexKey] = true;
-            if (sourceWorkspace.active)
-                activeCount++;
-
-            const workspaceIds = Object.create(null);
-            const windows = [];
-            for (const sourceWindow of sourceWorkspace.windows) {
-                if (!sourceWindow || typeof sourceWindow !== "object"
-                        || typeof sourceWindow.id !== "string" || !/^[0-9]+$/.test(sourceWindow.id)
-                        || typeof sourceWindow.title !== "string"
-                        || typeof sourceWindow.appId !== "string"
-                        || typeof sourceWindow.output !== "string"
-                        || !Number.isInteger(sourceWindow.x) || !Number.isInteger(sourceWindow.y)
-                        || !Number.isInteger(sourceWindow.width) || sourceWindow.width < 0
-                        || !Number.isInteger(sourceWindow.height) || sourceWindow.height < 0
-                        || typeof sourceWindow.minimized !== "boolean"
-                        || typeof sourceWindow.omnipresent !== "boolean") {
-                    return null;
-                }
-                if (workspaceIds[sourceWindow.id])
-                    return null;
-                workspaceIds[sourceWindow.id] = true;
-
-                const previousOmnipresent = globalIds[sourceWindow.id];
-                if (previousOmnipresent !== undefined
-                        && (!previousOmnipresent || !sourceWindow.omnipresent)) {
-                    return null;
-                }
-                globalIds[sourceWindow.id] = sourceWindow.omnipresent;
-                windows.push({
-                    id: sourceWindow.id,
-                    identifier: typeof sourceWindow.identifier === "string" ? sourceWindow.identifier : "",
-                    title: sourceWindow.title,
-                    appId: sourceWindow.appId,
-                    output: sourceWindow.output,
-                    x: sourceWindow.x,
-                    y: sourceWindow.y,
-                    width: sourceWindow.width,
-                    height: sourceWindow.height,
-                    focused: sourceWindow.focused === true,
-                    minimized: sourceWindow.minimized,
-                    omnipresent: sourceWindow.omnipresent
-                });
-            }
-            validated.push({
-                index: sourceWorkspace.index,
-                name: sourceWorkspace.name,
-                active: sourceWorkspace.active,
-                windows: windows
-            });
-        }
-
-        return activeCount === 1
-            ? { focusedOutput: snapshot.focusedOutput, workspaces: validated }
-            : null;
-    }
-
-    function cleanupStaleCaches(snapshotWorkspaces) {
-        const liveIds = {};
-        for (const ws of snapshotWorkspaces) {
-            for (const w of ws.windows || [])
-                liveIds[w.id] = true;
-        }
-        _lastKnownWindowIds = liveIds;
-    }
-
     function refresh() {
         if (!overviewOpen || closing || requestPending)
             return;
         requestPending = true;
         const generation = openGeneration;
-        Proc.runCommand("aorus-labwc-overview-state", [stateHelper], (output, exitCode) => {
+        backend.queryWindowState((state, error) => {
             if (generation !== openGeneration || !overviewOpen || closing)
                 return;
             requestPending = false;
-            if (exitCode !== 0 || !output) {
-                capturing = false;
-                lastError = output || "Failed to read workspace state";
+            if (!state) {
+                lastError = error;
                 return;
             }
-            try {
-                const snapshot = JSON.parse(output.trim());
-                const validated = validateSnapshot(snapshot);
-                if (!validated) {
-                    capturing = false;
-                    lastError = snapshot?.error || "Invalid workspace state";
-                    return;
-                }
-                workspaces = validated.workspaces;
-                cleanupStaleCaches(validated.workspaces);
-                captureWindows(validated.workspaces, false);
-                focusedOutputName = validated.focusedOutput;
-                snapshotReady = true;
-                selectedWorkspaceIndex = Math.max(0,
-                    Math.min(selectedWorkspaceIndex, workspaces.length - 1));
-                lastError = "";
-                snapshotTaken = true;
-                capturing = false;
-            } catch (error) {
-                capturing = false;
-                lastError = String(error);
-                log.warn("Failed to parse Labwc overview state:", error);
-            }
-        }, 0, 3000, root);
+            workspaces = state.workspaces;
+            captureWindows(state.workspaces);
+            focusedOutputName = state.focusedOutput;
+            snapshotReady = true;
+            selectedWorkspaceIndex = Math.max(0, Math.min(selectedWorkspaceIndex, workspaces.length - 1));
+            lastError = "";
+        });
     }
 
-    function captureWindows(snapshotWorkspaces, activeOnly) {
+    function captureWindows(snapshotWorkspaces) {
         if (!overviewOpen || closing || !CaptureHub.available)
             return;
         const seen = {};
@@ -1041,7 +817,7 @@ Singleton {
                 continue;
             // Active workspace streams live via WindowPreviewItem (live: true);
             // other workspaces are snapshotted to RAM only if not yet cached.
-            if (workspace.active && !activeOnly)
+            if (workspace.active)
                 continue;
             for (const windowData of workspace.windows) {
                 if (!windowData || seen[windowData.id])
@@ -1085,13 +861,11 @@ Singleton {
             return;
         const target = Number(workspace.index);
         const generation = openGeneration;
-        Proc.runCommand("labwc-overview-switch", [
-            actionHelper, "GoToDesktop", "to=" + String(target)
-        ], (output, exitCode) => {
+        backend.switchWorkspace(target, error => {
             if (generation !== openGeneration || !overviewOpen || closing)
                 return;
-            if (exitCode !== 0) {
-                lastError = output || "Failed to switch workspace";
+            if (error) {
+                lastError = error;
                 return;
             }
             const list = workspaces || [];
@@ -1102,7 +876,7 @@ Singleton {
                 }
             }
             refresh();
-        }, 0, 5000, root);
+        });
     }
 
     function moveWindow(windowData, workspace) {
@@ -1114,32 +888,30 @@ Singleton {
             return;
         if (windowData.omnipresent)
             return;
-        Proc.runCommand("aorus-labwc-overview-move", [moveHelper, id, String(index)],
-            (output, exitCode) => {
-                if (exitCode !== 0) {
-                    lastError = output || "Failed to move window";
-                    return;
-                }
-                lastError = "";
-                requestPending = false;
-                refresh();
-            }, 0, 5000, root);
+        backend.moveWindow(id, index, error => {
+            if (error) {
+                lastError = error;
+                return;
+            }
+            lastError = "";
+            requestPending = false;
+            refresh();
+        });
     }
 
     function closeWindow(windowData) {
         if (!windowData || !/^[0-9]+$/.test(windowData.id) || closing)
             return;
         const id = windowData.id;
-        Proc.runCommand("labwc-overview-close-" + id, [activateHelper, "--close", id],
-            (output, exitCode) => {
-                if (exitCode !== 0) {
-                    const toplevel = matchingToplevel(windowData);
-                    if (toplevel && typeof toplevel.close === "function")
-                        toplevel.close();
-                }
-                requestPending = false;
-                Qt.callLater(refresh);
-            }, 0, 3000, root);
+        backend.closeWindow(id, error => {
+            if (error) {
+                const toplevel = matchingToplevel(windowData);
+                if (toplevel && typeof toplevel.close === "function")
+                    toplevel.close();
+            }
+            requestPending = false;
+            Qt.callLater(refresh);
+        });
     }
 
     function activateWindow(windowData) {
@@ -1163,21 +935,19 @@ Singleton {
         onTriggered: {
             const generation = requestGeneration;
             const windowId = root.pendingWindowId;
-            Proc.runCommand("aorus-labwc-overview-activate", [root.activateHelper, windowId],
-                (output, exitCode) => {
-                    if (generation !== root.activationGeneration
-                            || !root.overviewOpen || root.closing)
-                        return;
-                    root.activationPending = false;
-                    root.pendingWindowId = "";
-                    if (exitCode !== 0) {
-                        root.activatingWindowId = "";
-                        root.lastError = output || "Failed to focus window";
-                        root.keyboardFocusEnabled = true;
-                        return;
-                    }
-                    root.close();
-                }, 0, 5000, root);
+            root.backend.activateWindow(windowId, error => {
+                if (generation !== root.activationGeneration || !root.overviewOpen || root.closing)
+                    return;
+                root.activationPending = false;
+                root.pendingWindowId = "";
+                if (error) {
+                    root.activatingWindowId = "";
+                    root.lastError = error;
+                    root.keyboardFocusEnabled = true;
+                    return;
+                }
+                root.close();
+            });
         }
     }
 
@@ -1203,13 +973,6 @@ Singleton {
         pendingWindowId = "";
         activatingWindowId = "";
         lastError = "";
-        pendingCaptures = ({});
-        failedCaptures = ({});
-        pendingCaptureWorkspaces = [];
-        captureScheduled = false;
-        captureRefreshed = false;
-        captureDelay.stop();
-        captureRefresh.stop();
         panelMapped = false;
     }
 
@@ -1218,30 +981,6 @@ Singleton {
         interval: 300
         repeat: false
         onTriggered: root.finishClose()
-    }
-
-    Timer {
-        id: captureDelay
-        interval: 120
-        repeat: false
-        onTriggered: {
-            root.captureScheduled = false;
-            root.captureWindows(root.pendingCaptureWorkspaces, false);
-            if (!root.captureRefreshed) {
-                root.captureRefreshed = true;
-                captureRefresh.restart();
-            }
-        }
-    }
-
-    Timer {
-        id: captureRefresh
-        interval: 800
-        repeat: false
-        onTriggered: {
-            if (root.overviewOpen && !root.closing)
-                root.captureWindows(root.pendingCaptureWorkspaces, true);
-        }
     }
 
     Timer {

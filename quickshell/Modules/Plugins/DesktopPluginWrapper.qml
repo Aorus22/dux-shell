@@ -20,10 +20,10 @@ Item {
     readonly property bool overviewActive: CompositorService.isNiri && NiriService.inOverview
     readonly property bool clickThrough: instanceData?.config?.clickThrough ?? false
 
-    // [patch lokal] desktop widget blur (labwc)
+    // [patch lokal] desktop widget blur
     // Kartu widget jadi kaca kalau blur aktif (saklar yang sama dengan bar/dock).
     readonly property bool blurRegionWanted: BlurService.enabled && contentShowing
-    // [/patch lokal] desktop widget blur (labwc)
+    // [/patch lokal] desktop widget blur
 
     // Unmapping with the widget still in the last buffer leaves a stale image in
     // Hyprland's blur cache behind transparent tiled windows (#2955), so hide the
@@ -63,7 +63,7 @@ Item {
         visible: root.contentShowing || root.surfaceLingering
         color: "transparent"
 
-        // [patch lokal] desktop widget blur (labwc)
+        // [patch lokal] desktop widget blur
         BackgroundEffect.blurRegion: root.blurRegionWanted ? widgetBlurRegion : null
 
         /*
@@ -84,7 +84,7 @@ Item {
             if (root.blurRegionWanted)
                 widgetBlurRegion.changed();
         }
-        // [/patch lokal] desktop widget blur (labwc)
+        // [/patch lokal] desktop widget blur
 
         Region {
             id: emptyMask
@@ -114,7 +114,7 @@ Item {
             top: true
         }
 
-        // [patch lokal] snow glass (labwc) — headroom atas agar gundukan salju (y < 0) tidak terpotong batas window
+        // [patch lokal] snow glass — headroom atas agar gundukan salju (y < 0) tidak terpotong batas window
         readonly property real snowTopPad: ((SettingsData.snowGlassEnabled ?? false) && (SettingsData.snowCapEnabled ?? true) && !(SettingsData.paperModeEnabled ?? false)) ? Math.ceil(Math.max(6.0, Math.min(18.0, (SettingsData.snowCapHeight ?? 8.0) * 1.15))) + 2 : 0
 
         WlrLayershell.margins {

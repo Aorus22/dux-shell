@@ -39,27 +39,13 @@ DockContextMenuBase {
             if (p > 0 && pids.indexOf(p) === -1)
                 pids.push(p);
         }
-        if (pids.length > 0 && !CompositorService.isLabwc) {
-            Quickshell.execDetached(["kill", "-9", ...pids.map(String)]);
-            root.close();
-            return;
-        }
-        const helper = (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-force-close";
-        const args = [helper];
-        if (root.appData.appId)
-            args.push("--app-id", root.appData.appId);
-        if (root.appData.type === "grouped")
-            args.push("--all");
-        for (const t of toplevels) {
-            if (t?.title)
-                args.push("--title", t.title);
-        }
-        const execHint = root.desktopEntry?.execString || "";
-        if (execHint)
-            args.push("--exec", execHint);
-        for (const p of pids)
-            args.push("--pid", String(p));
-        Quickshell.execDetached(args);
+        CompositorService.backend.killWindows({
+            appId: root.appData.appId || "",
+            titles: toplevels.map(t => t?.title).filter(title => title),
+            pids: pids,
+            exec: root.desktopEntry?.execString || "",
+            all: root.appData.type === "grouped"
+        });
         root.close();
     }
 
@@ -67,18 +53,17 @@ DockContextMenuBase {
     readonly property bool hasRunningWindow: !!(root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0)))
     property bool isAlwaysOnTop: false
     property string lockSnap: "none"
-    property int _labwcStateGeneration: 0
-    property string _pendingLabwcAction: ""
-    readonly property string labwcActionHelper: (Quickshell.env("HOME") || "") + "/.local/bin/aorus/aorus-labwc-action.sh"
+    property int _windowStateGeneration: 0
+    property string _pendingWindowAction: ""
 
-    readonly property Timer pendingLabwcActionTimer: Timer {
+    readonly property Timer pendingWindowActionTimer: Timer {
         interval: 80
         repeat: false
         onTriggered: {
-            if (root._pendingLabwcAction) {
-                const act = root._pendingLabwcAction;
-                root._pendingLabwcAction = "";
-                Quickshell.execDetached([root.labwcActionHelper, act]);
+            if (root._pendingWindowAction) {
+                const act = root._pendingWindowAction;
+                root._pendingWindowAction = "";
+                CompositorService.backend.runWindowAction(act);
             }
         }
     }
@@ -101,40 +86,35 @@ DockContextMenuBase {
         return null;
     }
 
-    function refreshLabwcWindowState() {
-        const gen = ++_labwcStateGeneration;
+    function refreshWindowState() {
+        const gen = ++_windowStateGeneration;
         root.isAlwaysOnTop = false;
         root.lockSnap = "none";
-        if (!CompositorService.isLabwc)
-            return;
         const tl = root.targetToplevel();
         if (!tl || !tl.activated)
             return;
-        Proc.runCommand("labwc-dockmenu-state", [root.labwcActionHelper, "?active-window"], (output, exitCode) => {
-            if (gen !== root._labwcStateGeneration || exitCode !== 0 || !output)
+        CompositorService.backend.queryActiveWindow(info => {
+            if (gen !== root._windowStateGeneration || !info)
                 return;
-            try {
-                const info = JSON.parse(String(output).trim());
-                root.isAlwaysOnTop = !!info.alwaysOnTop;
-                root.lockSnap = String(info.lockSnap || "none");
-            } catch (e) {}
-        }, 0, 1000, root);
+            root.isAlwaysOnTop = info.pinned;
+            root.lockSnap = info.snapLock;
+        });
     }
 
-    function runLabwcWindowAction(actionName) {
+    function runWindowAction(actionName) {
         const tl = root.targetToplevel();
         if (!tl) {
             root.close();
             return;
         }
         if (tl.activated) {
-            root._pendingLabwcAction = "";
-            pendingLabwcActionTimer.stop();
-            Quickshell.execDetached([root.labwcActionHelper, actionName]);
+            root._pendingWindowAction = "";
+            pendingWindowActionTimer.stop();
+            CompositorService.backend.runWindowAction(actionName);
         } else {
             CompositorService.activateToplevel(tl);
-            root._pendingLabwcAction = actionName;
-            pendingLabwcActionTimer.restart();
+            root._pendingWindowAction = actionName;
+            pendingWindowActionTimer.restart();
         }
         root.close();
     }
@@ -183,7 +163,7 @@ DockContextMenuBase {
         desktopEntry = entry || null;
         dockApps = parentDockApps || null;
         options = dockApps?.options ?? ({});
-        refreshLabwcWindowState();
+        refreshWindowState();
         show(button, dockHeight, dockScreen);
     }
 
@@ -584,7 +564,7 @@ DockContextMenuBase {
     }
 
     Rectangle {
-        visible: root.hasRunningWindow && CompositorService.isLabwc
+        visible: root.hasRunningWindow && CompositorService.backend.supportsPinWindow
         implicitWidth: Theme.spacingS * 2 + aotIcon.width + Theme.spacingXS + aotLabel.implicitWidth + (aotCheck.visible ? Theme.spacingS + aotCheck.width : 0)
         width: parent.width
         height: PopoutMetrics.menuItemHeight
@@ -641,12 +621,12 @@ DockContextMenuBase {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onPressed: mouse => aotRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.runLabwcWindowAction("ToggleAlwaysOnTop")
+            onClicked: root.runWindowAction("pin")
         }
     }
 
     Rectangle {
-        visible: root.hasRunningWindow && CompositorService.isLabwc
+        visible: root.hasRunningWindow && CompositorService.backend.supportsSnapLock
         implicitWidth: Theme.spacingS * 2 + snapLeftIcon.width + Theme.spacingXS + snapLeftLabel.implicitWidth + (snapLeftCheck.visible ? Theme.spacingS + snapLeftCheck.width : 0)
         width: parent.width
         height: PopoutMetrics.menuItemHeight
@@ -703,12 +683,12 @@ DockContextMenuBase {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onPressed: mouse => snapLeftRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.runLabwcWindowAction("ToggleLockSnapLeft")
+            onClicked: root.runWindowAction("snapLockLeft")
         }
     }
 
     Rectangle {
-        visible: root.hasRunningWindow && CompositorService.isLabwc
+        visible: root.hasRunningWindow && CompositorService.backend.supportsSnapLock
         implicitWidth: Theme.spacingS * 2 + snapRightIcon.width + Theme.spacingXS + snapRightLabel.implicitWidth + (snapRightCheck.visible ? Theme.spacingS + snapRightCheck.width : 0)
         width: parent.width
         height: PopoutMetrics.menuItemHeight
@@ -765,12 +745,12 @@ DockContextMenuBase {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onPressed: mouse => snapRightRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.runLabwcWindowAction("ToggleLockSnapRight")
+            onClicked: root.runWindowAction("snapLockRight")
         }
     }
 
     Rectangle {
-        visible: root.hasRunningWindow && CompositorService.isLabwc
+        visible: root.hasRunningWindow && CompositorService.backend.supportsPinWindow
         width: parent.width
         height: 1
         color: PopoutMetrics.menuSeparatorColor
