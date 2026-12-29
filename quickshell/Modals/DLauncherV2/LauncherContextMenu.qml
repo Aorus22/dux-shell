@@ -14,6 +14,8 @@ DContextMenu {
     property var controller: null
     property var searchField: null
     property var parentHandler: null
+    // [patch lokal] screen of a fullscreen host that has no parentModal (desktop overview)
+    property var hostScreen: null
     property string pinDockId: ""
 
     readonly property bool isCoreApp: item?.type === "app" && !!item?.isCore
@@ -342,11 +344,12 @@ DContextMenu {
             return;
 
         const modal = parentHandler?.parentModal ?? null;
-        const screenRef = modal?.effectiveScreen ?? parentHandler?.Window?.window?.screen ?? searchField?.Window?.window?.screen ?? null;
+        const screenRef = modal?.effectiveScreen ?? hostScreen ?? parentHandler?.Window?.window?.screen ?? searchField?.Window?.window?.screen ?? null;
         const screenX = screenRef?.x || 0;
         const screenY = screenRef?.y || 0;
-        const screenRelativeX = modal ? ((modal.alignedX ?? 0) + x) : ((parentHandler ? parentHandler.mapToGlobal(x, y).x : x) - screenX);
-        const screenRelativeY = modal ? ((modal.alignedY ?? 0) + y) : ((parentHandler ? parentHandler.mapToGlobal(x, y).y : y) - screenY);
+        const hostPos = !modal && hostScreen && parentHandler ? parentHandler.mapToItem(null, x, y) : null;
+        const screenRelativeX = hostPos ? hostPos.x : modal ? ((modal.alignedX ?? 0) + x) : ((parentHandler ? parentHandler.mapToGlobal(x, y).x : x) - screenX);
+        const screenRelativeY = hostPos ? hostPos.y : modal ? ((modal.alignedY ?? 0) + y) : ((parentHandler ? parentHandler.mapToGlobal(x, y).y : y) - screenY);
 
         pinDockId = SettingsData.dockConfigForAction(screenRef)?.id ?? "";
         if (parentHandler)

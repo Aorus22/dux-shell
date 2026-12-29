@@ -141,7 +141,8 @@ Item {
 
     function open(screen, x, y, fromKeyboard) {
         targetWindow = null;
-        targetScreen = screen;
+        // [patch lokal] the shared surface is looked up by screen name, so a missing screen would open an invisible menu
+        targetScreen = screen ?? CompositorService.getFocusedScreen() ?? Quickshell.screens[0] ?? null;
         _finishOpen(x, y, fromKeyboard);
     }
 

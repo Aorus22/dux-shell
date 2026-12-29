@@ -1380,6 +1380,7 @@ Scope {
                                 controller: appController
                                 searchField: appSearch
                                 parentHandler: appPageRoot
+                                hostScreen: overviewWindow.screen
                             }
 
                             Connections {
