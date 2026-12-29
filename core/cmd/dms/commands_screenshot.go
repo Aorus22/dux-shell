@@ -2,20 +2,25 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/duxlabs-dev/dux-go/qtruntime"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
+	"syscall"
 
-	"github.com/duxlabs-dev/dux-shell/core/internal/clipboard"
 	"github.com/duxlabs-dev/dux-shell/core/internal/notify"
 	"github.com/duxlabs-dev/dux-shell/core/internal/qsipc"
 	"github.com/duxlabs-dev/dux-shell/core/internal/screenshot"
+	"github.com/duxlabs-dev/dux-shell/core/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 var (
@@ -27,14 +32,17 @@ var (
 	ssFilename    string
 	ssNoClipboard bool
 	ssNoFile      bool
+	ssClipFile    bool
 	ssNoNotify    bool
 	ssNoConfirm   bool
+	ssAnnotate    bool
 	ssReset       bool
 	ssStdout      bool
 	ssJSON        bool
 	ssGeometry    bool
 	ssAllowMulti  bool
 	ssHUD         string
+	ssFinishSize  []int
 )
 
 type screenshotMetadata struct {
@@ -78,6 +86,7 @@ Examples:
   dms screenshot --reset             # Reset last region pre-selection
   dms screenshot --no-clipboard      # Save file only
   dms screenshot --no-file           # Clipboard only
+  dms screenshot --clipboard-file    # Copy the saved file, so terminals paste its path
   dms screenshot --no-confirm        # Region capture on mouse release
   dms screenshot --cursor=on         # Include cursor
   dms screenshot -f jpg -q 85        # JPEG with quality 85
@@ -85,7 +94,10 @@ Examples:
   dms screenshot --allow-multiple    # Skip the one-selector-at-a-time guard
   dms screenshot -g                  # Print selected region geometry (X,Y WxH) to stdout
   dms screenshot scroll              # Scroll capture, Enter finishes / Esc cancels
-  dms screenshot scroll --interval 250`,
+  dms screenshot scroll --interval 250
+  dms screenshot draw                # Select a region and draw on it before saving
+  dms screenshot full --annotate     # Draw on the whole screen before saving
+  dms screenshot window --annotate   # Draw on the focused window before saving`,
 }
 
 var ssRegionCmd = &cobra.Command{
@@ -150,6 +162,25 @@ Rotated outputs are not supported.`,
 	Run: runScreenshotScroll,
 }
 
+var ssDrawCmd = &cobra.Command{
+	Use:   "draw",
+	Short: "Select a region and draw on it on screen",
+	Long: `Freeze the screen, select a region, then annotate it in place. Resize the
+region with its handles or move it with the grip on its edge. Enter finishes
+using the usual clipboard/file/notify flags, Ctrl+C copies only, Ctrl+S saves
+only, Esc cancels. Requires a running DMS shell; falls back to the plain
+region selector otherwise.`,
+	Run: runScreenshotDraw,
+}
+
+// The draw overlay hands its capture here, to share the output path of every other mode.
+var ssFinishCmd = &cobra.Command{
+	Use:    "finish <confirm|copy|save> <capture.ppm>",
+	Hidden: true,
+	Args:   cobra.ExactArgs(2),
+	Run:    runScreenshotFinish,
+}
+
 var ssListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List available outputs",
@@ -173,14 +204,18 @@ func init() {
 	screenshotCmd.PersistentFlags().StringVar(&ssFilename, "filename", "", "Output filename (auto-generated if empty)")
 	screenshotCmd.PersistentFlags().BoolVar(&ssNoClipboard, "no-clipboard", false, "Don't copy to clipboard")
 	screenshotCmd.PersistentFlags().BoolVar(&ssNoFile, "no-file", false, "Don't save to file")
+	screenshotCmd.PersistentFlags().BoolVar(&ssClipFile, "clipboard-file", false, "Copy the saved file (path, URI and image) instead of only the image")
 	screenshotCmd.PersistentFlags().BoolVar(&ssNoNotify, "no-notify", false, "Don't show notification")
 	screenshotCmd.PersistentFlags().BoolVar(&ssNoConfirm, "no-confirm", false, "Region mode: capture on mouse release without Enter/Space confirmation")
+	screenshotCmd.PersistentFlags().BoolVar(&ssAnnotate, "annotate", false, "Draw on the capture before it is saved (every mode except scroll)")
 	screenshotCmd.PersistentFlags().BoolVar(&ssReset, "reset", false, "Reset saved last-region preselection before capturing")
 	screenshotCmd.PersistentFlags().BoolVar(&ssStdout, "stdout", false, "Output image to stdout (for piping to swappy, etc.)")
 	screenshotCmd.PersistentFlags().BoolVar(&ssJSON, "json", false, "Print capture metadata as JSON")
 	screenshotCmd.PersistentFlags().BoolVarP(&ssGeometry, "geometry", "g", false, "Print selected region geometry (X,Y WxH) to stdout without capturing an image")
 	screenshotCmd.PersistentFlags().BoolVar(&ssAllowMulti, "allow-multiple", false, "Open a selector even when another one is already open")
 	screenshotCmd.PersistentFlags().StringVar(&ssHUD, "hud", "auto", "HUD overlay scale in region selector (auto, off/0, or integer scale 1-4)")
+
+	ssFinishCmd.Flags().IntSliceVar(&ssFinishSize, "size", nil, "Trim the capture to width,height pixels")
 
 	ssScrollCmd.Flags().IntVar(&ssScrollInterval, "interval", 45, "Capture interval in milliseconds (30-1000)")
 
@@ -192,8 +227,89 @@ func init() {
 	screenshotCmd.AddCommand(ssLastCmd)
 	screenshotCmd.AddCommand(ssWindowCmd)
 	screenshotCmd.AddCommand(ssListCmd)
+	screenshotCmd.AddCommand(ssDrawCmd)
+	screenshotCmd.AddCommand(ssFinishCmd)
 
 	screenshotCmd.Run = runScreenshotRegion
+	screenshotCmd.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
+		annotateFlag := cmd.Flags().Changed("annotate")
+		applyScreenshotSettings(shellSettings(), cmd.Flags())
+		// The setting only covers region captures, so full and window binds stay instant.
+		if !annotateFlag && cmd != screenshotCmd && cmd != ssRegionCmd {
+			ssAnnotate = false
+		}
+	}
+}
+
+type screenshotSettings struct {
+	Dir            *string `json:"screenshotDir"`
+	Format         *string `json:"screenshotFormat"`
+	Quality        *int    `json:"screenshotQuality"`
+	Cursor         *bool   `json:"screenshotCursor"`
+	Clipboard      *bool   `json:"screenshotClipboard"`
+	ClipboardFile  *bool   `json:"screenshotClipboardFile"`
+	SaveFile       *bool   `json:"screenshotSaveFile"`
+	Notify         *bool   `json:"screenshotNotify"`
+	ConfirmRegion  *bool   `json:"screenshotConfirmRegion"`
+	Annotate       *bool   `json:"screenshotAnnotate"`
+	HUD            *string `json:"screenshotHud"`
+	ScrollInterval *int    `json:"screenshotScrollInterval"`
+}
+
+func applyScreenshotSettings(data []byte, flags *pflag.FlagSet) {
+	var s screenshotSettings
+	if len(data) == 0 || json.Unmarshal(data, &s) != nil {
+		return
+	}
+	set := func(name, value string) {
+		if flags.Lookup(name) == nil || flags.Changed(name) {
+			return
+		}
+		_ = flags.Set(name, value)
+	}
+	setBool := func(name string, v *bool, invert bool) {
+		if v == nil {
+			return
+		}
+		set(name, strconv.FormatBool(*v != invert))
+	}
+
+	if s.Dir != nil && *s.Dir != "" {
+		if dir, err := utils.ExpandPath(*s.Dir); err == nil {
+			set("dir", dir)
+		}
+	}
+	if s.Format != nil && *s.Format != "" {
+		set("format", *s.Format)
+	}
+	if s.Quality != nil {
+		set("quality", strconv.Itoa(*s.Quality))
+	}
+	if s.Cursor != nil && *s.Cursor {
+		set("cursor", "on")
+	}
+	if s.HUD != nil && *s.HUD != "" {
+		set("hud", *s.HUD)
+	}
+	if s.ScrollInterval != nil {
+		set("interval", strconv.Itoa(*s.ScrollInterval))
+	}
+	// A bind that turns one output off keeps the other, whatever the settings say.
+	explicitlyOff := func(name string) bool {
+		f := flags.Lookup(name)
+		return f != nil && flags.Changed(name) && f.Value.String() == "true"
+	}
+	noFile, noClipboard := explicitlyOff("no-file"), explicitlyOff("no-clipboard")
+	if !noFile {
+		setBool("no-clipboard", s.Clipboard, true)
+	}
+	if !noClipboard {
+		setBool("no-file", s.SaveFile, true)
+	}
+	setBool("clipboard-file", s.ClipboardFile, false)
+	setBool("no-notify", s.Notify, true)
+	setBool("no-confirm", s.ConfirmRegion, true)
+	setBool("annotate", s.Annotate, false)
 }
 
 func getScreenshotConfig(mode screenshot.Mode) screenshot.Config {
@@ -286,7 +402,7 @@ func setPopoutScreenshotMode(begin bool) {
 	}
 	cmdArgs = append(cmdArgs, "-p", shellApp.ConfigPath())
 	cmdArgs = append(cmdArgs, "call", "screenshot", fn)
-	_ = exec.Command("qs", cmdArgs...).Start()
+	_ = qtruntime.Command(context.Background(), cmdArgs...).Start()
 }
 
 func writeScreenshotJSON(meta screenshotMetadata) {
@@ -367,6 +483,85 @@ func runScreenshot(config screenshot.Config) {
 		os.Exit(0)
 	}
 
+	if annotatesCapture(config, result) {
+		err := annotateCapture(config, result)
+		if err == nil {
+			return
+		}
+		fmt.Fprintf(os.Stderr, "Not opening the editor, saving the plain capture: %v\n", err)
+	}
+
+	deliverScreenshot(config, result)
+}
+
+func hasEditorStep(config screenshot.Config) bool {
+	return ssAnnotate && !config.Stdout && !config.Geometry && !ssJSON && (config.SaveFile || config.Clipboard)
+}
+
+// Region mode gets here only as the fallback for a missing overlay.
+func annotatesCapture(config screenshot.Config, result *screenshot.CaptureResult) bool {
+	switch config.Mode {
+	case screenshot.ModeRegion, screenshot.ModeScroll:
+		return false
+	}
+	return hasEditorStep(config) && !result.CopyOnly
+}
+
+// Qt refuses images over 256 MB, and GPUs commonly stop at 16384 px textures.
+const (
+	maxEditorSide   = 16000
+	maxEditorPixels = 64_000_000
+)
+
+func annotateCapture(config screenshot.Config, result *screenshot.CaptureResult) error {
+	// SessionPID alone falls back to a shell on another display, which must not get this capture.
+	if _, ok := shellApp.SessionSocketPath(); !ok {
+		return errShellNotRunning
+	}
+	pid, ok := shellApp.SessionPID()
+	if !ok {
+		return errShellNotRunning
+	}
+	width, height := result.Buffer.Width, result.Buffer.Height
+	if max(width, height) > maxEditorSide || width*height > maxEditorPixels {
+		return fmt.Errorf("%dx%d is too large to edit", width, height)
+	}
+	if result.YInverted {
+		result.Buffer.FlipVertical()
+		result.YInverted = false
+	}
+	buf, format, err := result.SRGBBuffer()
+	if err != nil {
+		return err
+	}
+
+	removeOrphanedEditorFiles()
+	path := filepath.Join(utils.RuntimeDir(), fmt.Sprintf("dms-annotate-%d-%d.ppm", pid, os.Getpid()))
+	err = screenshot.WriteToFileWithFormat(buf, path, screenshot.FormatPPM, 0, format, nil)
+	if err == nil {
+		err = callDrawOverlay(pid, "drawImage", config, path, fmt.Sprintf("--size=%d,%d", width, height))
+	}
+	if err != nil {
+		os.Remove(path)
+	}
+	return err
+}
+
+// The overlay deletes its file when it closes; a crashed shell cannot, and each one holds tens of MB of tmpfs.
+func removeOrphanedEditorFiles() {
+	files, _ := filepath.Glob(filepath.Join(utils.RuntimeDir(), "dms-annotate-*.ppm"))
+	for _, file := range files {
+		var shellPID int
+		if _, err := fmt.Sscanf(filepath.Base(file), "dms-annotate-%d-", &shellPID); err != nil {
+			continue
+		}
+		if errors.Is(syscall.Kill(shellPID, 0), syscall.ESRCH) {
+			os.Remove(file)
+		}
+	}
+}
+
+func deliverScreenshot(config screenshot.Config, result *screenshot.CaptureResult) {
 	if result.Buffer != nil {
 		defer result.Buffer.Close()
 
@@ -402,6 +597,9 @@ func runScreenshot(config screenshot.Config) {
 		}
 
 		filePath = filepath.Join(outputDir, filename)
+		if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
+			exitScreenshotError(" creating directory", err)
+		}
 		if err := screenshot.WriteToFileWithFormat(result.Buffer, filePath, config.Format, config.Quality, result.Format, result.CICP); err != nil {
 			exitScreenshotError(" writing file", err)
 		}
@@ -412,10 +610,14 @@ func runScreenshot(config screenshot.Config) {
 
 	if config.Clipboard {
 		var err error
-		if filePath != "" && config.Format != screenshot.FormatPPM {
+		savedImage := filePath != "" && config.Format != screenshot.FormatPPM
+		switch {
+		case savedImage && ssClipFile:
 			err = copyFileToClipboard(filePath)
-		} else {
-			err = copyImageToClipboard(result.Buffer, config.Format, config.Quality, result.Format, result.CICP)
+		case savedImage && config.Format == screenshot.FormatPNG:
+			err = copyFileContentsToClipboard(filePath, "image/png")
+		default:
+			err = copyPNGToClipboard(result.Buffer, result.Format, result.CICP)
 		}
 		if err != nil {
 			exitScreenshotError(" copying to clipboard", err)
@@ -464,30 +666,21 @@ func runScreenshot(config screenshot.Config) {
 	}
 }
 
-func copyImageToClipboard(buf *screenshot.ShmBuffer, format screenshot.Format, quality int, pixelFormat uint32, cicp *screenshot.CICP) error {
-	var mimeType string
+// Chromium pastes nothing from an image/jpeg-only clipboard, so the copy is PNG whatever the file format.
+func copyPNGToClipboard(buf *screenshot.ShmBuffer, pixelFormat uint32, cicp *screenshot.CICP) error {
 	var data bytes.Buffer
-
-	switch format {
-	case screenshot.FormatJPEG:
-		mimeType = "image/jpeg"
-		if err := screenshot.EncodeBufferJPEG(&data, buf, pixelFormat, quality); err != nil {
-			return err
-		}
-	default:
-		mimeType = "image/png"
-		if err := screenshot.EncodeBufferPNG(&data, buf, pixelFormat, cicp); err != nil {
-			return err
-		}
+	if err := screenshot.EncodeBufferPNG(&data, buf, pixelFormat, cicp); err != nil {
+		return err
 	}
-
-	return clipboard.Copy(data.Bytes(), mimeType)
+	return copyDataToClipboard(data.Bytes(), "image/png")
 }
 
 func writeImageToStdout(buf *screenshot.ShmBuffer, format screenshot.Format, quality int, pixelFormat uint32, cicp *screenshot.CICP) error {
 	switch format {
 	case screenshot.FormatJPEG:
 		return screenshot.EncodeBufferJPEG(os.Stdout, buf, pixelFormat, quality)
+	case screenshot.FormatPPM:
+		return screenshot.EncodePPM(os.Stdout, screenshot.BufferToImageWithFormat(buf, pixelFormat))
 	default:
 		return screenshot.EncodeBufferPNG(os.Stdout, buf, pixelFormat, cicp)
 	}
@@ -560,6 +753,11 @@ func bufferToRGBAThumbnail(buf *screenshot.ShmBuffer, maxSize int, pixelFormat u
 
 func runScreenshotRegion(cmd *cobra.Command, args []string) {
 	config := getScreenshotConfig(screenshot.ModeRegion)
+	// Piped and geometry output have no editor step.
+	if hasEditorStep(config) {
+		runScreenshotDraw(cmd, args)
+		return
+	}
 	runScreenshot(config)
 }
 
@@ -599,6 +797,105 @@ func runScreenshotLast(cmd *cobra.Command, args []string) {
 func runScreenshotWindow(cmd *cobra.Command, args []string) {
 	config := getScreenshotConfig(screenshot.ModeWindow)
 	runScreenshot(config)
+}
+
+func runScreenshotDraw(cmd *cobra.Command, args []string) {
+	config := getScreenshotConfig(screenshot.ModeRegion)
+	switch {
+	case config.Stdout || config.Geometry || ssJSON:
+		fmt.Fprintln(os.Stderr, "Error: draw does not support --stdout, --geometry or --json")
+		os.Exit(1)
+	case !config.SaveFile && !config.Clipboard:
+		fmt.Fprintln(os.Stderr, "Error: draw needs a file or clipboard destination")
+		os.Exit(1)
+	}
+	err := openDrawOverlay(config)
+	// Already open: a second Print press should not stack a plain selector on top.
+	if err == nil || errors.Is(err, errDrawBusy) {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "Draw overlay unavailable, using region select: %v\n", err)
+	runScreenshot(config)
+}
+
+var (
+	errShellNotRunning = errors.New("DMS shell is not running")
+	errDrawBusy        = errors.New("the draw overlay is already open")
+)
+
+func openDrawOverlay(config screenshot.Config) error {
+	pid, ok := shellApp.SessionPID()
+	if !ok {
+		return errShellNotRunning
+	}
+	return callDrawOverlay(pid, "draw", config, "")
+}
+
+func callDrawOverlay(pid int, function string, config screenshot.Config, image string, finishFlags ...string) error {
+	outputDir := config.OutputDir
+	if outputDir == "" {
+		outputDir = screenshot.GetOutputDir()
+	}
+	// `finish` runs from the shell, which shares neither this working directory nor its environment.
+	outputDir, err := filepath.Abs(outputDir)
+	if err != nil {
+		return err
+	}
+	opts, err := json.Marshal(map[string]any{
+		"cursor": config.Cursor == screenshot.CursorOn,
+		"image":  image,
+		"finish": append([]string{
+			"--format=" + ssFormat,
+			"--quality=" + strconv.Itoa(ssQuality),
+			"--dir=" + outputDir,
+			"--filename=" + ssFilename,
+			"--no-file=" + strconv.FormatBool(ssNoFile),
+			"--no-clipboard=" + strconv.FormatBool(ssNoClipboard),
+			"--clipboard-file=" + strconv.FormatBool(ssClipFile),
+			"--no-notify=" + strconv.FormatBool(ssNoNotify),
+		}, finishFlags...),
+	})
+	if err != nil {
+		return err
+	}
+	res, _, err := qsipc.Call(qsipc.SocketPathForPID(pid), "screenshot", function, []string{string(opts)})
+	switch {
+	case err != nil:
+		return err
+	case res == "DRAW_BUSY":
+		return errDrawBusy
+	case res != "DRAW_OPENED":
+		return fmt.Errorf("shell could not open the draw overlay: %s", res)
+	}
+	return nil
+}
+
+func runScreenshotFinish(cmd *cobra.Command, args []string) {
+	config := getScreenshotConfig(screenshot.ModeRegion)
+	switch args[0] {
+	case "confirm":
+	case "copy":
+		config.SaveFile, config.Clipboard = false, true
+	case "save":
+		config.SaveFile, config.Clipboard = true, false
+	default:
+		exitScreenshotError("", fmt.Errorf("unknown finish mode %q", args[0]))
+	}
+
+	debug.SetGCPercent(-1)
+	debug.SetMemoryLimit(1 << 30)
+
+	buf, err := screenshot.ReadPPM(args[1])
+	os.Remove(args[1])
+	if err != nil {
+		exitScreenshotError(" reading the capture", err)
+	}
+	// On fractional scales the overlay can only grab a pixel or so too much.
+	if len(ssFinishSize) == 2 {
+		buf.Width = min(buf.Width, ssFinishSize[0])
+		buf.Height = min(buf.Height, ssFinishSize[1])
+	}
+	deliverScreenshot(config, &screenshot.CaptureResult{Buffer: buf, Format: uint32(buf.Format)})
 }
 
 func runScreenshotList(cmd *cobra.Command, args []string) {

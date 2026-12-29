@@ -8,6 +8,8 @@ import Quickshell.Services.Notifications
 import qs.Common
 import qs.Services
 import "../Common/Format.js" as Format
+import "../Common/HtmlSanitize.js" as HtmlSanitize
+import "../Common/IslandActivities.js" as Activities
 import "../Common/markdown2html.js" as Markdown2Html
 
 Singleton {
@@ -93,7 +95,7 @@ Singleton {
 
     Timer {
         id: historySaveTimer
-        interval: 200
+        interval: Timing.debounceLong
         onTriggered: root.performSaveHistory()
     }
 
@@ -196,10 +198,7 @@ Singleton {
                     continue;
                 const urg = typeof item.urgency === "number" ? item.urgency : 1;
                 const body = item.body || "";
-                let htmlBody = item.htmlBody || _resolveHtmlBody(body);
-                if (htmlBody) {
-                    htmlBody = htmlBody.replace(/<img\b[^>]*>/gi, "");
-                }
+                const htmlBody = item.htmlBody ? HtmlSanitize.sanitize(item.htmlBody) : _resolveHtmlBody(body);
                 const sourceNotificationId = (item.sourceNotificationId || item.id || "").toString();
                 let historyId = (item.id || "").toString();
                 if (!historyId || seenIds[historyId]) {
@@ -227,19 +226,40 @@ Singleton {
             historyLoaded = true;
             if ((maxAgeMs > 0 && loaded.length !== (historyAdapter.notifications || []).length) || needsRewrite)
                 saveHistory();
+            _sweepOrphanedImages();
         } catch (e) {
             log.warn("load history failed:", e);
             historyLoaded = true;
         }
     }
 
+    function _sweepOrphanedImages() {
+        // An unparseable history file also reaches onLoaded, with no entries.
+        if (!historyAdapter.notifications?.length)
+            return;
+        const command = ["find", imageCacheDir, "-maxdepth", "1", "-type", "f", "-name", "notif_*.png", "-mmin", "+60"];
+        for (const item of historyList) {
+            const name = item.image.split("/").pop();
+            if (/^notif_\d+_\d+\.png$/.test(name))
+                command.push("!", "-name", name);
+        }
+        Quickshell.execDetached([...command, "-delete"]);
+    }
+
     function _deleteCachedImage(imagePath) {
         if (!imagePath || !imagePath.startsWith("file://"))
             return;
-        const filePath = imagePath.replace("file://", "");
-        if (filePath.startsWith(imageCacheDir)) {
-            Quickshell.execDetached(["rm", "-f", filePath]);
-        }
+        const filePath = imagePath.slice("file://".length);
+        const fileName = filePath.slice(imageCacheDir.length + 1);
+        if (!filePath.startsWith(imageCacheDir + "/") || !/^notif_\d+_\d+\.png$/.test(fileName))
+            return;
+        Quickshell.execDetached(["rm", "-f", filePath]);
+    }
+
+    function findHistoryEntry(wrapper) {
+        const sourceId = wrapper.notification.id.toString();
+        const timestamp = wrapper.time.getTime();
+        return historyList.find(item => item.sourceNotificationId === sourceId && item.timestamp === timestamp);
     }
 
     function removeFromHistory(notificationId) {
@@ -338,6 +358,12 @@ Singleton {
         });
     }
 
+    // niri announces every window capture it makes for `dms screenshot window`, which sends its own notification.
+    function _isNiriWindowCapture(notif) {
+        // The path is the app icon up to niri 26.04 and the image-path hint after it.
+        return notif.appName === "niri" && [notif.appIcon, notif.image].some(path => /\/dms-window-\d+\.png$/.test(path));
+    }
+
     function _findActiveDuplicate(notif) {
         const key = _notificationDedupKey(notif);
         if (!key)
@@ -389,12 +415,6 @@ Singleton {
         notificationQueue = [...notificationQueue, wrapper];
     }
 
-    function _initWrapperPersistence(wrapper) {
-        const timeoutMs = wrapper.timer ? wrapper.timer.interval : 5000;
-        const isCritical = wrapper && wrapper.urgency === NotificationUrgency.Critical;
-        wrapper.isPersistent = isCritical || (timeoutMs === 0);
-    }
-
     function _shouldSaveToHistory(urgency, forceDisable) {
         if (forceDisable === true)
             return false;
@@ -415,10 +435,13 @@ Singleton {
             return "";
         if (notif.appName && notif.appName !== "")
             return notif.appName;
+        if (!notif.desktopEntry)
+            return "";
         const entry = DesktopEntries.heuristicLookup(notif.desktopEntry);
         if (entry && entry.name)
             return entry.name;
-        return "";
+        // an uninstalled desktop entry is still an identity; "" is kept for senders with neither
+        return notif.desktopEntry;
     }
 
     function _ruleFieldValue(field, info) {
@@ -485,9 +508,41 @@ Singleton {
         return bypassDnd || (SettingsData.notificationDndAllowCritical && urgency === NotificationUrgency.Critical);
     }
 
+    function _applyPluginInterceptor(decision, policy) {
+        if (!decision)
+            return;
+        const result = decision.result;
+        const pluginPolicy = result.policy;
+        if (pluginPolicy && typeof pluginPolicy === "object") {
+            for (const key of ["drop", "disablePopup", "hideFromCenter", "disableHistory", "bypassDnd"])
+                if (typeof pluginPolicy[key] === "boolean")
+                    policy[key] = pluginPolicy[key];
+            if (pluginPolicy.urgency !== undefined)
+                policy.urgency = _coerceRuleUrgency(pluginPolicy.urgency, policy.urgency);
+        }
+        if (result.presentation && typeof result.presentation === "object")
+            policy.islandPresentation = result.presentation;
+        if (result.consume === true && result.activity && typeof result.activity === "object")
+            policy.activity = {
+                "source": decision.source,
+                "payload": result.activity
+            };
+    }
+
+    function _publishInterceptedActivity(activity) {
+        // Consuming dismisses the notification, so an island on the payload's own screen and bar must take it.
+        if (!activity || !IslandActivityService.canPresentSource(activity.source, Activities.text(activity.payload.screen, 128), Activities.text(activity.payload.barId, 128)))
+            return false;
+        // A plugin-chosen id lets it update or remove the activity later.
+        const id = Activities.validId(activity.payload.id) ? activity.payload.id : `notification-${++NotificationInterceptorService.activitySequence}`;
+        return IslandActivityService.publish(activity.source, id, activity.payload);
+    }
+
     function _evaluateNotificationPolicy(notif) {
         const baseUrgency = typeof notif.urgency === "number" ? notif.urgency : NotificationUrgency.Normal;
         const policy = {
+            "islandPresentation": null,
+            "activity": null,
             "drop": false,
             "disablePopup": false,
             "hideFromCenter": false,
@@ -497,7 +552,7 @@ Singleton {
         };
 
         const rules = SettingsData.notificationRules || [];
-        if (!rules.length)
+        if (!rules.length && !NotificationInterceptorService.entries.length)
             return policy;
 
         const info = {
@@ -530,10 +585,13 @@ Singleton {
                 break;
             }
 
+            policy.islandPresentation = rule.islandPresentation || null;
             policy.urgency = _coerceRuleUrgency(rule.urgency, policy.urgency);
             return policy;
         }
 
+        // A matching user rule owns the notification; interceptors only shape notifications no rule matches.
+        _applyPluginInterceptor(NotificationInterceptorService.evaluate(info), policy);
         return policy;
     }
 
@@ -598,7 +656,7 @@ Singleton {
 
     Timer {
         id: addGate
-        interval: 80
+        interval: Timing.settleShort
         running: false
         repeat: false
         onTriggered: {
@@ -632,21 +690,13 @@ Singleton {
     // clock above so bindings calling this refresh every minute. Single home
     // for the translated duration strings; "" once the timestamp passes.
     function formatRuleRemaining(expiresAt) {
-        return Format.formatRemaining(expiresAt - notificationRuleNowMs, "", I18n.tr("%1 min", "timed duration, %1 is a number of minutes"), I18n.tr("%1 h", "timed duration, %1 is a number of hours"), I18n.tr("%1 h %2 m", "timed duration, %1 is a number of hours, %2 is a number of minutes"));
+        return Format.formatRemaining(expiresAt - notificationRuleNowMs, "", I18n.tr("%1m", "timed duration, %1 is a number of minutes"), I18n.tr("%1h", "timed duration, %1 is a number of hours"), I18n.tr("%1h %2m", "timed duration, %1 is a number of hours, %2 is a number of minutes"));
     }
 
-    // Clears lapsed timed mutes (SettingsData.addMuteRuleForApp with
-    // expiresAt) from the persisted rules. Matching already ignores them;
-    // this keeps the stored list and the settings UI truthful. Runs only
-    // while timed rules exist, and fires on start so mutes that lapsed while
-    // the shell was offline are cleared at launch.
-    Timer {
-        id: expiredRuleSweeper
-        interval: 60000
-        repeat: true
-        running: SettingsData.hasTimedNotificationRules
-        triggeredOnStart: true
-        onTriggered: SettingsData.pruneExpiredNotificationRules()
+    // Deferred: pruning inside the change handler re-enters the binding it came from.
+    onNotificationRuleNowMsChanged: {
+        if (notificationRuleNowMs > 0)
+            Qt.callLater(SettingsData.pruneExpiredNotificationRules);
     }
 
     Timer {
@@ -676,7 +726,7 @@ Singleton {
 
     Timer {
         id: groupsDebounce
-        interval: 16
+        interval: Timing.frame
         repeat: false
         onTriggered: _recomputeGroups()
     }
@@ -704,6 +754,9 @@ Singleton {
         persistenceSupported: true
 
         onNotification: notif => {
+            if (_isNiriWindowCapture(notif))
+                return;
+
             notif.tracked = true;
 
             const policy = _evaluateNotificationPolicy(notif);
@@ -744,6 +797,14 @@ Singleton {
             const isTransient = notif.transient;
             const shouldKeepInCenter = !isTransient && !policy.hideFromCenter;
 
+            // consume only replaces a popup that would show; under DND, mute or ingress limits the notification stays as is.
+            if (shouldShowPopup && _publishInterceptedActivity(policy.activity)) {
+                try {
+                    notif.dismiss();
+                } catch (e) {}
+                return;
+            }
+
             if (!shouldShowPopup && !shouldKeepInCenter) {
                 try {
                     notif.dismiss();
@@ -771,7 +832,8 @@ Singleton {
                 "popup": shouldShowPopup,
                 "notification": notif,
                 "urgencyOverride": policy.urgency,
-                "bypassDnd": policy.bypassDnd
+                "bypassDnd": policy.bypassDnd,
+                "islandPresentation": policy.islandPresentation
             });
 
             if (wrapper) {
@@ -785,10 +847,6 @@ Singleton {
                         root.addToHistory(wrapper);
                     }
                 }
-                Qt.callLater(() => {
-                    _initWrapperPersistence(wrapper);
-                });
-
                 if (shouldShowPopup) {
                     _enqueuePopup(wrapper);
                     processQueue();
@@ -888,8 +946,9 @@ Singleton {
 
         property bool popup: false
         property bool removedByLimit: false
-        property bool isPersistent: true
+        property bool releasePending: false
         property bool bypassDnd: false
+        property var islandPresentation: null
         property int seq: 0
         property string persistedImagePath: ""
 
@@ -937,9 +996,9 @@ Singleton {
 
             if (hours < 1) {
                 if (minutes < 1) {
-                    return "now";
+                    return I18n.tr("now", "relative timestamp for the current moment");
                 }
-                return `${minutes}m ago`;
+                return I18n.tr("%1m ago", "notification relative time, %1 is a number of minutes").arg(minutes);
             }
 
             const nowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -986,7 +1045,8 @@ Singleton {
         readonly property string appName: {
             if (!notification)
                 return "app";
-            if (notification.appName == "") {
+            // heuristicLookup("") matches any entry without StartupWMClass
+            if (notification.appName == "" && notification.desktopEntry) {
                 const entry = DesktopEntries.heuristicLookup(notification.desktopEntry);
                 if (entry && entry.name)
                     return entry.name.toLowerCase();
@@ -994,6 +1054,7 @@ Singleton {
             return notification.appName || "app";
         }
         readonly property string desktopEntry: notification?.desktopEntry ?? ""
+        readonly property string ruleAppName: root._resolveAppNameForRule(notification)
         readonly property string image: notification?.image ?? ""
         readonly property string cleanImage: root.notificationCleanImage(image)
         readonly property bool hasDisplayImage: root.notificationHasImage(image)
@@ -1105,7 +1166,7 @@ Singleton {
     property Timer testNotifTimer1
 
     testNotifTimer1: Timer {
-        interval: 400
+        interval: Timing.settleLong
         repeat: false
         onTriggered: root.sendTestNotification(1)
     }
@@ -1113,7 +1174,7 @@ Singleton {
     property Timer testNotifTimer2
 
     testNotifTimer2: Timer {
-        interval: 800
+        interval: Timing.settleSlow
         repeat: false
         onTriggered: root.sendTestNotification(2)
     }
@@ -1152,9 +1213,7 @@ Singleton {
     function permanentlyDismissNotification(wrapper) {
         if (!wrapper?.notification)
             return;
-        const sourceId = wrapper.notification.id.toString();
-        const timestamp = wrapper.time.getTime();
-        const historyEntry = historyList.find(item => item.sourceNotificationId === sourceId && item.timestamp === timestamp);
+        const historyEntry = findHistoryEntry(wrapper);
         if (historyEntry)
             removeFromHistory(historyEntry.id);
         dismissNotification(wrapper);
@@ -1231,13 +1290,29 @@ Singleton {
     function releaseWrapper(w) {
         visibleNotifications = visibleNotifications.filter(n => n !== w);
         notificationQueue = notificationQueue.filter(n => n !== w);
+    }
 
-        if (w && w.destroy && !w.isPersistent && notifications.indexOf(w) === -1) {
-            Qt.callLater(() => {
-                try {
-                    w.destroy();
-                } catch (e) {}
-            });
+    onVisibleNotificationsChanged: releaseTimer.start()
+    onNotificationQueueChanged: releaseTimer.start()
+
+    // Two passes: one could cut an exit animation, and restart() would starve under a steady stream.
+    Timer {
+        id: releaseTimer
+        interval: Math.max(Timing.hold, Theme.extraLongDuration + Theme.longDuration)
+        onTriggered: root._expireReleasedWrappers()
+    }
+
+    function _expireReleasedWrappers() {
+        allWrappers = allWrappers.filter(w => w?.notification);
+        const inUse = new Set([...notifications, ...visibleNotifications, ...notificationQueue, ..._dismissQueue]);
+        const released = allWrappers.filter(w => !inUse.has(w));
+        for (const w of released) {
+            if (w.releasePending) {
+                w.notification.expire();
+                continue;
+            }
+            w.releasePending = true;
+            releaseTimer.start();
         }
     }
 
@@ -1339,8 +1414,7 @@ Singleton {
             }
         }
 
-        // Strip out image tags to prevent IP tracking
-        return result.replace(/<img\b[^>]*>/gi, "");
+        return HtmlSanitize.sanitize(result);
     }
 
     function getGroupKey(wrapper) {

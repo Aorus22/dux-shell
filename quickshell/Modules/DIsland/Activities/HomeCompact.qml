@@ -4,17 +4,25 @@ import QtQuick
 import qs.DCommon.Design
 import Quickshell.Services.SystemTray
 import qs.Common
+import qs.Modules.DBar
 import qs.Modules.DBar.Widgets
+import qs.Modules.SurfaceWidgets
 import qs.Services
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../DCommon/Common/LayoutCodes.js" as LayoutCodes
+import "../NotchSplit.js" as NotchSplit
 
 Item {
     id: root
 
     required property var controller
     required property var systemModel
+    property color foreground: Theme.surfaceText
+    readonly property color mediumForeground: Theme.withAlpha(root.foreground, Theme.surfaceTextMedium.a)
+    readonly property color secondaryForeground: Theme.withAlpha(root.foreground, Theme.surfaceTextSecondary.a)
+    readonly property color hoverLayer: Theme.withAlpha(root.foreground, Theme.surfaceTextHover.a)
+    readonly property color pressedLayer: Theme.withAlpha(root.foreground, Theme.stateLayerPressed)
 
     readonly property bool tight: root.controller.homeCompactTight
     readonly property real slotSize: root.tight ? Theme.iconSize : Theme.iconSizeLarge
@@ -41,7 +49,8 @@ Item {
     readonly property real brightnessMaximum: BrightnessService.brightnessMaximum(root.brightnessDevice)
     readonly property int brightnessPercent: root.brightnessMaximum > 0 ? Math.round(root.brightnessLevel / root.brightnessMaximum * 100) : 0
     readonly property int volumePercent: AudioService.sinkVolumePercent
-    readonly property var groupIds: root.groupsForSide("left").concat(["clock"]).concat(root.groupsForSide("right"))
+    readonly property var slots: root.controller.homeEntries.filter(entry => !SettingsData.isIslandHomeGroup(entry.id) || root.groupShown(entry.id))
+    readonly property bool hasBarWidgets: root.slots.some(entry => !SettingsData.isIslandHomeGroup(entry.id))
     readonly property real touchpadThreshold: 100
     property real wheelAccumulator: 0
     property bool weatherRefHeld: false
@@ -65,11 +74,12 @@ Item {
         showPadding: root.workspaceOption("showWorkspacePadding")
         paddingCount: root.workspaceOption("workspacePaddingCount")
         showSpecial: root.workspaceOption("showSpecialWorkspaces")
+        showEmpty: root.workspaceOption("showEmptyWorkspaces")
         reverseScrolling: root.workspaceOption("reverseScrolling")
     }
 
     readonly property bool traySlotEnabled: (root.controller.homeLeftGroups.indexOf("tray") !== -1 || root.controller.homeRightGroups.indexOf("tray") !== -1)
-    readonly property var allTrayItems: traySlotEnabled ? TrayMenuManager.filterEnvHidden(SystemTray.items.values) : []
+    readonly property var allTrayItems: traySlotEnabled ? TrayMenuManager.filterHidden(SystemTray.items.values) : []
     readonly property var allSortedTrayItems: TrayMenuManager.sortByPreferredOrder(allTrayItems, SessionData.trayItemOrder)
     // Same options as the bar's tray widget (a satellite entry on island bars)
     readonly property var trayWidgetData: SettingsData.barWidgetEntry(root.controller.barConfig, "systemTray")
@@ -205,11 +215,6 @@ Item {
         return TrayMenuManager.iconSourceFor(trayItem);
     }
 
-    function groupsForSide(side) {
-        const groups = side === "left" ? root.controller.homeLeftGroups : root.controller.homeRightGroups;
-        return groups.filter(id => root.groupShown(id));
-    }
-
     function groupShown(id) {
         switch (id) {
         case "weather":
@@ -322,17 +327,17 @@ Item {
     function connectivityIconColor(type) {
         if (type === "wifi") {
             if (!NetworkService.wifiAvailable || !NetworkService.networkAvailable)
-                return Theme.surfaceTextMedium;
+                return root.mediumForeground;
             if (NetworkService.wifiToggling || NetworkService.isWifiConnecting || NetworkService.wifiConnected)
-                return Theme.primary;
+                return Theme.widgetActiveIconColor;
             if (!NetworkService.wifiEnabled)
-                return Theme.surfaceTextMedium;
-            return Theme.surfaceText;
+                return root.mediumForeground;
+            return root.foreground;
         }
 
         if (!BluetoothService.available || !BluetoothService.enabled)
-            return Theme.surfaceTextMedium;
-        return (BluetoothService.connected || BluetoothService.connecting) ? Theme.primary : Theme.surfaceText;
+            return root.mediumForeground;
+        return (BluetoothService.connected || BluetoothService.connecting) ? Theme.widgetActiveIconColor : root.foreground;
     }
 
     function connectivityIconOpacity(type) {
@@ -369,8 +374,61 @@ Item {
         WeatherService.removeRef();
     }
 
+    // Hidden, the Grids count no visible children and collapse to one column, so the face reports once shown.
     function pushMeasuredLength() {
+        if (!root.visible)
+            return;
         root.controller.setHomeContentLength(root.isVertical ? compactColumn.implicitHeight : compactRow.implicitWidth);
+    }
+
+    function cellAt(index: int): var {
+        return slotRepeater.itemAt(index);
+    }
+
+    // itemAt is not a binding dependency, so delegate churn bumps this instead.
+    property int cellRevision: 0
+    // Planned on unsplit widths, so opening the gap never moves the split.
+    readonly property var splitPlan: {
+        if (root.isVertical || root.controller.notchGap <= 0)
+            return null;
+        root.cellRevision;
+        const cells = [];
+        for (let i = 0; i < slotRepeater.count; i++) {
+            const cell = root.cellAt(i);
+            if (!cell?.shown)
+                continue;
+            const clock = cell.clock?.splittable ? cell.clock : null;
+            cells.push({
+                index: i,
+                width: cell.baseWidth,
+                lead: clock ? clock.leadWidth : -1,
+                trail: clock ? clock.trailWidth : -1
+            });
+        }
+        return NotchSplit.plan(cells, root.groupSpacing, root.controller.alongOffset - (root.controller.hardwareNotch?.along ?? 0));
+    }
+    readonly property real boundaryGap: Math.max(0, root.controller.notchGap - root.groupSpacing)
+    readonly property real clockGap: Math.max(0, root.controller.notchGap - Theme.spacingS * 2)
+    readonly property int splitIndex: root.splitPlan?.index ?? -1
+    readonly property bool splitInside: root.splitPlan?.inside ?? false
+    readonly property real splitOffset: {
+        if (root.splitIndex < 0)
+            return NaN;
+        root.cellRevision;
+        const cell = root.cellAt(root.splitIndex);
+        if (!cell)
+            return NaN;
+        const centre = root.splitInside ? cell.x + (cell.clock?.splitCentre ?? 0) : cell.x + (cell.spacer - root.groupSpacing) / 2;
+        return Math.round(centre - compactRow.width / 2);
+    }
+    function pushSplit() {
+        if (root.visible)
+            root.controller.setFaceSplit("home", root.splitOffset);
+    }
+    onSplitOffsetChanged: root.pushSplit()
+    onVisibleChanged: {
+        root.pushMeasuredLength();
+        root.pushSplit();
     }
 
     function syncKeyboardLayoutRef(wanted) {
@@ -388,6 +446,7 @@ Item {
         root.syncWeatherRef(root.weatherSlotEnabled);
         root.syncKeyboardLayoutRef(root.keyboardLayoutSlotEnabled);
         root.pushMeasuredLength();
+        root.pushSplit();
     }
     Component.onDestruction: {
         root.syncWeatherRef(false);
@@ -399,7 +458,8 @@ Item {
         displayMode: root.clockDisplay
         fontSize: root.textSize
         availableWidth: root.width
-        dateColor: Theme.surfaceTextMedium
+        textColor: root.foreground
+        dateColor: root.mediumForeground
         separatorColor: Theme.primary
     }
 
@@ -459,8 +519,10 @@ Item {
                     SessionData.suppressOSDTemporarily();
                     AudioService.toggleMicMute();
                 }
-                if (group.isMedia && root.controller.mediaAvailable && MprisController.activePlayer?.canTogglePlaying)
+                if (group.isMedia && root.controller.mediaAvailable && MprisController.activePlayer?.canTogglePlaying) {
+                    SessionData.suppressOSDTemporarily();
                     MprisController.activePlayer.togglePlaying();
+                }
                 if (group.isVolume && AudioService.sink?.audio) {
                     SessionData.suppressOSDTemporarily();
                     AudioService.toggleMute();
@@ -485,8 +547,11 @@ Item {
                 wheel.accepted = true;
                 return;
             }
-            if (!group.isVolume && !group.isBrightness)
+            // A connected onWheel accepts by default; hand the rest to the bar's workspace scroll.
+            if (!group.isVolume && !group.isBrightness) {
+                wheel.accepted = false;
                 return;
+            }
             root.adjustSystemLevel(group.groupId, wheel.angleDelta.y || wheel.angleDelta.x);
             wheel.accepted = true;
         }
@@ -500,7 +565,7 @@ Item {
 
         readonly property bool vertical: root.isVertical
         readonly property real leadPad: group.slotIndex === 0 ? root.edgePad : root.groupSpacing / 2
-        readonly property real trailPad: group.slotIndex === root.groupIds.length - 1 ? root.edgePad : root.groupSpacing / 2
+        readonly property real trailPad: group.slotIndex === root.slots.length - 1 ? root.edgePad : root.groupSpacing / 2
         readonly property bool isClock: group.groupId === "clock"
         readonly property bool isMedia: group.groupId === "media"
         readonly property bool isWeather: group.groupId === "weather"
@@ -520,6 +585,8 @@ Item {
         readonly property string levelDisplay: group.isVolume ? root.controller.homeVolumeDisplay : root.controller.homeBrightnessDisplay
         readonly property int levelPercent: group.isVolume ? root.volumePercent : root.brightnessPercent
         readonly property string levelReserve: group.isVolume ? String(AudioService.sinkMaxVolume) : "100"
+        readonly property var clock: clockLoader.item
+        readonly property real baseWidth: group.clock ? group.clock.unsplitWidth : group.width
 
         width: group.vertical ? root.width : (group.iconOnly ? root.iconSize : content.implicitWidth)
         height: group.vertical ? content.implicitHeight : root.slotSize
@@ -541,7 +608,7 @@ Item {
             width: group.vertical ? root.slotSize : parent.width + Theme.spacingS
             height: group.vertical ? parent.height + Theme.spacingXS : root.slotSize
             radius: DesignSystem.material ? (group.vertical ? Theme.cornerRadius : Theme.fullRadius(width, height)) : DesignSystem.controlRadiusFor(height, !group.vertical)
-            color: groupArea.containsMouse ? Theme.surfaceTextHover : "transparent"
+            color: groupArea.containsMouse ? root.hoverLayer : "transparent"
             visible: !group.isClock && !group.isTray && (group.vertical || !group.usesBattery)
         }
 
@@ -555,9 +622,12 @@ Item {
             verticalItemAlignment: Grid.AlignVCenter
 
             Loader {
+                id: clockLoader
                 active: group.isClock
                 visible: active
-                sourceComponent: IslandClock {}
+                sourceComponent: IslandClock {
+                    splitGap: root.splitInside && root.splitIndex === group.slotIndex ? root.clockGap : 0
+                }
             }
 
             Loader {
@@ -569,6 +639,8 @@ Item {
                     model: workspaces
                     vertical: group.vertical
                     dotSize: Math.round(root.iconSize / 2)
+                    occupiedColor: root.mediumForeground
+                    emptyColor: Theme.withAlpha(root.foreground, Theme.surfaceTextAlpha.a)
                 }
             }
 
@@ -584,20 +656,20 @@ Item {
                 visible: group.isMedia && !root.controller.mediaAvailable
                 name: "search"
                 size: root.iconSize
-                color: Theme.surfaceTextMedium
+                color: root.mediumForeground
             }
 
             DIcon {
                 visible: group.isWeather
                 name: WeatherService.getWeatherIcon(WeatherService.weather.wCode)
                 size: root.statusIconSize
-                color: Theme.surfaceTextSecondary
+                color: root.secondaryForeground
             }
 
             StyledText {
                 visible: group.isWeather
                 text: WeatherService.currentTempText()
-                color: Theme.surfaceTextSecondary
+                color: root.secondaryForeground
                 font.pixelSize: root.textSize
             }
 
@@ -611,14 +683,14 @@ Item {
             StyledText {
                 visible: group.isNotifications
                 text: root.controller.unreadNotificationCount
-                color: Theme.surfaceTextSecondary
+                color: root.secondaryForeground
                 font.pixelSize: root.textSize
             }
 
             NumericText {
                 visible: group.isKeyboardLayout
                 text: root.keyboardLayoutLabel
-                color: Theme.surfaceTextSecondary
+                color: root.secondaryForeground
                 font.pixelSize: root.textSize
             }
 
@@ -626,14 +698,16 @@ Item {
                 visible: group.isSystemLevel && (group.vertical || group.levelDisplay !== "percentage")
                 name: group.isVolume ? AudioService.sinkVolumeIconName : BrightnessService.brightnessIconName(root.brightnessDevice, root.brightnessLevel)
                 size: root.statusIconSize
-                color: Theme.surfaceTextSecondary
+                color: root.secondaryForeground
             }
 
             NumericText {
                 visible: group.isSystemLevel && group.levelDisplay !== "icon"
                 text: group.vertical ? group.levelPercent : group.levelPercent + "%"
                 reserveText: group.vertical ? group.levelReserve : group.levelReserve + "%"
-                color: Theme.surfaceTextSecondary
+                // At the pill's end, the unused reserve goes inside so the edge gap stays even.
+                horizontalAlignment: group.vertical || root.slots.length === 1 ? Text.AlignHCenter : group.slotIndex === root.slots.length - 1 ? Text.AlignRight : group.slotIndex === 0 ? Text.AlignLeft : Text.AlignHCenter
+                color: root.secondaryForeground
                 font.pixelSize: root.textSize
             }
 
@@ -644,7 +718,8 @@ Item {
                 fontSize: root.textSize
                 hovered: groupArea.containsMouse
                 meterStyle: root.controller.batteryStyle
-                levelColors: (root.controller.barConfig?.batteryColorMode ?? "theme") === "level"
+                colorMode: root.controller.barConfig?.batteryColorMode ?? SettingsData.barConfigDefault("batteryColorMode")
+                foreground: root.foreground
             }
 
             Grid {
@@ -691,7 +766,7 @@ Item {
                 visible: group.isStatus && !group.usesBattery && !group.usesConnectivity
                 name: "tune"
                 size: root.iconSize
-                color: Theme.surfaceText
+                color: root.foreground
             }
 
             Repeater {
@@ -718,15 +793,17 @@ Item {
                         Behavior on x {
                             enabled: !root.suppressTrayShiftAnimation && !group.vertical
                             NumberAnimation {
-                                duration: Theme.shortDuration
-                                easing.type: Easing.OutCubic
+                                duration: Theme.expressiveDurations.expressiveFastSpatial
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
                             }
                         }
                         Behavior on y {
                             enabled: !root.suppressTrayShiftAnimation && group.vertical
                             NumberAnimation {
-                                duration: Theme.shortDuration
-                                easing.type: Easing.OutCubic
+                                duration: Theme.expressiveDurations.expressiveFastSpatial
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
                             }
                         }
                     }
@@ -744,9 +821,7 @@ Item {
                             id: trayHighlightBg
                             anchors.fill: parent
                             radius: Theme.fullRadius(width, height)
-                            color: trayMouseArea.pressed
-                                ? Theme.withAlpha(Theme.surfaceText, Theme.stateLayerPressed)
-                                : (trayItemRoot.hovered ? Theme.surfaceTextHover : "transparent")
+                            color: trayMouseArea.pressed ? root.pressedLayer : (trayItemRoot.hovered ? root.hoverLayer : "transparent")
                             border.width: dragHandler.dragging ? Theme.outlineWidthFocused : 0
                             border.color: Theme.primary
                             opacity: dragHandler.dragging ? 0.8 : 1.0
@@ -757,7 +832,8 @@ Item {
                             trayItem: trayItemRoot.trayItem
                             source: root.trayIconSourceFor(trayItemRoot.trayItem)
                             iconSize: root.statusIconSize
-                            fallbackTextColor: Theme.surfaceTextSecondary
+                            iconColor: root.foreground
+                            fallbackTextColor: root.secondaryForeground
                         }
                     }
 
@@ -897,9 +973,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.fullRadius(width, height)
-                    color: caretArea.pressed
-                        ? Theme.withAlpha(Theme.surfaceText, Theme.stateLayerPressed)
-                        : (caretRoot.hovered ? Theme.surfaceTextHover : "transparent")
+                    color: caretArea.pressed ? root.pressedLayer : (caretRoot.hovered ? root.hoverLayer : "transparent")
                 }
 
                 DIcon {
@@ -920,7 +994,7 @@ Item {
                         }
                     }
                     size: root.statusIconSize
-                    color: Theme.surfaceText
+                    color: root.foreground
                 }
 
                 MouseArea {
@@ -996,6 +1070,142 @@ Item {
         }
     }
 
+    // Bar widgets share one context, built only while the list holds any.
+    Loader {
+        id: barWidgetSupport
+
+        active: root.hasBarWidgets
+        sourceComponent: Item {
+            readonly property AxisContext axis: AxisContext {
+                id: supportAxis
+
+                edge: root.controller.edge
+            }
+            readonly property SurfaceContext context: SurfaceContext {
+                id: supportContext
+
+                host: root.controller.widgetHost
+                config: root.controller.barConfig
+                axis: supportAxis
+                screen: root.controller.screen
+                islandController: root.controller
+                thickness: root.controller.compactFaceThickness
+                widgetThickness: root.controller.compactIconSize
+                availableSize: root.isVertical ? root.controller.dashboardAvailableHeight : root.controller.dashboardAvailableWidth
+            }
+            readonly property SurfaceWidgetFactory factory: SurfaceWidgetFactory {
+                surfaceContext: supportContext
+            }
+        }
+    }
+
+    component IslandBarWidget: Item {
+        id: barWidget
+
+        required property var entry
+        required property int slotIndex
+        readonly property var support: barWidgetSupport.item
+        readonly property bool shown: widgetHost.active && widgetHost.width > 0
+        readonly property bool vertical: root.isVertical
+        readonly property real leadPad: barWidget.slotIndex === 0 ? root.edgePad : root.groupSpacing / 2
+        readonly property real trailPad: barWidget.slotIndex === root.slots.length - 1 ? root.edgePad : root.groupSpacing / 2
+
+        width: widgetHost.width
+        height: widgetHost.height
+        onVisibleChanged: slotHover.sync()
+
+        // The widget's MouseArea hides hover from siblings behind it, so the guard is a HoverHandler on its parent.
+        Item {
+            id: hoverZone
+
+            x: barWidget.vertical ? (barWidget.width - hoverZone.width) / 2 : -barWidget.leadPad
+            y: barWidget.vertical ? -barWidget.leadPad : (barWidget.height - hoverZone.height) / 2
+            width: barWidget.vertical ? root.width : barWidget.width + barWidget.leadPad + barWidget.trailPad
+            height: barWidget.vertical ? barWidget.height + barWidget.leadPad + barWidget.trailPad : root.height
+
+            HoverHandler {
+                id: slotHover
+
+                property bool counted: false
+
+                function sync() {
+                    const wanted = slotHover.hovered && barWidget.visible;
+                    if (wanted === slotHover.counted)
+                        return;
+                    slotHover.counted = wanted;
+                    if (wanted) {
+                        root.controller.slotHoverEntered();
+                        return;
+                    }
+                    root.controller.slotHoverExited();
+                }
+
+                onHoveredChanged: sync()
+                Component.onDestruction: {
+                    if (slotHover.counted)
+                        root.controller.slotHoverExited();
+                }
+            }
+
+            SurfaceWidgetHost {
+                id: widgetHost
+
+                x: barWidget.vertical ? (hoverZone.width - widgetHost.width) / 2 : barWidget.leadPad
+                y: barWidget.vertical ? barWidget.leadPad : (hoverZone.height - widgetHost.height) / 2
+                widgetId: barWidget.entry.id
+                // Island groups draw no pill, so bar widgets follow unless the entry says otherwise.
+                widgetData: Object.assign({
+                    "background": false
+                }, barWidget.entry)
+                spacerSize: barWidget.entry.size ?? 20
+                // Layout entries keep the bare widget id; the slot keeps repeated widgets apart, as on a bar.
+                instanceId: barWidget.entry.id + "_" + barWidget.slotIndex
+                occurrenceOrder: barWidget.slotIndex
+                components: barWidget.support?.factory.componentMap ?? null
+                axis: barWidget.support?.axis ?? null
+                surfaceContext: barWidget.support?.context ?? null
+                section: "center"
+                parentScreen: root.controller.screen
+                barConfig: root.controller.barConfig
+                barThickness: root.controller.compactFaceThickness
+                widgetThickness: root.controller.compactIconSize
+                sectionAvailablePrimarySize: barWidget.support?.context.availableSize ?? 0
+                isInColumn: root.isVertical
+                live: root.visible && root.enabled
+            }
+        }
+    }
+
+    component HomeSlot: Loader {
+        id: slot
+
+        required property var modelData
+        required property int index
+
+        visible: slot.item?.shown ?? false
+        sourceComponent: SettingsData.isIslandHomeGroup(slot.modelData.id) ? groupSlot : widgetSlot
+
+        Component {
+            id: groupSlot
+
+            HomeGroup {
+                readonly property bool shown: true
+
+                groupId: String(slot.modelData.id)
+                slotIndex: slot.index
+            }
+        }
+
+        Component {
+            id: widgetSlot
+
+            IslandBarWidget {
+                entry: slot.modelData
+                slotIndex: slot.index
+            }
+        }
+    }
+
     Row {
         id: compactRow
 
@@ -1006,13 +1216,40 @@ Item {
         spacing: root.groupSpacing
 
         Repeater {
-            model: root.isVertical ? [] : root.groupIds
+            id: slotRepeater
 
-            HomeGroup {
+            model: root.isVertical ? [] : root.slots
+            onItemAdded: {
+                if (root.controller.notchGap > 0)
+                    root.cellRevision++;
+            }
+            onItemRemoved: {
+                if (root.controller.notchGap > 0)
+                    root.cellRevision++;
+            }
+
+            Item {
+                id: slotCell
+
                 required property var modelData
                 required property int index
-                groupId: String(modelData)
-                slotIndex: index
+                readonly property bool shown: cellSlot.item?.shown ?? false
+                readonly property real spacer: !root.splitInside && root.splitIndex === slotCell.index ? root.boundaryGap : 0
+                readonly property var clock: cellSlot.item?.clock ?? null
+                readonly property real baseWidth: cellSlot.item?.baseWidth ?? cellSlot.width
+
+                anchors.verticalCenter: parent?.verticalCenter
+                visible: slotCell.shown
+                width: slotCell.spacer + cellSlot.width
+                height: cellSlot.height
+
+                HomeSlot {
+                    id: cellSlot
+
+                    x: slotCell.spacer
+                    modelData: slotCell.modelData
+                    index: slotCell.index
+                }
             }
         }
     }
@@ -1027,13 +1264,10 @@ Item {
         spacing: root.groupSpacing
 
         Repeater {
-            model: root.isVertical ? root.groupIds : []
+            model: root.isVertical ? root.slots : []
 
-            HomeGroup {
-                required property var modelData
-                required property int index
-                groupId: String(modelData)
-                slotIndex: index
+            HomeSlot {
+                anchors.horizontalCenter: parent?.horizontalCenter
             }
         }
     }

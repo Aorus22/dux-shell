@@ -2,11 +2,16 @@ package network
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"regexp"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/duxlabs-dev/dux-shell/core/internal/log"
 )
@@ -16,11 +21,16 @@ type openConnectAuthResult struct {
 	Host        string
 	User        string
 	Fingerprint string
+	ConnectURL  string
+	Resolve     string
+	// pendingSave is queued by runBrowserLogin unless the login was cancelled.
+	pendingSave *pendingVPNCredentials
 }
 
 type openConnectAuthError struct {
 	cause      error
 	serverCert string
+	needsInput bool
 }
 
 func (e *openConnectAuthError) Error() string {
@@ -30,6 +40,10 @@ func (e *openConnectAuthError) Error() string {
 func (e *openConnectAuthError) Unwrap() error {
 	return e.cause
 }
+
+// gp-saml-gui prints the cookie on both stdout and stderr, so neither is logged
+// and only a stderr line saying why it failed goes into the error.
+var gpSamlFailureLine = regexp.MustCompile(`^(\S+: error: |Login window closed by user|[\w.]+(Error|Exception): )|cannot open display`)
 
 // runGlobalProtectSAMLAuth handles GlobalProtect SAML/SSO authentication using gp-saml-gui.
 // Only supports protocol=gp. Other protocols need their own implementations.
@@ -55,37 +69,32 @@ func (b *NetworkManagerBackend) runGlobalProtectSAMLAuth(ctx context.Context, ga
 	}
 
 	cmd := exec.CommandContext(ctx, gpSamlPath, args...)
+	// Its WebKit helpers inherit stdout and would keep the reader below
+	// blocked after gp-saml-gui itself is killed, so kill the whole group.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, fmt.Errorf("GP SAML auth: failed to create stdout pipe: %w", err)
 	}
 
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return nil, fmt.Errorf("GP SAML auth: failed to create stderr pipe: %w", err)
-	}
+	stderr := &cappedBuffer{max: 64 << 10}
+	cmd.Stderr = stderr
+	// Bounds Wait when a child outside the group still holds stderr.
+	cmd.WaitDelay = 2 * time.Second
 
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("GP SAML auth: failed to start gp-saml-gui: %w", err)
 	}
 
-	go func() {
-		scanner := bufio.NewScanner(stderr)
-		for scanner.Scan() {
-			log.Debugf("[GP-SAML] gp-saml-gui: %s", scanner.Text())
-		}
-	}()
-
 	result := &openConnectAuthResult{Host: gateway}
-	var allOutput []string
 
 	scanner := bufio.NewScanner(stdout)
 	for scanner.Scan() {
 		line := scanner.Text()
-		allOutput = append(allOutput, line)
-		log.Infof("[GP-SAML] stdout: %s", line)
-
 		switch {
 		case strings.HasPrefix(line, "COOKIE="):
 			result.Cookie = unshellQuote(strings.TrimPrefix(line, "COOKIE="))
@@ -105,7 +114,13 @@ func (b *NetworkManagerBackend) runGlobalProtectSAMLAuth(ctx context.Context, ga
 			return nil, fmt.Errorf("GP SAML auth timed out or was cancelled: %w", ctx.Err())
 		}
 		if result.Cookie == "" {
-			return nil, fmt.Errorf("GP SAML auth failed: %w (output: %s)", err, strings.Join(allOutput, "\n"))
+			var reason string
+			for line := range strings.SplitSeq(stderr.String(), "\n") {
+				if gpSamlFailureLine.MatchString(line) {
+					reason = line
+				}
+			}
+			return nil, fmt.Errorf("GP SAML auth failed: %w: %s", err, cmp.Or(reason, "gp-saml-gui gave no known reason"))
 		}
 		log.Warnf("[GP-SAML] gp-saml-gui exited with error but cookie was captured: %v", err)
 	}
@@ -148,9 +163,6 @@ func runOpenConnectPasswordAuth(
 	data map[string]string,
 	username, password, trustedCerts string,
 ) (*openConnectAuthResult, error) {
-	if data["protocol"] != "fortinet" {
-		return nil, fmt.Errorf("only Fortinet password authentication is supported")
-	}
 	gateway := data["gateway"]
 	if gateway == "" {
 		return nil, fmt.Errorf("OpenConnect gateway is empty")
@@ -159,8 +171,9 @@ func runOpenConnectPasswordAuth(
 		return nil, fmt.Errorf("OpenConnect username and password are required")
 	}
 
+	protocol := cmp.Or(data["protocol"], "anyconnect")
 	args := []string{
-		"--protocol=fortinet",
+		"--protocol=" + protocol,
 		"--user=" + username,
 		"--passwd-on-stdin",
 		"--non-inter",
@@ -178,7 +191,13 @@ func runOpenConnectPasswordAuth(
 	if err != nil {
 		return result, err
 	}
+	// NetworkManager-openconnect's own dialog hands back the connect URL and resolved address.
 	result.Host = gateway
+	if protocol == "fortinet" {
+		result.Resolve = ""
+	} else if result.ConnectURL != "" {
+		result.Host = result.ConnectURL
+	}
 	// With several pins only openconnect's FINGERPRINT says which node answered.
 	if result.Fingerprint == "" && len(pins) == 1 {
 		result.Fingerprint = pins[0]
@@ -194,6 +213,8 @@ func runOpenConnectAuthenticate(ctx context.Context, args []string, secret strin
 
 	cmd := exec.CommandContext(ctx, ocPath, args...)
 	cmd.Stdin = strings.NewReader(secret + "\n")
+	// Untranslated messages, so the non-interactive input error below matches.
+	cmd.Env = append(os.Environ(), "LANGUAGE=en")
 
 	output, err := cmd.CombinedOutput()
 	result := parseOpenConnectAuthenticateOutput(string(output))
@@ -202,7 +223,11 @@ func runOpenConnectAuthenticate(ctx context.Context, args []string, secret strin
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("openconnect authentication timed out or was cancelled: %w", ctx.Err())
 		}
-		return nil, &openConnectAuthError{cause: err, serverCert: serverCert}
+		return nil, &openConnectAuthError{
+			cause:      err,
+			serverCert: serverCert,
+			needsInput: strings.Contains(string(output), "User input required in non-interactive mode"),
+		}
 	}
 	if result.Cookie == "" {
 		return nil, &openConnectAuthError{
@@ -229,10 +254,12 @@ func parseOpenConnectAuthenticateOutput(output string) *openConnectAuthResult {
 		case strings.HasPrefix(line, "FINGERPRINT="):
 			result.Fingerprint = unshellQuote(strings.TrimPrefix(line, "FINGERPRINT="))
 		case strings.HasPrefix(line, "CONNECT_URL="):
-			connectURL := unshellQuote(strings.TrimPrefix(line, "CONNECT_URL="))
-			if connectURL != "" && result.Host == "" {
-				result.Host = connectURL
+			result.ConnectURL = unshellQuote(strings.TrimPrefix(line, "CONNECT_URL="))
+			if result.ConnectURL != "" && result.Host == "" {
+				result.Host = result.ConnectURL
 			}
+		case strings.HasPrefix(line, "RESOLVE="):
+			result.Resolve = unshellQuote(strings.TrimPrefix(line, "RESOLVE="))
 		}
 	}
 	return result

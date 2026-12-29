@@ -29,8 +29,8 @@ Rectangle {
     }
     readonly property string tempText: {
         if (daily)
-            return (WeatherService.formatTemp(root.forecastData?.tempMax) ?? "--") + " / " + (WeatherService.formatTemp(root.forecastData?.tempMin) ?? "--");
-        return WeatherService.formatTemp(root.forecastData?.temp) ?? "--";
+            return (WeatherService.formatTempPair(root.forecastData?.tempMax, root.forecastData?.tempMaxF) ?? "--") + " / " + (WeatherService.formatTempPair(root.forecastData?.tempMin, root.forecastData?.tempMinF) ?? "--");
+        return WeatherService.formatTempPair(root.forecastData?.temp, root.forecastData?.tempF) ?? "--";
     }
     readonly property var details: {
         SettingsData.windSpeedUnit;
@@ -40,7 +40,7 @@ Rectangle {
         return [
             {
                 "icon": "thermostat",
-                "text": WeatherService.formatTemp(root.forecastData?.feelsLike) ?? "--"
+                "text": WeatherService.formatTempPair(root.forecastData?.feelsLike, root.forecastData?.feelsLikeF) ?? "--"
             },
             {
                 "icon": "humidity_low",

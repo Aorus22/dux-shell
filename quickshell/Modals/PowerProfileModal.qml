@@ -228,7 +228,7 @@ DModal {
                                     name: Theme.getPowerProfileIcon(modelData)
                                     size: Theme.iconSize + 16
                                     color: isActive ? (DesignSystem.material ? Theme.accentOnSelectedContainer : DesignSystem.accentColor) : DesignSystem.textColor
-                                    filled: isActive
+                                    filled: isActive && Theme.powerProfileIconFilled(modelData)
                                     anchors.horizontalCenter: parent.horizontalCenter
                                 }
 

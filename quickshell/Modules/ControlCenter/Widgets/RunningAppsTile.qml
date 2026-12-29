@@ -6,6 +6,7 @@ import qs.Common
 import qs.DCommon.Design
 import qs.Modules.ControlCenter
 import qs.DCommon.Widgets
+import qs.Widgets
 
 CcTile {
     id: root
@@ -35,7 +36,7 @@ CcTile {
     Component {
         id: leadingApp
 
-        CcAppIcon {
+        AppIcon {
             appId: root.appIds[0] ?? ""
             iconSize: CcMetrics.runningAppsIconSize
         }
@@ -101,7 +102,7 @@ CcTile {
                         border.width: CcMetrics.isPaper ? DesignSystem.borderWidth : (CcMetrics.isTahoe ? DesignSystem.borderWidth : 0)
                         border.color: CcMetrics.isPaper ? DesignSystem.borderStrong : CcMetrics.iconBoxInactiveBorderColor
 
-                        CcAppIcon {
+                        AppIcon {
                             anchors.centerIn: parent
                             appId: parent.modelData
                             iconSize: Math.min(CcMetrics.runningAppsIconSize, parent.width)

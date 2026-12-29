@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/duxlabs-dev/dux-go/syncmap"
+	"github.com/duxlabs-dev/dux-shell/core/internal/server/pubsub"
 	"github.com/godbus/dbus/v5"
 )
 
@@ -14,6 +14,7 @@ type SessionState struct {
 	SessionID         string `json:"sessionId"`
 	SessionPath       string `json:"sessionPath"`
 	Locked            bool   `json:"locked"`
+	LockRequests      uint64 `json:"lockRequests"`
 	Active            bool   `json:"active"`
 	IdleHint          bool   `json:"idleHint"`
 	IdleSinceHint     uint64 `json:"idleSinceHint"`
@@ -46,7 +47,7 @@ type SessionEvent struct {
 type Manager struct {
 	state                 *SessionState
 	stateMutex            sync.RWMutex
-	subscribers           syncmap.Map[string, chan SessionState]
+	subscribers           pubsub.Broker[SessionState]
 	stopChan              chan struct{}
 	conn                  *dbus.Conn
 	sessionPath           dbus.ObjectPath
@@ -54,7 +55,6 @@ type Manager struct {
 	sessionObj            dbus.BusObject
 	dirty                 chan struct{}
 	notifierWg            sync.WaitGroup
-	lastNotifiedState     *SessionState
 	signals               chan *dbus.Signal
 	sigWG                 sync.WaitGroup
 	inhibitMu             sync.Mutex

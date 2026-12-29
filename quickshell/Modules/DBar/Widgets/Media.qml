@@ -9,6 +9,8 @@ import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../Common/LyricLayout.js" as LyricLayout
+import "../../../DCommon/Common/WheelInput.js" as WheelInput
+import "../BarScroll.js" as BarScroll
 
 BasePill {
     id: root
@@ -17,6 +19,10 @@ BasePill {
 
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
     readonly property bool playerAvailable: activePlayer !== null
+    property bool editingBar: false
+    readonly property bool editingPlaceholder: editingBar && !playerAvailable
+    // With no player the pill keeps its note, controls and last title width rather than collapsing as it slides out.
+    readonly property bool surfaceHidden: !editingBar && !playerAvailable
     readonly property bool _hoverPreview: MprisController.isFirefoxYoutubeHoverPreview(activePlayer)
     readonly property bool _isPlaying: !!activePlayer && activePlayer.playbackState === 1 && !_hoverPreview
 
@@ -30,17 +36,23 @@ BasePill {
     property bool compactMode: false
     property var widgetData: null
     readonly property bool adaptiveWidthEnabled: SettingsData.widgetOption("music", widgetData, "mediaAdaptiveWidthEnabled")
+    readonly property bool adaptiveLyricsWidth: adaptiveWidthEnabled && SettingsData.widgetOption("music", widgetData, "mediaAdaptiveLyricsWidth")
+    // Overflow cap from the bar (0 when unconstrained); drives text truncation.
     property real allottedPrimarySize: 0
-    readonly property real naturalPrimarySize: isVerticalOrientation ? height : !playerAvailable ? 0 : Theme.pxCeil((contentItem?.naturalContentWidth ?? 0) + horizontalPadding * 2, dpr)
-    readonly property real minimumPrimarySize: isVerticalOrientation ? height : !playerAvailable ? 0 : Theme.snap((contentItem?.fixedContentWidth ?? 0) + horizontalPadding * 2, dpr)
+    // Animated length the bar wants drawn this frame (0 when unhosted, e.g. overflow popup).
+    property real drawnPrimarySize: 0
+    readonly property real naturalPrimarySize: isVerticalOrientation ? height : Theme.pxCeil((editingPlaceholder ? (contentItem?.implicitWidth ?? 0) : (contentItem?.naturalContentWidth ?? 0)) + horizontalPadding * 2, dpr)
+    readonly property real minimumPrimarySize: isVerticalOrientation ? height : Theme.snap((editingPlaceholder ? (contentItem?.implicitWidth ?? 0) : (contentItem?.fixedContentWidth ?? 0)) + horizontalPadding * 2, dpr)
     readonly property bool lyricsEnabled: SettingsData.widgetOption("music", widgetData, "mediaShowLyrics") && LyricsService.allowed
     readonly property bool coverArtEnabled: SettingsData.widgetOption("music", widgetData, "mediaShowCoverArt")
     readonly property string coverArtUrl: coverArtEnabled && activePlayer && TrackArtService.artReadyFor(activePlayer) ? TrackArtService.resolvedArtUrl : ""
     readonly property bool hasCoverArt: coverArtUrl !== ""
     readonly property bool visualizerEnabled: CavaService.cavaAvailable && SettingsData.audioVisualizerEnabled
+    // With the visualizer the cover slot stays reserved while art loads, so skipping tracks never resizes the pill.
+    readonly property bool showCoverSlot: hasCoverArt || (coverArtEnabled && visualizerEnabled)
     readonly property bool showIconSlot: visualizerEnabled || !hasCoverArt
     readonly property real badgeSize: BarMetrics.mediaControlSize * contentScale
-    readonly property real badgeExtent: (hasCoverArt ? badgeSize + Theme.spacingXS : 0) + (showIconSlot ? badgeSize + Theme.spacingXS : 0)
+    readonly property real badgeExtent: (showCoverSlot ? badgeSize + Theme.spacingXS : 0) + (showIconSlot ? badgeSize + Theme.spacingXS : 0)
     readonly property string trackSummary: [MprisController.stableTitle, MprisController.stableArtist, MprisController.stableAlbum].filter(part => part).join(" • ")
     readonly property bool lyricActive: {
         if (!lyricsEnabled)
@@ -85,93 +97,60 @@ BasePill {
         active: root.lyricsEnabled && root.playerAvailable
     }
 
-    Loader {
-        id: tooltipLoader
-        active: false
-        sourceComponent: DTooltip {}
+    PillTooltip {
+        id: tooltip
+        pill: root
+        blocked: root.barConfig?.hoverPopouts ?? false
+        text: root.lyricActive ? root.trackSummary : ""
     }
-
-    function showTrackTooltip() {
-        if (!root.lyricActive || !root.parentScreen)
-            return;
-        tooltipLoader.active = true;
-        const anchor = root.contextMenuAnchor();
-        tooltipLoader.item.show(root.trackSummary, anchor.x, anchor.y, anchor.screen, anchor.isVertical && anchor.edge === "left", anchor.isVertical && anchor.edge === "right");
-    }
-
-    function hideTrackTooltip() {
-        tooltipLoader.item?.hide();
-        tooltipLoader.active = false;
-    }
-
-    onIsMouseHoveredChanged: isMouseHovered ? showTrackTooltip() : hideTrackTooltip()
-    onLyricActiveChanged: {
-        if (!lyricActive)
-            hideTrackTooltip();
-    }
-    onClicked: hideTrackTooltip()
 
     onWheel: function (wheelEvent) {
-        if (SettingsData.widgetOption("music", widgetData, "audioScrollMode") === "nothing")
+        const scrollMode = SettingsData.widgetOption("music", widgetData, "audioScrollMode");
+        if (scrollMode === "nothing" || WheelInput.isHorizontal(wheelEvent))
             return;
+        const deltaY = wheelEvent.angleDelta.y;
+        if (deltaY === 0) {
+            if (wheelEvent.phase === Qt.ScrollEnd)
+                scrollAccumulatorY = 0;
+            return;
+        }
 
-        if (SettingsData.widgetOption("music", widgetData, "audioScrollMode") === "volume") {
+        const isTouchpad = WheelInput.isTouchpad(wheelEvent);
+        if (isTouchpad && wheelEvent.phase === Qt.ScrollBegin)
+            scrollAccumulatorY = 0;
+        const threshold = isTouchpad ? touchpadThreshold : 120;
+
+        if (scrollMode === "volume") {
             if (!usePlayerVolume)
                 return;
 
             wheelEvent.accepted = true;
-
-            const deltaY = wheelEvent.angleDelta.y;
-            const isMouseWheelY = Math.abs(deltaY) >= 120 && (Math.abs(deltaY) % 120) === 0;
+            const res = BarScroll.stepAccumulator(scrollAccumulatorY, deltaY, threshold);
+            scrollAccumulatorY = res.remainder;
+            if (res.units <= 0)
+                return;
 
             const currentVolume = activePlayer.volume * 100;
-
-            let newVolume = currentVolume;
-            if (isMouseWheelY) {
-                if (deltaY > 0) {
-                    newVolume = Math.min(100, currentVolume + SettingsData.audioWheelScrollAmount);
-                } else if (deltaY < 0) {
-                    newVolume = Math.max(0, currentVolume - SettingsData.audioWheelScrollAmount);
-                }
-            } else {
-                scrollAccumulatorY += deltaY;
-                if (Math.abs(scrollAccumulatorY) >= touchpadThreshold) {
-                    if (scrollAccumulatorY > 0) {
-                        newVolume = Math.min(100, currentVolume + 1);
-                    } else {
-                        newVolume = Math.max(0, currentVolume - 1);
-                    }
-                    scrollAccumulatorY = 0;
-                }
-            }
-
+            const step = (isTouchpad ? 1 : SettingsData.audioWheelScrollAmount) * res.units;
+            const newVolume = res.sign > 0 ? Math.min(100, currentVolume + step) : Math.max(0, currentVolume - step);
             activePlayer.volume = newVolume / 100;
-        } else if (SettingsData.widgetOption("music", widgetData, "audioScrollMode") === "song") {
+        } else if (scrollMode === "song") {
             if (!activePlayer)
                 return;
 
             wheelEvent.accepted = true;
-
-            const deltaY = wheelEvent.angleDelta.y;
-            const isMouseWheelY = Math.abs(deltaY) >= 120 && (Math.abs(deltaY) % 120) === 0;
-
-            if (isMouseWheelY) {
-                if (deltaY > 0) {
-                    MprisController.previousOrRewind();
-                } else {
-                    MprisController.next();
-                }
-            } else {
-                scrollAccumulatorY += deltaY;
-                if (Math.abs(scrollAccumulatorY) >= touchpadThreshold) {
-                    if (scrollAccumulatorY > 0) {
-                        MprisController.previousOrRewind();
-                    } else {
-                        MprisController.next();
-                    }
-                    scrollAccumulatorY = 0;
-                }
+            const res = BarScroll.stepAccumulator(scrollAccumulatorY, deltaY, threshold);
+            if (res.units <= 0) {
+                scrollAccumulatorY = res.remainder;
+                return;
             }
+
+            if (res.sign > 0) {
+                MprisController.previousOrRewind();
+            } else {
+                MprisController.next();
+            }
+            scrollAccumulatorY = 0;
         }
     }
 
@@ -179,11 +158,12 @@ BasePill {
         width: root.badgeSize
         height: root.badgeSize
         radius: DesignSystem.material ? Theme.cornerRadiusXS : Math.min(DesignSystem.fieldRadius, width / 2)
-        color: "transparent"
-        visible: root.hasCoverArt
+        color: root.hasCoverArt ? "transparent" : Theme.chipSurfaceNested
+        visible: root.showCoverSlot
 
         Image {
             anchors.fill: parent
+            visible: root.hasCoverArt
             source: root.coverArtUrl
             sourceSize: Qt.size(Math.round(width * root.dpr), Math.round(height * root.dpr))
             fillMode: Image.PreserveAspectCrop
@@ -214,14 +194,16 @@ BasePill {
     component PlayButton: Item {
         width: Theme.iconSize * root.contentScale
         height: width
-        visible: root.playerAvailable
 
-        DIconButton {
+        MediaTransportButton {
             anchors.centerIn: parent
             width: parent.width
             height: parent.height
             buttonSize: parent.width
             iconSize: 14 * root.contentScale
+            mediaAction: "play"
+            // A browser hover preview autoplays without the user asking, so the pill keeps showing play.
+            playing: root._isPlaying
             radius: {
                 if (!DesignSystem.shapeMorph)
                     return DesignSystem.material ? Theme.cornerRadiusS : DesignSystem.controlRadiusFor(height, DesignSystem.pillControls);
@@ -231,31 +213,81 @@ BasePill {
             }
             variant: "filled"
             round: false
-            checkable: true
-            checked: root._isPlaying
-            iconFilled: false
-            iconName: root._isPlaying ? "pause" : "play_arrow"
-            Accessible.name: root._isPlaying ? I18n.tr("Pause") : I18n.tr("Play")
-            enabled: root.activePlayer?.canTogglePlaying ?? false
-            onClicked: root.activePlayer.togglePlaying()
+        }
+    }
+
+    component NavButton: MediaTransportButton {
+        width: BarMetrics.mediaControlSize * root.contentScale
+        height: width
+        buttonSize: width
+        iconSize: 12 * root.contentScale
+        iconColor: root.contentColor
+    }
+
+    component PlaceholderBadge: Item {
+        width: root.badgeSize
+        height: root.badgeSize
+
+        DIcon {
+            anchors.fill: parent
+            name: "music_note"
+            size: parent.width
+            color: Theme.primary
+        }
+    }
+
+    component PlaceholderPlayButton: Rectangle {
+        width: Theme.iconSize * root.contentScale
+        height: width
+        radius: Theme.cornerRadiusS
+        color: Theme.primary
+
+        DIcon {
+            anchors.centerIn: parent
+            name: "play_arrow"
+            size: 14 * root.contentScale
+            color: Theme.onPrimary
+        }
+    }
+
+    component PlaceholderNavIcon: Item {
+        required property string iconName
+        width: BarMetrics.mediaControlSize * root.contentScale
+        height: width
+
+        DIcon {
+            anchors.centerIn: parent
+            name: parent.iconName
+            size: 12 * root.contentScale
+            color: Theme.widgetIconColor
         }
     }
 
     content: Component {
         Item {
             id: contentRoot
-            readonly property real naturalTextWidth: {
-                if (!root.playerAvailable || root.maxTextWidth <= 0)
+            readonly property real measuredNaturalTextWidth: {
+                if (root.maxTextWidth <= 0)
                     return 0;
-                // Preserve the fixed-width text slot even if metadata is briefly empty.
-                if (!root.adaptiveWidthEnabled || root.lyricActive)
+                if (!root.adaptiveWidthEnabled)
                     return root.maxTextWidth;
-                if (textContainer.displayText.length === 0)
-                    return 0;
-                const rawWidth = mediaText.implicitTextWidth;
+                if (root.lyricActive && (!root.adaptiveLyricsWidth || root.allottedPrimarySize > 0))
+                    return root.maxTextWidth;
+                const rawWidth = root.lyricActive ? lyricLine.lineWidth : (textContainer.displayText.length > 0 ? mediaText.implicitTextWidth : 0);
                 if (!isFinite(rawWidth) || rawWidth <= 0)
                     return 0;
                 return Math.min(root.maxTextWidth, Math.ceil(rawWidth));
+            }
+            // Metadata is briefly empty between tracks; keep the last width so the pill does not collapse and regrow.
+            property real heldTextWidth: 0
+            onMeasuredNaturalTextWidthChanged: {
+                if (measuredNaturalTextWidth > 0)
+                    heldTextWidth = measuredNaturalTextWidth;
+            }
+            readonly property real naturalTextWidth: {
+                if (root.maxTextWidth <= 0)
+                    return 0;
+                return measuredNaturalTextWidth > 0 ? measuredNaturalTextWidth : Math.min(root.maxTextWidth, heldTextWidth);
             }
             readonly property real fixedContentWidth: root.badgeExtent + 64 * root.contentScale + Theme.spacingXS * 2
             readonly property real textBudget: root.allottedPrimarySize > 0 ? Math.max(0, root.allottedPrimarySize - root.horizontalPadding * 2 - fixedContentWidth - Theme.spacingXS) : Infinity
@@ -263,35 +295,83 @@ BasePill {
             readonly property real naturalContentWidth: fixedContentWidth + (naturalTextWidth > 0 ? naturalTextWidth + Theme.spacingXS : 0)
             readonly property int horizontalContentWidth: fixedContentWidth + (measuredTextWidth > 0 ? measuredTextWidth + Theme.spacingXS : 0)
 
-            implicitWidth: root.playerAvailable ? (root.isVerticalOrientation ? root.currentContentWidth : horizontalContentWidth) : 0
-            implicitHeight: root.playerAvailable ? root.currentContentHeight : 0
-            opacity: root.playerAvailable ? 1 : 0
+            readonly property Item placeholder: root.isVerticalOrientation ? verticalPlaceholder : horizontalPlaceholder
+            // A fractional width flips the centred content a pixel back and forth while the pill resizes.
+            implicitWidth: Theme.snap(root.editingPlaceholder ? contentRoot.placeholder.implicitWidth : (root.isVerticalOrientation ? root.currentContentWidth : (root.drawnPrimarySize > 0 ? Math.max(0, root.drawnPrimarySize - root.horizontalPadding * 2) : horizontalContentWidth)), root.dpr)
+            implicitHeight: root.editingPlaceholder ? contentRoot.placeholder.implicitHeight : root.currentContentHeight
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.shortDuration
-                    easing.type: Theme.standardEasing
+            Column {
+                id: verticalPlaceholder
+                anchors.centerIn: parent
+                visible: root.editingPlaceholder && root.isVerticalOrientation
+                spacing: Theme.spacingXS
+
+                PlaceholderBadge {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+
+                PlaceholderPlayButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
                 }
             }
 
-            Behavior on implicitWidth {
-                NumberAnimation {
-                    duration: Theme.mediumDuration
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.expressiveCurves.emphasizedDecel
-                }
-            }
+            Row {
+                id: horizontalPlaceholder
+                anchors.centerIn: parent
+                visible: root.editingPlaceholder && !root.isVerticalOrientation
+                spacing: Theme.spacingXS
 
-            Behavior on implicitHeight {
-                NumberAnimation {
-                    duration: Theme.shortDuration
-                    easing.type: Theme.standardEasing
+                Row {
+                    spacing: Theme.spacingXS
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    PlaceholderBadge {
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(placeholderText.implicitWidth, root.maxTextWidth)
+                        height: root.widgetThickness
+                        visible: root.maxTextWidth > 0
+                        clip: true
+
+                        StyledText {
+                            id: placeholderText
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            text: I18n.tr("Media player", "Placeholder label for the media player bar widget while editing the bar")
+                            color: root.contentColor
+                            font.pixelSize: Theme.barTextSize(root.barThickness, root.barConfig?.fontScale, root.barConfig?.maximizeWidgetText)
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
+                    }
+                }
+
+                Row {
+                    spacing: Theme.spacingXS
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    PlaceholderNavIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: "skip_previous"
+                    }
+
+                    PlaceholderPlayButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    PlaceholderNavIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: "skip_next"
+                    }
                 }
             }
 
             Column {
                 id: verticalLayout
-                visible: root.isVerticalOrientation
+                visible: root.isVerticalOrientation && !root.editingPlaceholder
                 anchors.centerIn: parent
                 spacing: Theme.spacingXS
 
@@ -339,7 +419,7 @@ BasePill {
 
             Row {
                 id: mediaRow
-                visible: !root.isVerticalOrientation
+                visible: !root.isVerticalOrientation && !root.editingPlaceholder
                 anchors.centerIn: parent
                 spacing: Theme.spacingXS
 
@@ -371,19 +451,12 @@ BasePill {
                         }
 
                         anchors.verticalCenter: parent.verticalCenter
-                        width: contentRoot.measuredTextWidth
+                        // Follows the one animated pill width; a second animation here drifts out of step with it.
+                        width: Math.max(0, contentRoot.width - contentRoot.fixedContentWidth - Theme.spacingXS)
                         height: root.widgetThickness
                         visible: root.maxTextWidth > 0
                         clip: true
                         color: "transparent"
-
-                        Behavior on width {
-                            NumberAnimation {
-                                duration: Theme.mediumDuration
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.expressiveCurves.emphasizedDecel
-                            }
-                        }
 
                         ScrollingText {
                             id: mediaText
@@ -398,13 +471,17 @@ BasePill {
                         }
 
                         MediaLyricLine {
-                            width: contentRoot.measuredTextWidth
+                            id: lyricLine
+                            width: parent.width
+                            maxWidth: Math.min(root.maxTextWidth, contentRoot.textBudget)
                             height: parent.height
                             visible: root.lyricActive
                             controller: LyricsService.controller
                             color: root.contentColor
                             font.pixelSize: mediaText.font.pixelSize
                             live: root.surfaceLive
+                            playing: root.surfaceLive && root._isPlaying
+                            scroll: SettingsData.widgetOption("music", root.widgetData, "mediaScrollLyrics")
                             sweep: SettingsData.widgetOption("music", root.widgetData, "mediaSmoothLyrics")
                         }
 
@@ -424,60 +501,18 @@ BasePill {
                     spacing: Theme.spacingXS
                     anchors.verticalCenter: parent.verticalCenter
 
-                    Rectangle {
-                        width: BarMetrics.mediaControlSize * root.contentScale
-                        height: BarMetrics.mediaControlSize * root.contentScale
-                        radius: DesignSystem.controlRadiusFor(height, DesignSystem.pillControls)
+                    NavButton {
+                        mediaAction: "previous"
                         anchors.verticalCenter: parent.verticalCenter
-                        color: "transparent"
-                        visible: root.playerAvailable
-                        opacity: (activePlayer && activePlayer.canGoPrevious) ? 1 : 0.3
-
-                        DIcon {
-                            anchors.centerIn: parent
-                            name: "skip_previous"
-                            size: 12 * root.contentScale
-                            color: root.contentColor
-                        }
-
-                        StateLayer {
-                            id: prevArea
-                            enabled: root.playerAvailable
-                            stateColor: root.contentColor
-                            onClicked: MprisController.previousOrRewind()
-                        }
                     }
 
                     PlayButton {
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
-                    Rectangle {
-                        width: BarMetrics.mediaControlSize * root.contentScale
-                        height: BarMetrics.mediaControlSize * root.contentScale
-                        radius: DesignSystem.controlRadiusFor(height, DesignSystem.pillControls)
+                    NavButton {
+                        mediaAction: "next"
                         anchors.verticalCenter: parent.verticalCenter
-                        color: "transparent"
-                        visible: playerAvailable
-                        opacity: (activePlayer && activePlayer.canGoNext) ? 1 : 0.3
-
-                        DIcon {
-                            anchors.centerIn: parent
-                            name: "skip_next"
-                            size: 12 * root.contentScale
-                            color: root.contentColor
-                        }
-
-                        StateLayer {
-                            id: nextArea
-                            enabled: root.playerAvailable
-                            stateColor: root.contentColor
-                            onClicked: {
-                                if (activePlayer) {
-                                    MprisController.next();
-                                }
-                            }
-                        }
                     }
                 }
             }

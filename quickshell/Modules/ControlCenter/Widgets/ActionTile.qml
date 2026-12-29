@@ -37,7 +37,7 @@ Item {
     readonly property bool tooltips: !finishing && !showLabel
     readonly property bool active: finishing
     readonly property string iconName: finishing ? "check" : widgetDef?.icon ?? ""
-    readonly property string title: widgetDef?.text ?? ""
+    readonly property string title: finishing ? I18n.tr("Finish") : widgetDef?.text ?? ""
     readonly property string subtitle: widgetDef?.description ?? ""
     readonly property color restIconColor: isPower ? Theme.error : CcMetrics.tileInactiveContent
 
@@ -168,7 +168,7 @@ Item {
     enabled: available
     activeFocusOnTab: acceptsInput
     Accessible.role: Accessible.Button
-    Accessible.name: finishing ? I18n.tr("Finish") : title
+    Accessible.name: title
     Accessible.description: subtitle
     Accessible.onPressAction: activate()
 
@@ -231,7 +231,7 @@ Item {
 
         font.pixelSize: CcMetrics.isTahoe ? DesignSystem.fontSizeBody : Theme.fontSizeMedium
         font.weight: CcMetrics.controlFontWeight
-        text: root.finishing ? I18n.tr("Finish") : root.title
+        text: root.title
     }
 
     Rectangle {
@@ -302,7 +302,7 @@ Item {
 
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.finishing ? I18n.tr("Finish") : root.title
+                text: root.title
                 font.pixelSize: CcMetrics.isTahoe ? DesignSystem.fontSizeBody : Theme.fontSizeMedium
                 font.weight: CcMetrics.controlFontWeight
                 color: root.contentColor

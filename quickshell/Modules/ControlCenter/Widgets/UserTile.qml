@@ -29,9 +29,7 @@ Item {
     readonly property real innerHeight: Math.max(0, height - inset * 2)
     readonly property real innerWidth: Math.max(0, width - inset * 2)
     readonly property string shape: widgetData?.shape ?? WidgetUtils.USER_SHAPES[0]
-    readonly property bool editMode: host?.editMode ?? false
     readonly property bool tapToClose: interactive && (host?.tapToClose ?? false)
-    readonly property Item passthrough: shapeButton
 
     readonly property var resolvedOptions: DashRegistry.resolvedOptions("user", widgetData)
     readonly property bool showHostname: resolvedOptions.hostname !== false && UserInfoService.hostname !== ""
@@ -87,7 +85,6 @@ Item {
     readonly property string avatarSource: PortalService.profileImageUrl
     readonly property bool hasImage: avatarControl.hasImage
     readonly property bool showTrailingChevron: wide && CcMetrics.isTahoe && interactive && !tapToClose && width >= CcMetrics.columnWidth * 3
-    readonly property bool showShapeButton: editMode && (!wide || (wide && CcMetrics.isMaterial))
     readonly property bool fullRowAccountsButton: wide && !tapToClose
 
     width: parent?.width ?? 0
@@ -330,29 +327,5 @@ Item {
             cornerRadius: parent.radius
             tooltipText: parent.Accessible.name
         }
-    }
-
-    DActionButton {
-        id: shapeButton
-
-        readonly property real avatarX: {
-            if (!root.wide)
-                return (root.width - root.avatarSide) / 2;
-            return I18n.isRtl ? root.width - root.inset - root.avatarSide : root.inset;
-        }
-        readonly property real avatarY: (root.height - root.avatarSide) / 2
-
-        x: I18n.isRtl ? avatarX + root.avatarSide - width : avatarX
-        y: avatarY + root.avatarSide - height
-        buttonSize: root.wide ? Math.max(Theme.iconSizeSmall + Theme.spacingXS, CcMetrics.shapeButtonSize - 4) : CcMetrics.shapeButtonSize
-        iconSize: Theme.iconSizeSmall - (root.wide ? 2 : 0)
-        iconName: "shuffle"
-        iconColor: CcMetrics.tileInactiveContent
-        backgroundColor: CcMetrics.iconBoxInactiveColor
-        border.width: CcMetrics.isPaper ? 0 : CcMetrics.surfaceBorderWidth
-        border.color: CcMetrics.iconBoxInactiveBorderColor
-        Accessible.name: I18n.tr("Shuffle")
-        visible: root.showShapeButton
-        onClicked: root.optionChanged("shape", WidgetUtils.nextUserShape(root.shape))
     }
 }

@@ -191,6 +191,7 @@ RegistryBrowserWindow {
         });
         operationFailed = false;
         operationMessage = I18n.tr("Uninstalling: %1", "uninstallation progress").arg(themeName);
+        Theme.releaseRegistryTheme(themeId);
         DMSService.uninstallTheme(themeId, response => {
             if (!root)
                 return;
@@ -203,12 +204,13 @@ RegistryBrowserWindow {
         });
     }
 
-    function refreshThemes() {
+    function refreshThemes(force) {
         isLoading = true;
         loadError = "";
         DMSService.listThemes(response => {
             if (!root)
                 return;
+            refreshInstalledThemes();
             isLoading = false;
             if (!visible)
                 return;
@@ -218,7 +220,10 @@ RegistryBrowserWindow {
             }
             allThemes = response.result || [];
             updateFilteredThemes();
-        });
+        }, force === true);
+    }
+
+    function refreshInstalledThemes() {
         DMSService.listInstalledThemes(response => {
             if (!root)
                 return;
@@ -237,7 +242,7 @@ RegistryBrowserWindow {
         var themeId = PopoutService.pendingThemeInstall;
         PopoutService.pendingThemeInstall = "";
         installConfirm.showWithOptions({
-            "title": I18n.tr("Install Theme", "theme installation dialog title"),
+            "title": I18n.tr("Install theme", "theme installation dialog title"),
             "message": I18n.tr("Install theme '%1' from the DMS registry?", "theme installation confirmation").arg(themeId),
             "confirmText": I18n.tr("Install", "install action button"),
             "cancelText": I18n.tr("Cancel"),
@@ -255,8 +260,8 @@ RegistryBrowserWindow {
         return PopoutService.pendingThemeInstall || "";
     }
 
-    function refresh() {
-        refreshThemes();
+    function refresh(force) {
+        refreshThemes(force);
     }
 
     function applySearch() {

@@ -15,6 +15,8 @@ Row {
     property bool muted: false
     property bool showMute: false
     property string accessibleName: ""
+    readonly property int shownValue: slider.isDragging ? slider.value : volume
+    property string valueText: shownValue + "%"
 
     signal volumeMoved(int newValue)
     signal muteToggled
@@ -55,8 +57,8 @@ Row {
 
     StyledText {
         anchors.verticalCenter: parent.verticalCenter
-        width: SettingsMetrics.inlineValueWidth
-        text: (slider.isDragging ? slider.value : root.volume) + "%"
+        width: Math.max(SettingsMetrics.inlineValueWidth, implicitWidth)
+        text: root.valueText
         font.pixelSize: Theme.fontSizeSmall
         font.features: {
             "tnum": 1

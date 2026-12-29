@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Common
-import qs.Services
 import qs.DCommon.Widgets
+import "../../../Common/LyricLayout.js" as LyricLayout
 import "../../DDash/Media/LyricsModel.js" as LyricsModel
 
 Item {
@@ -14,37 +14,53 @@ Item {
     property alias font: measure.font
     property color color: Theme.surfaceText
     property bool live: true
-    // Fills each character across its sung time instead of at once, like the dash's smooth highlight.
-    property bool sweep: false
+    property bool scroll: false
+    property bool playing: true
+    // Fills each word across its sung time instead of at once, like the dash's smooth highlight.
+    // Lines without word cues fill evenly across the line.
+    property bool sweep: true
+    property real maxWidth: 0
 
     readonly property int revision: controller.wordRevision
     readonly property string fontKey: measure.font.family + "/" + measure.font.pixelSize + "/" + measure.font.weight
+    readonly property real pageLimit: maxWidth > 0 ? maxWidth : width
+    property string pagedKey: ""
     property string pageKey: ""
-    property string layoutKey: ""
+    property string measuredFontKey: ""
     property var pages: []
-    property var spans: []
-    property var pageSegments: []
+    property var cueSpans: []
     property bool snapping: false
     property real shift: 0
+    property real pageWidth: 0
+    property real lineWidth: 0
+    property real scrollOffset: 0
+    property real holdStartMs: 1200
+    property real pxPerMs: 1 / 20
+    property real overscroll: 5
+    property var scrollMotion: null
+
+    readonly property bool scrollEnabled: scroll && !Theme.reduceMotion
+    readonly property real maxScrollOffset: Math.max(0, pageWidth - width + overscroll)
+    // Whole pixels repaint only when the text moves; the sweep repaints every frame already.
+    readonly property real shownScrollOffset: sweep ? scrollOffset : Math.round(scrollOffset)
+    readonly property bool scrollable: scrollEnabled && width > 0 && pageWidth > width && current.text !== ""
+    readonly property bool scrollActive: scrollable && playing && controller.rate > 0 && live && visible && (Window.window?.visible ?? false)
 
     clip: true
 
     onRevisionChanged: place()
     onVisibleChanged: place()
-    onWidthChanged: place()
+    onWidthChanged: {
+        if (scrollEnabled)
+            place();
+    }
+    onPageLimitChanged: place()
     onFontKeyChanged: place()
     onLiveChanged: place()
     onSweepChanged: place()
+    onScrollEnabledChanged: place()
+    onScrollActiveChanged: syncScroll()
     Component.onCompleted: place()
-
-    // The same clock the dash panel uses: the fill edge follows the song position every
-    // frame, so the bar sweeps each syllable exactly like the panel does.
-    FrameAnimation {
-        id: clock
-
-        running: root.visible && root.live && root.controller.playing
-        onTriggered: root.place()
-    }
 
     function flat(value) {
         return value.replace(/\s*\n\s*/g, " ");
@@ -55,186 +71,260 @@ Item {
         return measure.implicitWidth;
     }
 
-    // Cue spans in text order; a line without word cues gets one span per character so the
-    // highlight still sweeps, instead of the whole line lighting up at once.
-    function buildSpans(text, part) {
-        const cues = LyricsModel.cueSpans(part);
-        let total = 0;
-        for (let i = 0; i < cues.length; i++)
-            total += cues[i].end - cues[i].start;
-        if (cues.length > 0 && total === text.length && part.e > part.t)
-            return cues;
-        const timed = Number.isFinite(part.e) && part.e > part.t;
-        const span = timed ? (part.e - part.t) / Math.max(1, text.length) : 0;
-        const even = [];
-        for (let i = 0; i < text.length; i++) {
-            even.push({
-                start: i,
-                end: i + 1,
-                t: timed ? part.t + i * span : part.t,
-                e: timed ? part.t + (i + 1) * span : part.e
-            });
-        }
-        return even;
-    }
-
-    function paginateText(text) {
-        const result = [];
-        let start = 0;
-        let current = "";
-        for (let i = 0; i < text.length; i++) {
-            const candidate = current + text[i];
-            if (current !== "" && widthOf(candidate) > width) {
-                let cut = i;
-                const space = current.lastIndexOf(" ");
-                if (space > 0)
-                    cut = start + space + 1;
-                result.push({
-                    first: start,
-                    last: cut - 1,
-                    text: text.slice(start, cut)
-                });
-                start = cut;
-                current = text.slice(start, i + 1);
-            } else {
-                current = candidate;
-            }
-        }
-        if (current !== "") {
-            result.push({
-                first: start,
-                last: text.length - 1,
-                text: current
-            });
-        }
-        return result.length > 0 ? result : [{
-                first: 0,
-                last: 0,
-                text: ""
-            }];
-    }
-
-    // Pixel stretch of every cue inside one page, measured once per page.
-    function segmentsFor(page) {
-        const segments = [];
-        for (let i = 0; i < spans.length; i++) {
-            const span = spans[i];
-            const from = Math.max(span.start, page.first);
-            const to = Math.min(span.end, page.last + 1);
-            if (from >= to)
-                continue;
-            const length = Math.max(1, span.end - span.start);
-            const duration = Number.isFinite(span.e) ? span.e - span.t : 0;
-            segments.push({
-                x0: widthOf(page.text.slice(0, from - page.first)),
-                x1: widthOf(page.text.slice(0, to - page.first)),
-                t: span.t + duration * (from - span.start) / length,
-                e: span.t + duration * (to - span.start) / length
-            });
-        }
-        return segments;
-    }
-
-    function pageFor(at) {
-        let position = 0;
-        for (let i = 0; i < spans.length; i++) {
-            const span = spans[i];
-            if (span.t > at)
-                continue;
-            const progress = span.e > span.t ? Math.max(0, Math.min(1, (at - span.t) / (span.e - span.t))) : 1;
-            position = span.start + (span.end - span.start) * progress;
-        }
-        for (let i = 0; i < pages.length; i++) {
-            if (position <= pages[i].last)
-                return i;
-        }
-        return pages.length - 1;
-    }
-
-    function fillAt(pageIndex, at) {
-        const segments = pageSegments[pageIndex] ?? [];
-        let edge = 0;
-        for (let i = 0; i < segments.length; i++) {
-            const segment = segments[i];
-            if (segment.t > at)
-                continue;
-            const progress = segment.e > segment.t ? Math.max(0, Math.min(1, (at - segment.t) / (segment.e - segment.t))) : 1;
-            edge = Math.max(edge, segment.x0 + (segment.x1 - segment.x0) * progress);
-        }
-        return edge;
-    }
-
     function place() {
+        sweepMotion.stop();
         const parts = visible ? (controller.lines[controller.activeIndex]?.parts ?? []) : [];
         const at = controller.shownTime();
-        const part = parts.find(candidate => !candidate.background && at >= candidate.t && at < candidate.e) ?? parts.find(candidate => !candidate.background) ?? parts[0] ?? null;
-        if (!part) {
+        const next = parts.find(candidate => !candidate.background && at >= candidate.t && at < candidate.e) ?? parts.find(candidate => !candidate.background) ?? parts[0] ?? null;
+        if (!next) {
             clearLine();
             return;
         }
-        const text = flat(part.x || "");
-        // The text itself is part of the key: romanisation can replace the line after the
-        // layout was built, and a stale layout would keep showing the original script.
-        const key = controller.activeIndex + "/" + part.t + "/" + part.voice + "/" + width + "/" + fontKey + "/" + text.length + "/" + text.slice(0, 24);
-        if (key !== layoutKey) {
-            layoutKey = key;
-            spans = buildSpans(text, part);
-            pages = paginateText(text);
-            pageSegments = [];
-            for (let i = 0; i < pages.length; i++)
-                pageSegments.push(segmentsFor(pages[i]));
+        const key = controller.activeIndex + "/" + next.t + "/" + next.voice;
+        // Romanisation swaps the text of a line that is already laid out.
+        const paged = key + "/" + pageLimit + "/" + fontKey + "/" + scrollEnabled + "/" + sweep + "/" + next.x;
+        if (paged !== pagedKey) {
+            if (pageKey.startsWith(key + "/"))
+                pageKey = key;
+            pagedKey = paged;
+            const cues = next.w.map(word => word.x);
+            pages = scrollEnabled ? [
+                {
+                    first: 0,
+                    last: Math.max(0, cues.length - 1),
+                    text: flat(next.x)
+                }
+            ] : paginate(cues.length > 0 ? cues : tokens(flat(next.x)));
+            lineWidth = pages.reduce((widest, page) => Math.max(widest, widthOf(page.text)), 0);
+            cueSpans = next.w.length > 0 && (scrollEnabled || sweep) ? LyricsModel.cueSpans(next) : [];
         }
-        const pageIndex = pageFor(at);
-        const page = pages[pageIndex] ?? pages[0];
-        if (!page) {
-            clearLine();
+        if (next.w.length > 0) {
+            placeWords(key, next, at);
+        } else {
+            placeLine(key, next, at);
+            scrollMotion = {
+                start: next.t,
+                end: next.e,
+                from: 0,
+                to: maxScrollOffset,
+                hold: holdStartMs / 1000,
+                speed: pxPerMs * 1000
+            };
+        }
+        syncScroll();
+    }
+
+    function placeWords(key, line, at) {
+        nextPage.stop();
+        const index = lastStarted(line.w, at);
+        const page = pages.find(candidate => index <= candidate.last) ?? pages[pages.length - 1];
+        const sung = index < page.first ? 0 : widthOf(flat(line.w.slice(page.first, index + 1).map(word => word.x).join("")));
+        const span = index < page.first ? null : cueSpans[index];
+        const before = !span || index <= page.first ? 0 : widthOf(flat(line.w.slice(page.first, index).map(word => word.x).join("")));
+        const duration = span ? span.e - span.t : 0;
+        const progress = sweep && span && Number.isFinite(duration) && duration > 0 ? Math.max(0, Math.min(1, (at - span.t) / duration)) : 1;
+        turnTo(key + "/" + page.first, page.text, before + (sung - before) * progress);
+        scrollMotion = span ? {
+            start: span.t,
+            end: span.e,
+            from: before - width * 0.75,
+            to: sung - width * 0.75,
+            hold: 0,
+            speed: pxPerMs * 1000
+        } : null;
+        if (!sweep || index < page.first || progress >= 1 || !live || !controller.playing || controller.rate <= 0 || Theme.reduceMotion)
             return;
+        sweepMotion.to = sung;
+        sweepMotion.duration = Math.max(1, Math.min(2147483647, (span.e - at) * 1000 / controller.rate));
+        sweepMotion.start();
+    }
+
+    function placeLine(key, line, at) {
+        nextPage.stop();
+        const span = line.e - line.t;
+        const timed = Number.isFinite(span) && span > 0;
+        const total = pages.reduce((sum, page) => sum + page.text.length, 0);
+        let pageIndex = 0;
+        let start = line.t;
+        let end = line.e;
+        for (let i = 0, passed = 0; timed && total > 0 && i < pages.length; i++) {
+            pageIndex = i;
+            start = line.t + span * passed / total;
+            passed += pages[i].text.length;
+            end = line.t + span * passed / total;
+            if (at < end)
+                break;
         }
-        turnTo(controller.activeIndex + "/" + page.first + "/" + part.t, page.text, fillAt(pageIndex, at));
+        const page = pages[pageIndex];
+        const pageFill = widthOf(page.text);
+        const sweeping = sweep && timed && !scrollEnabled && end > start;
+        const progress = sweeping ? Math.max(0, Math.min(1, (at - start) / (end - start))) : 1;
+        turnTo(key + "/" + page.first, page.text, pageFill * progress);
+        if (!timed || !live || !controller.playing || controller.rate <= 0)
+            return;
+        if (progress < 1 && !Theme.reduceMotion) {
+            sweepMotion.to = pageFill;
+            sweepMotion.duration = playbackMs(end - at);
+            sweepMotion.start();
+        }
+        if (pageIndex >= pages.length - 1)
+            return;
+        nextPage.interval = playbackMs(end - at);
+        nextPage.start();
+    }
+
+    // Time-sorted cues reorder kugou's space cues, which share the next word's start; w keeps text order.
+    function lastStarted(words, at) {
+        let index = -1;
+        for (let i = 0; i < words.length; i++) {
+            if (words[i].t <= at)
+                index = i;
+        }
+        return index;
+    }
+
+    // Unspaced scripts have no word breaks, so a token wider than the slot pages between characters.
+    function tokens(text) {
+        const result = [];
+        for (const token of text.match(/\S+\s*/g) ?? [text]) {
+            if (widthOf(token) <= pageLimit) {
+                result.push(token);
+                continue;
+            }
+            result.push(...Array.from(token));
+        }
+        return result;
+    }
+
+    function paginate(chunks) {
+        const words = [];
+        for (let i = 0; i < chunks.length; i++) {
+            const text = flat(chunks[i]);
+            const open = words.length > 0 && !words[words.length - 1].closed;
+            if (open) {
+                words[words.length - 1].last = i;
+                words[words.length - 1].text += text;
+            } else {
+                words.push({
+                    first: i,
+                    last: i,
+                    text
+                });
+            }
+            words[words.length - 1].closed = /\s$/.test(text);
+        }
+        const units = [];
+        for (const word of words) {
+            if (widthOf(word.text) <= pageLimit) {
+                units.push(word);
+                continue;
+            }
+            for (let i = word.first; i <= word.last; i++)
+                units.push({
+                    first: i,
+                    last: i,
+                    text: flat(chunks[i])
+                });
+        }
+        const result = [];
+        let page = null;
+        for (const word of units) {
+            if (page && widthOf(page.text + word.text) > pageLimit) {
+                result.push(page);
+                page = null;
+            }
+            if (!page) {
+                page = {
+                    first: word.first,
+                    last: word.last,
+                    text: word.text
+                };
+                continue;
+            }
+            page.last = word.last;
+            page.text += word.text;
+        }
+        if (page)
+            result.push(page);
+        return result;
     }
 
     function turnTo(key, text, sung) {
-        if (key === pageKey) {
-            snapping = true;
-            current.fill = sung;
-            snapping = false;
+        if (key === pageKey || (pageKey !== "" && key.startsWith(pageKey + "/"))) {
+            pageKey = key;
+            if (current.text !== text || measuredFontKey !== fontKey) {
+                snap(text, sung);
+                measuredFontKey = fontKey;
+                pageWidth = widthOf(text);
+            } else {
+                current.fill = sung;
+            }
             return;
         }
+        const previousOffset = current.offset;
+        const previousScrolls = current.scrolls;
         pageKey = key;
         slide.stop();
-        const animate = live && !SettingsData.reduceMotion && current.text !== "";
+        resetScroll();
+        const animate = live && !Theme.reduceMotion && current.text !== "";
         outgoing.text = animate ? current.text : "";
         outgoing.fill = current.fill;
+        outgoing.offset = animate ? previousOffset : 0;
+        outgoing.scrolls = animate && previousScrolls;
         snap(text, sung);
-        placeMarquee(text);
+        measuredFontKey = fontKey;
+        pageWidth = widthOf(text);
         shift = animate ? 1 : 0;
         if (animate)
             slide.start();
     }
 
+    function resetScroll() {
+        scrollWake.stop();
+        scrollRun.stop();
+        scrollOffset = 0;
+    }
+
+    function playbackMs(seconds) {
+        return Math.max(1, Math.min(2147483647, seconds * 1000 / controller.rate));
+    }
+
+    function syncScroll() {
+        scrollWake.stop();
+        scrollRun.stop();
+        if (!scrollable) {
+            scrollOffset = 0;
+            return;
+        }
+        const state = LyricLayout.scrollState(scrollMotion, controller.shownTime(), maxScrollOffset);
+        scrollOffset = state.offset;
+        if (!scrollActive || !Number.isFinite(state.wait))
+            return;
+        if (state.wait > 0) {
+            scrollWake.interval = playbackMs(state.wait);
+            scrollWake.start();
+            return;
+        }
+        scrollRun.to = state.to;
+        scrollRun.duration = playbackMs(state.left);
+        scrollRun.start();
+    }
+
     function clearLine() {
+        nextPage.stop();
+        sweepMotion.stop();
         slide.stop();
-        marquee.stop();
-        current.scrollX = 0;
-        layoutKey = "";
+        pagedKey = "";
         pageKey = "";
         pages = [];
-        spans = [];
-        pageSegments = [];
+        cueSpans = [];
+        scrollMotion = null;
+        pageWidth = 0;
+        lineWidth = 0;
+        resetScroll();
         outgoing.text = "";
         snap("", 0);
         shift = 0;
-    }
-
-    function placeMarquee(text) {
-        marquee.stop();
-        current.scrollX = 0;
-        const overflow = widthOf(text) - width;
-        if (overflow <= 2 || !live || SettingsData.reduceMotion)
-            return;
-        marqueeOut.to = -overflow;
-        marqueeOut.duration = Math.max(700, Math.min(3200, overflow * 12));
-        marquee.start();
     }
 
     function snap(text, sung) {
@@ -244,33 +334,38 @@ Item {
         snapping = false;
     }
 
+    Timer {
+        id: nextPage
+        onTriggered: root.place()
+    }
+
+    Timer {
+        id: scrollWake
+        onTriggered: root.syncScroll()
+    }
+
+    // Stepped on a timer this jumps ~5px at a time under the per-frame fill.
+    NumberAnimation {
+        id: scrollRun
+        target: root
+        property: "scrollOffset"
+    }
+
     NumberAnimation {
         id: slide
-
         target: root
         property: "shift"
         to: 0
-        duration: Theme.mediumDuration
+        duration: Theme.expressiveDurations.expressiveFastSpatial
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: Theme.expressiveCurves.emphasizedDecel
+        easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
         onFinished: outgoing.text = ""
     }
 
-    SequentialAnimation {
-        id: marquee
-
-        loops: 1
-
-        PauseAnimation {
-            duration: 250
-        }
-        NumberAnimation {
-            id: marqueeOut
-            target: current
-            property: "scrollX"
-            from: 0
-            easing.type: Easing.InOutSine
-        }
+    NumberAnimation {
+        id: sweepMotion
+        target: current
+        property: "fill"
     }
 
     StyledText {
@@ -284,35 +379,52 @@ Item {
         id: face
         property string text: ""
         property real fill: 0
-        property real scrollX: 0
+        property real offset: 0
+        readonly property bool rtl: LyricsModel.isRtl(text)
+        property bool scrolls: false
+        readonly property real textX: rtl && dim.implicitWidth > width ? width - dim.implicitWidth + offset : -offset
 
-        x: scrollX
         width: root.width
         height: root.height
 
+        Behavior on fill {
+            enabled: root.live && !root.snapping && !root.sweep && !Theme.reduceMotion
+            NumberAnimation {
+                duration: Theme.expressiveDurations.expressiveFastEffects
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+            }
+        }
+
         StyledText {
             id: dim
+            x: face.textX
             anchors.verticalCenter: parent.verticalCenter
             text: face.text
             font: measure.font
             color: Theme.withAlpha(root.color, Theme.pendingOpacity)
             wrapMode: Text.NoWrap
             elide: Text.ElideNone
+            // Fractional offsets under NativeRendering quantise glyph positions and stutter.
+            renderType: face.scrolls ? Text.QtRendering : resolvedRenderType
             Accessible.name: face.text
         }
 
         Item {
-            width: face.fill
+            x: face.textX + (face.rtl ? dim.implicitWidth - width : 0)
+            width: Math.max(0, Math.min(face.fill, dim.implicitWidth))
             height: parent.height
             clip: true
 
             StyledText {
+                x: face.textX - parent.x
                 anchors.verticalCenter: parent.verticalCenter
                 text: face.text
                 font: measure.font
                 color: root.color
                 wrapMode: Text.NoWrap
                 elide: Text.ElideNone
+                renderType: face.scrolls ? Text.QtRendering : resolvedRenderType
                 Accessible.ignored: true
             }
         }
@@ -329,5 +441,7 @@ Item {
         id: current
         y: root.shift * root.height
         opacity: 1 - root.shift
+        offset: root.scrollable ? Math.min(root.shownScrollOffset, root.maxScrollOffset) : 0
+        scrolls: root.scrollable
     }
 }

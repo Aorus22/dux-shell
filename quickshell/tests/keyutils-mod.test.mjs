@@ -5,8 +5,10 @@ import { loadScript } from "./qml-script.mjs";
 const keys = loadScript(new URL("../Common/KeyUtils.js", import.meta.url));
 const norm = key => keys.normalizeKeyCombo(key, "Super", "Mod");
 
-test("symbolic Mod renders with the resolved modifier's glyph", () => {
-    assert.deepEqual([...keys.formatKeyTokens("Mod+T", "Alt", "Mod")], ["⌥", "T"]);
+test("symbolic Mod uses Super labels by default and supports Mac glyphs", () => {
+    assert.deepEqual([...keys.formatKeyTokens("Mod+T", "Alt", "Mod")], ["Alt", "T"]);
+    assert.deepEqual([...keys.formatKeyTokens("Mod+T", "Alt", "Mod", "mac")], ["⌥", "T"]);
+    assert.deepEqual([...keys.formatKeyTokens("Mod+T", "Super", "Mod")], ["Super", "T"]);
 });
 
 test("conflict normalization treats sway Mod4 as Super", () => {
@@ -54,11 +56,6 @@ test("a bare modifier conflicts with its sided keysyms like niri's conflicts_wit
     assert.equal(keys.getConflictingBinds("Alt_L", "spawn dms", binds, "Super", "Mod").length, 1);
 });
 
-test("bare modifier keysyms render as glyphs", () => {
-    assert.deepEqual([...keys.formatKeyTokens("Super_L", "Super", "Mod")], ["⌘ L"]);
-    assert.deepEqual([...keys.formatKeyTokens("Mod+Control_R", "Super", "Mod")], ["⌘", "⌃ R"]);
-});
-
 test("a lone modifier capture becomes a bare-modifier trigger", () => {
     const meta = 16777250, superL = 16777299, shift = 16777248, altMask = 0x08000000;
     assert.equal(keys.bareModifierToken(keys.heldModifiers(superL, 0, []), "Super", "Mod"), "Mod");
@@ -80,4 +77,17 @@ test("release and pass-through follow niri's trigger rules", () => {
         assert.equal(keys.isKeyboardTrigger(key), keyboard, key);
         assert.equal(keys.isScrollTrigger(key), scroll, key);
     }
+});
+
+test("keyboard backlight brightness keys resolve for shortcut capture and search", () => {
+    assert.equal(keys.chordToken(16777397, 0, [], 0, "Super", "Mod"), "XF86KbdBrightnessUp");
+    assert.equal(keys.chordToken(16777398, 0, [], 0, "Super", "Mod"), "XF86KbdBrightnessDown");
+    assert.equal(
+        keys.shortcutFromSearchKey({ key: 16777397, modifiers: 0, text: "", nativeScanCode: 0 }, "Super", "Mod"),
+        "XF86KbdBrightnessUp"
+    );
+    assert.equal(
+        keys.shortcutFromSearchKey({ key: 16777398, modifiers: 0, text: "", nativeScanCode: 0 }, "Super", "Mod"),
+        "XF86KbdBrightnessDown"
+    );
 });

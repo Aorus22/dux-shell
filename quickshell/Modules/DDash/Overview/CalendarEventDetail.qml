@@ -5,6 +5,7 @@ import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../../../Common/Format.js" as Format
+import "../../../Common/HtmlSanitize.js" as HtmlSanitize
 
 Column {
     id: root
@@ -66,7 +67,7 @@ Column {
         if (raw === "")
             return "";
         if (_descriptionIsHtml)
-            return _styleAnchors(raw);
+            return _styleAnchors(HtmlSanitize.sanitize(raw));
 
         const parts = [];
         let list = "";
@@ -95,7 +96,7 @@ Column {
             parts.push(_inlineMarkdown(lines[i]) + "<br/>");
         }
         closeList();
-        return _styleAnchors(parts.join("").replace(/<br\/>$/, ""));
+        return _styleAnchors(HtmlSanitize.sanitize(parts.join("").replace(/<br\/>$/, "")));
     }
 
     function _timeText() {
@@ -172,7 +173,10 @@ Column {
         color: Theme.surfaceText
         horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
-        onLinkActivated: link => Qt.openUrlExternally(link)
+        onLinkActivated: link => {
+            if (HtmlSanitize.isSafeLink(link))
+                Qt.openUrlExternally(link);
+        }
 
         MouseArea {
             anchors.fill: parent

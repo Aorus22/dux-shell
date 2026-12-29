@@ -26,7 +26,6 @@ FocusScope {
     property int holdActionIndex: -1
     property real holdProgress: 0
     property bool showHoldHint: false
-    property bool holdFromKeyboard: false
     property string committedAction: ""
 
     readonly property bool needsConfirmation: SettingsData.powerActionConfirm
@@ -45,7 +44,6 @@ FocusScope {
         holdActionIndex = -1;
         holdProgress = 0;
         showHoldHint = false;
-        holdFromKeyboard = false;
         committedAction = "";
         commitFallbackTimer.stop();
         updateVisibleActions();
@@ -61,7 +59,7 @@ FocusScope {
         return action !== "lock" && action !== "restart";
     }
 
-    function actionWakesOnKeyRelease(action) {
+    function actionWakesOnRelease(action) {
         return action === "suspend" || action === "hibernate";
     }
 
@@ -69,7 +67,7 @@ FocusScope {
         if (committedAction !== "")
             return;
         if (!needsConfirmation || !actionNeedsConfirm(action)) {
-            if (holdFromKeyboard && actionWakesOnKeyRelease(action)) {
+            if (actionWakesOnRelease(action)) {
                 commitAction(action, actionIndex);
                 return;
             }
@@ -103,7 +101,7 @@ FocusScope {
             return;
         }
         holdTimer.stop();
-        if (holdFromKeyboard && actionWakesOnKeyRelease(holdAction)) {
+        if (actionWakesOnRelease(holdAction)) {
             commitAction(holdAction, holdActionIndex);
             return;
         }
@@ -148,7 +146,7 @@ FocusScope {
 
     Timer {
         id: holdTimer
-        interval: 16
+        interval: Timing.cappedTick
         repeat: true
         onTriggered: {
             root.holdProgress = Math.min(1, root.holdProgress + (interval / root.holdDurationMs));
@@ -161,13 +159,13 @@ FocusScope {
 
     Timer {
         id: hintTimer
-        interval: 2000
+        interval: Timing.hold
         onTriggered: root.showHoldHint = false
     }
 
     Timer {
         id: commitFallbackTimer
-        interval: 5000
+        interval: Timing.timeoutShort
         onTriggered: root.executeCommittedAction()
     }
 
@@ -235,7 +233,6 @@ FocusScope {
             event.accepted = true;
             return;
         }
-        holdFromKeyboard = true;
         if (SettingsData.powerMenuGridLayout) {
             handleGridNavigation(event);
         } else {
@@ -418,13 +415,13 @@ FocusScope {
             return totalMs < 1000 ? I18n.tr("Hold to confirm (%1 ms)").arg(totalMs) : I18n.tr("Hold to confirm (%1s)").arg(totalMs / 1000);
         }
         onActionPressed: index => {
-            root.holdFromKeyboard = false;
             root.selectedIndex = index;
             root.selectedRow = Math.floor(index / root.gridColumns);
             root.selectedCol = index % root.gridColumns;
             root.startHold(root.visibleActions[index], index);
         }
-        onActionReleased: root.cancelHold()
+        // Suspend and hibernate wait for the button release, or the release itself wakes the machine.
+        onActionReleased: root.committedAction !== "" ? root.executeCommittedAction() : root.cancelHold()
         onActionCanceled: root.cancelHold()
     }
 }

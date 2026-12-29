@@ -22,6 +22,7 @@ Item {
     property bool preloadAdjacentPages: true
     property bool keepPagesLoaded: false
     property color customTextColor: "transparent"
+    property Item focusReturnTarget: null
 
     signal itemRightClicked(var item, real sceneX, real sceneY)
 
@@ -224,6 +225,20 @@ Item {
         }
     }
 
+    function getSelectedItemPosition() {
+        if (controller?.activeFolderId && folderPopupLoader.item)
+            return folderPopupLoader.item.selectedCellScenePosition();
+        const rel = entries.findIndex(e => e.flatIndex === controller?.selectedFlatIndex);
+        if (rel < 0)
+            return mapToItem(null, width / 2, height / 2);
+        const slot = rel % pageSize;
+        const rowsOnPage = Math.ceil(Math.min(pageSize, entries.length - page * pageSize) / columns);
+        const top = (height - (dotsRow.height + Theme.spacingL) - rowsOnPage * cellHeight) / 2;
+        const column = I18n.isRtl ? columns - 1 - slot % columns : slot % columns;
+        const left = (width - columns * cellWidth) / 2;
+        return mapToItem(null, left + (column + 0.5) * cellWidth, top + (Math.floor(slot / columns) + 0.5) * cellHeight);
+    }
+
     function _applyRubberBandPage(rawPage) {
         const lower = 0;
         const upper = Math.max(0, pageCount - 1);
@@ -423,6 +438,14 @@ Item {
         id: pagerViewport
         anchors.fill: parent
         clip: true
+        opacity: root.activeFolderId ? 0.25 : 1
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.expressiveDurations.expressiveEffects
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Repeater {
             model: root.pageCount
@@ -744,6 +767,52 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    readonly property string activeFolderId: controller?.activeFolderId ?? ""
+    property bool _folderPopupShown: false
+
+    onActiveFolderIdChanged: {
+        if (activeFolderId) {
+            _folderPopupShown = visible;
+            return;
+        }
+        if (!folderPopupLoader.item?.close())
+            _folderPopupShown = false;
+    }
+
+    function _hideFolderPopup() {
+        if (!activeFolderId)
+            _folderPopupShown = false;
+    }
+
+    // Folders open centred over the grid
+    function cellSceneRect(flatIndex, itemId) {
+        return null;
+    }
+
+    Connections {
+        target: root.controller
+        ignoreUnknownSignals: true
+        function onFolderOpened(folderId) {
+            folderPopupLoader.item?.open(folderId);
+        }
+    }
+
+    Loader {
+        id: folderPopupLoader
+        anchors.fill: parent
+        z: 102
+        active: root._folderPopupShown
+        sourceComponent: FolderPopup {
+            controller: root.controller
+            host: root
+            showScrim: false
+            focusReturnTarget: root.focusReturnTarget
+            animationsEnabled: root.visible && (root.controller?.active ?? false)
+            onDismissed: Qt.callLater(root._hideFolderPopup)
+            onMemberRightClicked: (item, sceneX, sceneY) => root.itemRightClicked(item, sceneX, sceneY)
         }
     }
 

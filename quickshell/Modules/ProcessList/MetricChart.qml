@@ -16,6 +16,12 @@ Item {
     property real maximum: 0
     property int historyLength: 0
     property bool compact: false
+    property bool grid: !compact
+    property color gridColor: SystemMonitorStyle.dividerColor
+    property bool curved: false
+    property real fillOpacity: SystemMonitorStyle.adwaita ? 0.14 : Theme.tonalTintAlpha
+    property real lineWidth: compact ? Theme.outlineWidth : (SystemMonitorStyle.tahoe ? 1.5 : Theme.outlineWidthFocused)
+    property real insetBottom: lineWidth
 
     readonly property bool isPaper: SystemMonitorStyle.paper
     readonly property int span: Math.max(2, historyLength > 0 ? historyLength : (values?.length ?? 2))
@@ -65,7 +71,7 @@ Item {
 
     // Horizontal ruled grid lines for all non-compact charts.
     Repeater {
-        model: root.compact ? 0 : 3
+        model: root.grid ? 3 : 0
 
         Rectangle {
             required property int index
@@ -73,7 +79,7 @@ Item {
             width: root.width
             height: 1
             y: Math.round((root.height - height) * (index + 1) / 4)
-            color: SystemMonitorStyle.dividerColor
+            color: root.gridColor
         }
     }
 
@@ -102,9 +108,10 @@ Item {
         secondaryLineColor: "transparent"
         maximum: root.maximum
         historyLength: root.historyLength
-        curved: false
-        fillOpacity: SystemMonitorStyle.adwaita ? 0.14 : Theme.tonalTintAlpha
-        lineWidth: root.compact ? Theme.outlineWidth : (SystemMonitorStyle.tahoe ? 1.5 : Theme.outlineWidthFocused)
+        curved: root.curved
+        fillOpacity: root.fillOpacity
+        lineWidth: root.lineWidth
+        insetBottom: root.insetBottom
     }
 
     Shape {

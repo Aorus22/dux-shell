@@ -16,9 +16,11 @@ Item {
     property string iconLabel: ""
     property bool iconInteractive: false
     property bool tonalIcon: true
+    property bool showIcon: true
     property color iconColor: DesignSystem.material ? Theme.onSecondaryContainer : DesignSystem.textColor
     property color iconBackgroundColor: DesignSystem.material ? Theme.secondaryContainer : DesignSystem.controlFill
     property color fillColor: DesignSystem.accentColor
+    property color textColor: DesignSystem.textColor
     property int value: 0
     property int minimum: 0
     property int maximum: 100
@@ -41,7 +43,10 @@ Item {
     readonly property real iconExtent: tonalIcon ? Math.min(vertical ? levelSlider.trackHeight : Theme.buttonHeightS, crossExtent - effectiveHorizontalPadding * 2) : Theme.iconSize
     readonly property real endPadding: showEndIcon ? Math.max(effectiveHorizontalPadding, (crossExtent - iconExtent) / 2) : effectiveHorizontalPadding
     readonly property real itemSpacing: vertical && showEndIcon ? Theme.spacingM : Theme.spacingS
-    readonly property real valueExtent: showEndIcon ? iconExtent + itemSpacing : showValueColumn ? (vertical ? valueLabel.implicitHeight : valueLabel.reservedWidth) + itemSpacing : 0
+    readonly property real labelExtent: showValueColumn ? (vertical ? valueLabel.implicitHeight : valueLabel.reservedWidth) : 0
+    readonly property real endIconExtent: showEndIcon ? iconExtent : 0
+    readonly property real iconRun: showIcon ? iconExtent + itemSpacing : 0
+    readonly property real valueExtent: (showValueColumn ? labelExtent + itemSpacing : 0) + (showEndIcon ? endIconExtent + itemSpacing : 0)
 
     signal sliderValueChanged(int newValue)
     signal iconClicked
@@ -58,6 +63,7 @@ Item {
 
         x: root.vertical ? (parent.width - width) / 2 : root.mirrored ? parent.width - width - root.endPadding : root.endPadding
         y: root.vertical ? root.endPadding : (parent.height - height) / 2
+        visible: root.showIcon
         width: root.iconExtent
         height: width
         iconName: root.iconName
@@ -73,9 +79,9 @@ Item {
     Item {
         id: sliderSlot
 
-        x: root.vertical ? root.effectiveHorizontalPadding : root.mirrored ? root.endPadding + root.valueExtent : root.endPadding + icon.width + root.itemSpacing
+        x: root.vertical ? root.effectiveHorizontalPadding : root.mirrored ? root.endPadding + root.valueExtent : root.endPadding + root.iconRun
         y: root.vertical ? icon.y + icon.height + root.itemSpacing : 0
-        width: Math.max(0, root.vertical ? parent.width - root.effectiveHorizontalPadding * 2 : parent.width - root.endPadding * 2 - icon.width - root.itemSpacing - root.valueExtent)
+        width: Math.max(0, root.vertical ? parent.width - root.effectiveHorizontalPadding * 2 : parent.width - root.endPadding * 2 - root.iconRun - root.valueExtent)
         height: Math.max(0, root.vertical ? parent.height - y - root.endPadding - root.valueExtent : parent.height)
 
         DSlider {
@@ -109,19 +115,24 @@ Item {
     Item {
         id: valueContainer
 
+        readonly property real contentExtent: root.labelExtent + root.endIconExtent + (root.showValueColumn && root.showEndIcon ? root.itemSpacing : 0)
+
         x: root.vertical ? (parent.width - width) / 2 : root.mirrored ? root.endPadding : parent.width - width - root.endPadding
         y: root.vertical ? parent.height - height - root.endPadding : (parent.height - height) / 2
-        width: root.showEndIcon ? root.iconExtent : root.vertical ? parent.width - root.effectiveHorizontalPadding * 2 : valueLabel.reservedWidth
-        height: root.showEndIcon ? root.iconExtent : valueLabel.implicitHeight
+        width: root.vertical ? (root.showValueColumn ? parent.width - root.effectiveHorizontalPadding * 2 : root.iconExtent) : contentExtent
+        height: root.vertical ? contentExtent : Math.max(root.showEndIcon ? root.iconExtent : 0, root.showValueColumn ? valueLabel.implicitHeight : 0)
         visible: root.showEndIcon || root.showValueColumn
 
         NumericText {
             id: valueLabel
 
-            anchors.fill: parent
+            x: !root.vertical && root.mirrored && root.showEndIcon ? root.iconExtent + root.itemSpacing : 0
+            y: 0
+            width: root.vertical ? parent.width : valueLabel.reservedWidth
+            height: root.vertical ? valueLabel.implicitHeight : parent.height
             text: !root.showEndIcon && root.displayText.length > 0 ? root.displayText : Math.round(root.value) + root.unit
             reserveText: Math.round(root.maximum) + root.unit
-            color: !root.showEndIcon ? DesignSystem.textColor : root.sliderEnabled ? root.fillColor : Theme.onSurface_38
+            color: root.textColor
             font.pixelSize: Theme.fontSizeSmall
             font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.controlFontWeight
             horizontalAlignment: root.vertical || root.showEndIcon ? Text.AlignHCenter : Text.AlignRight
@@ -133,14 +144,17 @@ Item {
         OsdIcon {
             id: endIcon
 
-            anchors.fill: parent
+            x: root.vertical ? (parent.width - width) / 2 : root.mirrored ? 0 : parent.width - width
+            y: root.vertical ? parent.height - height : (parent.height - height) / 2
+            width: root.iconExtent
+            height: root.iconExtent
             iconName: root.endIconName
             iconColor: root.fillColor
             tonal: false
             label: root.endIconLabel
             interactive: root.endIconInteractive
             available: root.sliderEnabled
-            visible: !root.showValueColumn
+            visible: root.showEndIcon
             onClicked: root.endIconClicked()
         }
     }

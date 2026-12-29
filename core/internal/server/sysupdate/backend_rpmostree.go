@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
 )
 
@@ -21,11 +22,11 @@ func (rpmOstreeBackend) Repo() RepoKind       { return RepoOSTree }
 func (rpmOstreeBackend) NeedsAuth() bool      { return true }
 func (rpmOstreeBackend) RunsInTerminal() bool { return false }
 
-func (b rpmOstreeBackend) IsAvailable(ctx context.Context) bool {
+func (b rpmOstreeBackend) IsAvailable(_ context.Context) bool {
 	if !commandExists("rpm-ostree") {
 		return false
 	}
-	return ostreeBooted(ctx)
+	return ostreeBooted()
 }
 
 type ostreeStatus struct {
@@ -38,6 +39,7 @@ type ostreeDeployment struct {
 	Version   string `json:"version"`
 	Timestamp int64  `json:"timestamp"`
 	Booted    bool   `json:"booted"`
+	Staged    bool   `json:"staged"`
 }
 
 type ostreeCached struct {
@@ -45,19 +47,13 @@ type ostreeCached struct {
 	Version   string `json:"version"`
 	Timestamp int64  `json:"timestamp"`
 	Checksum  string `json:"checksum"`
+	// Set when the update is already deployed and waits for a reboot
+	Deployment string `json:"deployment"`
 }
 
-func ostreeBooted(ctx context.Context) bool {
-	cmd := exec.CommandContext(ctx, "rpm-ostree", "status", "--json")
-	out, err := cmd.Output()
-	if err != nil {
-		return false
-	}
-	var s ostreeStatus
-	if err := json.Unmarshal(out, &s); err != nil {
-		return false
-	}
-	return len(s.Deployments) > 0
+func ostreeBooted() bool {
+	_, err := os.Stat("/run/ostree-booted")
+	return err == nil
 }
 
 func (rpmOstreeBackend) CheckUpdates(ctx context.Context) ([]Package, error) {
@@ -92,6 +88,16 @@ func parseRpmOstreeStatus(statusOut []byte) ([]Package, error) {
 	}
 	if from == s.CachedUpdate.Version {
 		return nil, nil
+	}
+	// Already staged: rpm-ostree marks it with the deployment right after an upgrade,
+	// but `upgrade --check` rewrites it without the mark, so match the version too.
+	if s.CachedUpdate.Deployment != "" {
+		return nil, nil
+	}
+	for _, d := range s.Deployments {
+		if d.Staged && d.Version == s.CachedUpdate.Version {
+			return nil, nil
+		}
 	}
 
 	name := s.CachedUpdate.Origin

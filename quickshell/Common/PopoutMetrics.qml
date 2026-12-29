@@ -66,6 +66,7 @@ Singleton {
 
     // Context menu metrics & tokens
     readonly property real menuItemHeight: isMaterial ? DCommon.Style.menuRowHeight : DesignSystem.menuItemHeight
+    readonly property real menuDividerHeight: isTahoe ? 7 : DCommon.Style.menuDividerHeight
     readonly property real menuPadding: isAdwaita ? Theme.spacingXS + 2 : Theme.spacingXS
     readonly property real menuItemSpacing: isMaterial ? Theme.groupedListGap : (isTahoe ? 1 : 2)
     readonly property real menuItemRadius: {
@@ -75,7 +76,7 @@ Singleton {
             return Math.max(DesignSystem.spacingXS, DesignSystem.popupRadius - Theme.spacingS);
         if (isAdwaita)
             return Math.max(DesignSystem.spacingXS, DesignSystem.controlRadius - 1);
-        return Theme.cornerRadiusM;
+        return Theme.cornerRadiusS;
     }
     readonly property int menuFontWeight: DesignSystem.bodyFontWeight
     readonly property int menuSelectedFontWeight: isTahoe ? Font.DemiBold : DesignSystem.bodyFontWeight
@@ -98,10 +99,10 @@ Singleton {
     }
     readonly property color menuHoverFill: isTahoe ? Theme.primary : (isMaterial ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : DesignSystem.hoverFill)
     readonly property color menuPressedFill: isTahoe ? Theme.withAlpha(Theme.primary, 0.85) : (isMaterial ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerPressed) : DesignSystem.pressedFill)
-    readonly property int menuAnimationDuration: isMaterial ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
-    readonly property int menuFadeDuration: isMaterial ? Theme.shortDuration : DesignSystem.animShort
+    readonly property int menuAnimationDuration: isMaterial ? Theme.expressiveDurations.expressiveDefaultSpatial : DesignSystem.animShort
+    readonly property int menuFadeDuration: isMaterial ? Theme.expressiveDurations.expressiveFastEffects : DesignSystem.animShort
     readonly property var menuEnterCurve: isMaterial ? Theme.expressiveCurves.expressiveDefaultSpatial : DesignSystem.emphasizedCurve
-    readonly property var menuResizeCurve: isMaterial ? Theme.expressiveCurves.emphasizedDecel : DesignSystem.standardCurve
+    readonly property var menuResizeCurve: isMaterial ? Theme.expressiveCurves.expressiveDefaultSpatial : DesignSystem.standardCurve
 
     // Tooltip metrics & tokens
     readonly property real tooltipRadius: isMaterial ? Theme.cornerRadiusXS : DesignSystem.tooltipRadius

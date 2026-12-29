@@ -293,7 +293,6 @@ func (b *NetworkManagerBackend) stopSignalPump() {
 
 	if b.signals != nil {
 		b.dbusConn.RemoveSignal(b.signals)
-		close(b.signals)
 	}
 
 	b.sigWG.Wait()
@@ -305,15 +304,14 @@ func (b *NetworkManagerBackend) handleDBusSignal(sig *dbus.Signal) {
 	if sig.Name == dbusNMSettingsInterface+".NewConnection" ||
 		sig.Name == dbusNMSettingsInterface+".ConnectionRemoved" ||
 		sig.Name == dbusNMSettingsConnectionInterface+".Updated" {
+		b.bumpProfilesRevision()
 		b.ListVPNProfiles()
 		if err := b.updateSavedWiFiNetworks(); err != nil {
 			b.updateWiFiNetworks()
 		}
 		b.updateHotspotState()
-		b.listCellularConnections()
-		// Device state does not change when an inactive wired profile is
-		// added or deleted, so the profile list must be refreshed here too.
 		b.listEthernetConnections()
+		b.listCellularConnections()
 		if b.onStateChange != nil {
 			b.onStateChange()
 		}
@@ -321,15 +319,18 @@ func (b *NetworkManagerBackend) handleDBusSignal(sig *dbus.Signal) {
 	}
 
 	if sig.Name == dbusNMVPNConnInterface+".VpnStateChanged" {
-		if len(sig.Body) >= 2 {
-			state, _ := sig.Body[0].(uint32)
-			reason, _ := sig.Body[1].(uint32)
-			b.handleVPNStateChange(state, reason)
-		}
+		b.handleActiveConnectionStateChange()
 		return
 	}
 
 	if sig.Name == dbusNMActiveConnInterface+".StateChanged" {
+		if len(sig.Body) >= 2 {
+			state, _ := sig.Body[0].(uint32)
+			reason, _ := sig.Body[1].(uint32)
+			if gonetworkmanager.NmActiveConnectionState(state) == gonetworkmanager.NmActiveConnectionStateDeactivated {
+				b.setConnectingVPNError(sig.Path, reason)
+			}
+		}
 		b.handleActiveConnectionStateChange()
 		return
 	}
@@ -409,9 +410,13 @@ func (b *NetworkManagerBackend) handleDBusSignal(sig *dbus.Signal) {
 }
 
 func (b *NetworkManagerBackend) handleNetworkManagerChange(changes map[string]dbus.Variant) {
-	var needsUpdate bool
+	var needsUpdate, notify bool
 
-	for key := range changes {
+	for key, val := range changes {
+		if b.applyConnectivityProperty(key, val) {
+			notify = true
+			continue
+		}
 		switch key {
 		case "PrimaryConnection", "State", "ActiveConnections":
 			needsUpdate = true
@@ -441,17 +446,25 @@ func (b *NetworkManagerBackend) handleNetworkManagerChange(changes map[string]db
 			b.updateCellularState()
 		}
 		if _, exists := changes["ActiveConnections"]; exists {
+			b.bumpProfilesRevision()
 			b.updateVPNConnectionState()
 			b.ListActiveVPN()
 			b.updateHotspotState()
 		}
-		if b.onStateChange != nil {
-			b.onStateChange()
-		}
+	}
+	if (needsUpdate || notify) && b.onStateChange != nil {
+		b.onStateChange()
 	}
 }
 
+func (b *NetworkManagerBackend) bumpProfilesRevision() {
+	b.stateMutex.Lock()
+	b.state.ConnectionProfilesRevision++
+	b.stateMutex.Unlock()
+}
+
 func (b *NetworkManagerBackend) handleActiveConnectionStateChange() {
+	b.bumpProfilesRevision()
 	b.updateVPNConnectionState()
 	b.ListActiveVPN()
 	b.updateHotspotState()
@@ -460,17 +473,16 @@ func (b *NetworkManagerBackend) handleActiveConnectionStateChange() {
 	}
 }
 
-func (b *NetworkManagerBackend) handleVPNStateChange(state, reason uint32) {
-	if state == nmVPNStateFailed {
-		b.stateMutex.Lock()
-		if uuid := b.state.ConnectingVPNUUID; uuid != "" {
-			b.state.VPNError = vpnFailureMessage(reason)
-			b.state.VPNErrorUuid = uuid
-		}
-		b.stateMutex.Unlock()
+// setConnectingVPNError keeps NM's reason if path is the connecting VPN's activation.
+// VpnStateChanged carries it too, but arrives after the attempt has ended.
+func (b *NetworkManagerBackend) setConnectingVPNError(path dbus.ObjectPath, reason uint32) {
+	b.stateMutex.Lock()
+	defer b.stateMutex.Unlock()
+	if b.state.ConnectingVPNUUID == "" || path != b.connectingVPNPath {
+		return
 	}
-
-	b.handleActiveConnectionStateChange()
+	b.state.VPNError = vpnFailureMessage(reason, b.vpnUnaskedFields)
+	b.state.VPNErrorUuid = b.state.ConnectingVPNUUID
 }
 
 func (b *NetworkManagerBackend) handleDeviceChange(devicePath dbus.ObjectPath, changes map[string]dbus.Variant) {
@@ -732,17 +744,15 @@ func (b *NetworkManagerBackend) handleDeviceAdded(devicePath dbus.ObjectPath) {
 			return
 		}
 		hwAddr, _ := w.GetPropertyHwAddress()
+		permHwAddr, _ := w.GetPropertyPermHwAddress()
 
 		b.setEthernetDeviceInfo(iface, &ethernetDeviceInfo{
-			device:    dev,
-			wired:     w,
-			name:      iface,
-			hwAddress: hwAddr,
+			device:        dev,
+			wired:         w,
+			name:          iface,
+			hwAddress:     hwAddr,
+			permHwAddress: permHwAddr,
 		})
-
-		if b.ethernetDevice == nil {
-			b.ethernetDevice = dev
-		}
 
 		b.updateAllEthernetDevices()
 		b.updateEthernetState()
@@ -819,17 +829,7 @@ func (b *NetworkManagerBackend) handleDeviceRemoved(devicePath dbus.ObjectPath) 
 		)
 	}
 
-	if _, remaining, found := b.removeEthernetDeviceByPath(devicePath); found {
-		if b.ethernetDevice != nil {
-			dev := b.ethernetDevice.(gonetworkmanager.Device)
-			if dev.GetPath() == devicePath {
-				b.ethernetDevice = nil
-				for _, r := range remaining {
-					b.ethernetDevice = r.device
-					break
-				}
-			}
-		}
+	if _, found := b.removeEthernetDeviceByPath(devicePath); found {
 
 		b.updateAllEthernetDevices()
 		b.updateEthernetState()

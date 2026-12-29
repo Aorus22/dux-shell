@@ -139,78 +139,19 @@ FocusScope {
                     color: SystemMonitorStyle.paperRule
                 }
 
-                Item {
+                DeviceRow {
                     anchors.fill: parent
-                    anchors.leftMargin: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? 10 : Theme.spacingM
+                    anchors.leftMargin: SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe ? 10 : (SystemMonitorStyle.paper ? Theme.spacingM : Theme.spacingL)
                     anchors.rightMargin: Theme.spacingM
-
-                    DeviceIcon {
-                        id: deviceIcon
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: entry.modelData.icon ?? ""
-                        color: item.isSelected ? SystemMonitorStyle.selectedText : SystemMonitorStyle.textSecondary
-                    }
-
-                    Column {
-                        anchors.left: deviceIcon.right
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.right: spark.left
-                        anchors.rightMargin: Theme.spacingM
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        StyledText {
-                            width: parent.width
-                            text: entry.modelData.name ?? ""
-                            color: item.isSelected ? SystemMonitorStyle.selectedText : SystemMonitorStyle.textPrimary
-                            font.family: SystemMonitorStyle.dataFontFamily
-                            font.pixelSize: SystemMonitorStyle.tahoe || SystemMonitorStyle.adwaita || SystemMonitorStyle.paper ? Theme.fontSizeSmall + 1 : Theme.fontSizeMedium
-                            font.weight: item.isSelected && (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper) ? Font.DemiBold : Theme.fontWeightMedium
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                        }
-
-                        StyledText {
-                            id: valueLabel
-                            width: parent.width
-                            text: entry.modelData.value ?? ""
-                            color: item.isSelected && SystemMonitorStyle.material ? item.supportingContentColor : SystemMonitorStyle.textSecondary
-                            font.family: SystemMonitorStyle.dataFontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-
-                            MouseArea {
-                                id: valueHover
-                                anchors.fill: parent
-                                enabled: (entry.modelData.valueTooltip ?? "") !== ""
-                                hoverEnabled: true
-                                acceptedButtons: Qt.NoButton
-                                cursorShape: Qt.PointingHandCursor
-                            }
-
-                            DTooltipHost {
-                                text: entry.modelData.valueTooltip ?? ""
-                                target: valueLabel
-                                hoverArea: valueHover
-                            }
-                        }
-                    }
-
-                    MetricChart {
-                        id: spark
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.iconButtonSize * (SystemMonitorStyle.tahoe ? 1.1 : 1.45)
-                        height: Theme.iconButtonSize * 0.68
-                        compact: true
-                        values: entry.modelData.values ?? []
-                        secondaryValues: entry.modelData.secondaryValues ?? []
-                        color: item.isSelected && SystemMonitorStyle.material ? item.contentColor : SystemMonitorStyle.accent
-                        secondaryColor: item.isSelected && SystemMonitorStyle.material ? item.supportingContentColor : SystemMonitorStyle.accentSecondary
-                        maximum: entry.modelData.maximum ?? 0
-                        historyLength: root.historyLength
-                    }
+                    device: entry.modelData
+                    historyLength: root.historyLength
+                    textColor: SystemMonitorStyle.material ? item.contentColor : (item.isSelected ? SystemMonitorStyle.selectedText : SystemMonitorStyle.textPrimary)
+                    supportingColor: SystemMonitorStyle.material ? item.supportingContentColor : SystemMonitorStyle.textSecondary
+                    iconColor: item.isSelected ? textColor : supportingColor
+                    sparkColor: item.isSelected && SystemMonitorStyle.material ? item.contentColor : SystemMonitorStyle.accent
+                    sparkSecondaryColor: item.isSelected && SystemMonitorStyle.material ? item.supportingContentColor : SystemMonitorStyle.accentSecondary
+                    nameSize: SystemMonitorStyle.material ? Theme.fontSizeMedium : Theme.fontSizeSmall + 1
+                    nameWeight: item.isSelected && (SystemMonitorStyle.adwaita || SystemMonitorStyle.paper) ? Font.DemiBold : Theme.fontWeightMedium
                 }
             }
         }

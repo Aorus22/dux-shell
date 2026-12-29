@@ -2,13 +2,19 @@ import QtQuick
 import qs.Common
 import qs.Modules.Notifications
 import qs.Modules.Plugins
+import qs.Services
 import qs.DCommon.Widgets
 
 BasePill {
     id: root
 
+    property var widgetData: null
     property bool hasUnread: false
     property bool isActive: false
+    property bool editingBar: false
+
+    readonly property bool hideWhenEmpty: SettingsData.widgetOption("notificationButton", widgetData, "hideWhenEmpty")
+    readonly property bool surfaceHidden: !editingBar && hideWhenEmpty && widgetData?.enabled !== false && NotificationService.notifications.length === 0
 
     content: Component {
         Item {
@@ -20,7 +26,7 @@ BasePill {
                 anchors.centerIn: parent
                 name: SessionData.doNotDisturb ? "notifications_off" : "notifications"
                 size: Theme.barIconSize(root.barThickness, -Theme.spacingXS, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
-                color: SessionData.doNotDisturb ? Theme.primary : (root.isActive ? Theme.primary : Theme.widgetIconColor)
+                color: SessionData.doNotDisturb || root.isActive ? Theme.widgetActiveIconColor : Theme.widgetIconColor
             }
 
             Rectangle {

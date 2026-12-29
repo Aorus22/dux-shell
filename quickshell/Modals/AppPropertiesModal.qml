@@ -440,10 +440,6 @@ DFloatingWindow {
             anchors.right: parent.right
             controls: windowControls
             title: root.title
-            titleFontSize: SettingsMetrics.headerTitleSize
-            titleWeight: SettingsMetrics.headerTitleWeight
-            titleAlignment: SettingsMetrics.headerTitleAlignment
-            verticalPadding: SettingsMetrics.headerVerticalPadding
             closeEnabled: !root.isBusy
             onCloseRequested: root.requestClose()
 

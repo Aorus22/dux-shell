@@ -7,6 +7,7 @@ QtObject {
     required property var config
     property string kind: "bar"
     property var centerSection: null
+    property var islandController: null
     readonly property string configId: config?.id ?? ""
     property var screen: host?.screen ?? null
     readonly property var hostWindow: host?.hostWindow ?? null
@@ -17,7 +18,7 @@ QtObject {
     readonly property var hyprlandOverviewLoader: host.hyprlandOverviewLoader ?? null
     readonly property int notificationCount: host.notificationCount ?? 0
     readonly property bool revealed: host.reveal ?? host.isBarVisible ?? true
-    readonly property bool live: revealed && !(IdleService.monitorsOff ?? false)
+    readonly property bool live: revealed && !(IdleService.monitorsOff ?? false) && !IdleService.isShellLocked
     readonly property bool editMode: host.editMode ?? false
     property real availableSize: isVertical ? (host?.height ?? 0) : (host?.width ?? 0)
     function screenPoint(item, x, y) {

@@ -2,9 +2,14 @@ package sysupdate
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/duxlabs-dev/dux-shell/core/internal/server/pubsub"
 )
 
 type customUpgradeTestBackend struct {
@@ -113,6 +118,99 @@ func TestUserStoppedUpgradeIsNotAFailure(t *testing.T) {
 		}
 		if system.checks == 0 {
 			t.Error("partial upgrade did not refresh the stale package list")
+		}
+	})
+}
+
+type repoTestBackend struct {
+	stopTestBackend
+	repo    RepoKind
+	pkgs    []Package
+	onCheck func()
+}
+
+func (b *repoTestBackend) Repo() RepoKind { return b.repo }
+func (b *repoTestBackend) CheckUpdates(context.Context) ([]Package, error) {
+	b.checks++
+	if b.onCheck != nil {
+		b.onCheck()
+	}
+	return b.pkgs, nil
+}
+
+func TestExcludedOverlaysAreNotChecked(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	system := &repoTestBackend{stopTestBackend: stopTestBackend{id: "dnf"}, repo: RepoSystem, pkgs: []Package{{Name: "bash", Repo: RepoSystem, Backend: "dnf"}}}
+	flatpak := &repoTestBackend{stopTestBackend: stopTestBackend{id: "flatpak"}, repo: RepoFlatpak}
+	brew := &repoTestBackend{stopTestBackend: stopTestBackend{id: "homebrew"}, repo: RepoHomebrew, pkgs: []Package{{Name: "git", Repo: RepoHomebrew, Backend: "homebrew"}}}
+	m := &Manager{
+		selection:   Selection{System: system, Overlay: []Backend{flatpak, brew}},
+		notifyDirty: make(chan struct{}, 1),
+		stopChan:    make(chan struct{}),
+	}
+	names := func() []string {
+		var out []string
+		for _, p := range m.GetState().Packages {
+			out = append(out, p.Name)
+		}
+		return out
+	}
+
+	m.SetExcluded([]string{"homebrew", "system"})
+	m.runRefresh(t.Context(), false)
+	if system.checks != 1 || flatpak.checks != 1 || brew.checks != 0 {
+		t.Fatalf("checks system=%d flatpak=%d homebrew=%d, want 1 1 0", system.checks, flatpak.checks, brew.checks)
+	}
+	if got := names(); !slices.Equal(got, []string{"bash"}) {
+		t.Fatalf("packages while excluded = %v, want [bash]", got)
+	}
+
+	m.SetExcluded(nil)
+	m.runRefresh(t.Context(), false)
+	if got := names(); brew.checks != 1 || !slices.Equal(got, []string{"bash", "git"}) {
+		t.Fatalf("re-included homebrew: checks=%d packages=%v", brew.checks, got)
+	}
+
+	brew.onCheck = func() { m.SetExcluded([]string{"homebrew"}) }
+	m.runRefresh(t.Context(), false)
+	if got := names(); !slices.Equal(got, []string{"bash"}) {
+		t.Fatalf("packages after excluding mid-check = %v, want [bash]", got)
+	}
+}
+
+type chattyTestBackend struct{ stopTestBackend }
+
+func (b *chattyTestBackend) Upgrade(_ context.Context, _ UpgradeOptions, onLine func(string)) error {
+	for range 50 {
+		onLine("line")
+		synctest.Wait()
+	}
+	return errors.New("boom")
+}
+
+func TestChattyUpgradeDeliversItsFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &Manager{
+			selection:   Selection{System: &chattyTestBackend{stopTestBackend{id: "dnf"}}},
+			subscribers: pubsub.Broker[State]{BufSize: 16},
+			notifyDirty: make(chan struct{}, 1),
+			stopChan:    make(chan struct{}),
+			wakeSched:   make(chan struct{}, 1),
+		}
+		states := m.Subscribe("slow")
+		m.notifierWG.Add(1)
+		go m.notifier()
+
+		m.runUpgrade(t.Context(), UpgradeOptions{Targets: []Package{{Name: "bash", Repo: RepoSystem, Backend: "dnf"}}})
+		time.Sleep(time.Second)
+		m.Close()
+
+		var phases []Phase
+		for state := range states {
+			phases = append(phases, state.Phase)
+		}
+		if want := []Phase{PhaseUpgrading, PhaseError}; !slices.Equal(phases, want) {
+			t.Errorf("phases = %v, want %v", phases, want)
 		}
 	})
 }

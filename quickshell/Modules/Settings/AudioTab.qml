@@ -142,7 +142,7 @@ Item {
 
     Timer {
         id: delayTimer
-        interval: 2000
+        interval: Timing.hold
         repeat: false
         onTriggered: {
             root.isReloadingAudio = false;
@@ -152,197 +152,205 @@ Item {
 
     ConfirmDialogOverlay {
         id: disableCardConfirm
-        parent: root.parentModal?.modalFocusScope ?? root
+        parent: root.parentModal?.dialogHostFor(root) ?? root
     }
 
     SettingsPage {
         id: mainColumn
 
-        SettingsCard {
-            tab: "audio"
-            tags: ["audio", "device", "output", "speaker"]
-            title: I18n.tr("Output devices")
-            settingKey: "audioOutputDevices"
-            iconName: "volume_up"
+        SettingsDeferred {
+            SettingsCard {
+                tab: "audio"
+                tags: ["audio", "device", "output", "speaker", "balance"]
+                title: I18n.tr("Output devices")
+                settingKey: "audioOutputDevices"
+                iconName: "volume_up"
 
-            SettingsVolumeRow {
-                title: I18n.tr("Volume")
-                glyph: AudioService.volumeIconName(AudioService.sink)
-                visible: !!AudioService.sink?.audio
-                maximum: AudioService.sinkMaxVolume
-                volume: root.volumeOf(AudioService.sink)
-                muted: AudioService.sink?.audio?.muted ?? false
-                onVolumeMoved: newValue => {
-                    root.setVolume([AudioService.sink], newValue);
-                    AudioService.playVolumeChangeSoundIfEnabled();
+                SettingsVolumeRow {
+                    title: I18n.tr("Volume")
+                    glyph: AudioService.volumeIconName(AudioService.sink)
+                    visible: !!AudioService.sink?.audio
+                    maximum: AudioService.sinkMaxVolume
+                    volume: root.volumeOf(AudioService.sink)
+                    muted: AudioService.sink?.audio?.muted ?? false
+                    onVolumeMoved: newValue => {
+                        root.setVolume([AudioService.sink], newValue);
+                        AudioService.playVolumeChangeSoundIfEnabled();
+                    }
+                    onMuteToggled: root.setMuted([AudioService.sink], !muted)
                 }
-                onMuteToggled: root.setMuted([AudioService.sink], !muted)
-            }
 
-            AudioDeviceList {
-                devices: root.outputDevices
-                onRenameRequested: device => root.openRenameDialog(device, "output")
-                onDisableRequested: card => root.confirmDisableCard(card)
-            }
+                AudioDeviceList {
+                    devices: root.outputDevices
+                    onRenameRequested: device => root.openRenameDialog(device, "output")
+                    onDisableRequested: card => root.confirmDisableCard(card)
+                }
 
-            SettingsRow {
-                visible: AudioService.disabledOutputCards.length > 0
-                clickable: true
-                title: I18n.tr("Disabled (%1)", "count of disabled audio output cards").arg(AudioService.disabledOutputCards.length)
-                titleColor: SettingsMetrics.mutedTextColor
-                onClicked: root.showDisabledOutputCards = !root.showDisabledOutputCards
+                SettingsRow {
+                    visible: AudioService.disabledOutputCards.length > 0
+                    clickable: true
+                    title: I18n.tr("Disabled (%1)", "count of disabled audio output cards").arg(AudioService.disabledOutputCards.length)
+                    titleColor: SettingsMetrics.mutedTextColor
+                    onClicked: root.showDisabledOutputCards = !root.showDisabledOutputCards
 
-                DIcon {
-                    anchors.verticalCenter: parent?.verticalCenter
-                    name: root.showDisabledOutputCards ? "expand_less" : "expand_more"
-                    size: Theme.iconSizeMedium
-                    color: SettingsMetrics.mutedTextColor
+                    DIcon {
+                        anchors.verticalCenter: parent?.verticalCenter
+                        name: root.showDisabledOutputCards ? "expand_less" : "expand_more"
+                        size: Theme.iconSizeMedium
+                        color: SettingsMetrics.mutedTextColor
+                    }
+                }
+
+                Repeater {
+                    model: root.showDisabledOutputCards ? AudioService.disabledOutputCards : []
+
+                    delegate: SettingsRow {
+                        required property var modelData
+
+                        title: modelData.cardDescription
+                        singleLineTitle: true
+                        iconName: "speaker"
+                        iconBox: true
+                        iconBoxColor: SettingsMetrics.controlColor
+                        iconBoxIconColor: SettingsMetrics.mutedTextColor
+
+                        DButton {
+                            anchors.verticalCenter: parent?.verticalCenter
+                            buttonHeight: Theme.buttonHeightXS
+                            variant: "tonal"
+                            text: I18n.tr("Enable", "audio settings button that turns a disabled sound card back on")
+                            onClicked: AudioService.setCardProfile(modelData.cardName, modelData.profile, (ok, message) => {
+                                if (!ok)
+                                    ToastService.showToast(message, ToastService.levelError);
+                            })
+                        }
+                    }
                 }
             }
+        }
 
-            Repeater {
-                model: root.showDisabledOutputCards ? AudioService.disabledOutputCards : []
+        SettingsDeferred {
+            SettingsCard {
+                tab: "audio"
+                tags: ["audio", "device", "input", "microphone"]
+                title: I18n.tr("Input devices")
+                settingKey: "audioInputDevices"
+                iconName: "mic"
 
-                delegate: SettingsRow {
-                    required property var modelData
+                SettingsVolumeRow {
+                    title: I18n.tr("Volume")
+                    glyph: muted ? "mic_off" : "mic"
+                    visible: !!AudioService.source?.audio
+                    volume: root.volumeOf(AudioService.source)
+                    muted: AudioService.source?.audio?.muted ?? false
+                    onVolumeMoved: newValue => root.setVolume([AudioService.source], newValue)
+                    onMuteToggled: root.setMuted([AudioService.source], !muted)
+                }
 
-                    title: modelData.cardDescription
-                    singleLineTitle: true
-                    iconName: "speaker"
-                    iconBox: true
-                    iconBoxColor: SettingsMetrics.controlColor
-                    iconBoxIconColor: SettingsMetrics.mutedTextColor
+                AudioDeviceList {
+                    isInput: true
+                    devices: root.inputDevices
+                    onRenameRequested: device => root.openRenameDialog(device, "input")
+                }
+            }
+        }
+
+        // [patch lokal] per-app volume di Settings
+        SettingsDeferred {
+            SettingsCard {
+                tab: "audio"
+                tags: ["audio", "application", "playback", "mixer", "volume", "system"]
+                title: I18n.tr("Per-app volume")
+                settingKey: "audioAppVolumes"
+                iconName: "graphic_eq"
+
+                // Always shown: system sounds only open a stream while one is playing
+                SettingsVolumeRow {
+                    title: I18n.tr("System sounds")
+                    glyph: "notifications"
+                    canMute: false
+                    volume: Math.round(AudioService.notificationsVolume * 100)
+                    onVolumeMoved: newValue => {
+                        AudioService.notificationsVolume = newValue / 100;
+                        CacheData.set("systemSoundVolume", newValue / 100);
+                    }
+                }
+
+                Repeater {
+                    model: ScriptModel {
+                        values: root.playbackGroups
+                    }
+
+                    delegate: SettingsVolumeRow {
+                        required property var modelData
+                        readonly property var streams: root.playbackStreams.filter(node => root.streamKey(node) === root.streamKey(modelData))
+                        readonly property string mediaName: modelData?.properties?.["media.name"] || ""
+                        readonly property string appId: root.streamAppId(modelData)
+
+                        title: AudioService.displayName(modelData)
+                        subtitle: mediaName !== title ? mediaName : ""
+                        glyph: muted ? "volume_off" : "graphic_eq"
+                        imageSource: appId !== "" ? DesktopService.resolveIconPath(appId) : ""
+                        volume: root.volumeOf(modelData)
+                        muted: streams.length > 0 && streams.every(node => node.audio?.muted)
+                        onVolumeMoved: newValue => {
+                            root.setVolume(streams, newValue);
+                            AudioService.playVolumeChangeSoundIfEnabled();
+                        }
+                        onMuteToggled: root.setMuted(streams, !muted)
+                    }
+                }
+            }
+        }
+
+        SettingsDeferred {
+            SettingsCard {
+                tab: "audio"
+                tags: ["audio", "advanced"]
+                title: I18n.tr("Advanced")
+                settingKey: "audioAdvanced"
+                iconName: "tune"
+
+                SettingsToggleRow {
+                    tab: "audio"
+                    tags: ["audio", "accessibility", "mono"]
+                    settingKey: "audioMono"
+                    text: I18n.tr("Mono Audio", "Audio settings: mono audio toggle")
+                    description: I18n.tr("Mix all stereo content into a single channel", "Audio settings mono description")
+                    enabled: AudioService.monoSettingSupported
+                    checked: SettingsData.audioMono
+                    onToggled: checked => {
+                        SettingsData.set("audioMono", checked);
+                        AudioService.setMonoSetting(checked, (ok, message) => {
+                            if (!ok) {
+                                SettingsData.set("audioMono", !checked);
+                            }
+                        });
+                    }
+                }
+
+                SettingsToggleRow {
+                    tab: "audio"
+                    tags: ["audio", "virtual", "stream", "obs", "loopback", "device", "sink"]
+                    settingKey: "audioShowStreamDevices"
+                    text: I18n.tr("Show virtual devices")
+                    checked: SettingsData.audioShowStreamDevices
+                    onToggled: checked => SettingsData.set("audioShowStreamDevices", checked)
+                }
+
+                SettingsRow {
+                    visible: SessionService.systemctlCommandAvailable && !AudioService.freebsdAudio
+                    title: I18n.tr("Restart audio system", "audio settings row, restarts PipeWire and WirePlumber")
+                    subtitle: I18n.tr("Use when devices stop switching. Sound and microphone cut out briefly.", "audio settings row description for restarting the audio system")
 
                     DButton {
                         anchors.verticalCenter: parent?.verticalCenter
                         buttonHeight: Theme.buttonHeightXS
                         variant: "tonal"
-                        text: I18n.tr("Enable", "audio settings button that turns a disabled sound card back on")
-                        onClicked: AudioService.setCardProfile(modelData.cardName, modelData.profile, (ok, message) => {
-                            if (!ok)
-                                ToastService.showToast(message, ToastService.levelError);
-                        })
+                        enabled: !AudioService.audioSystemRestarting
+                        text: I18n.tr("Restart")
+                        onClicked: AudioService.restartAudioSystem()
                     }
-                }
-            }
-        }
-
-        SettingsCard {
-            tab: "audio"
-            tags: ["audio", "device", "input", "microphone"]
-            title: I18n.tr("Input devices")
-            settingKey: "audioInputDevices"
-            iconName: "mic"
-
-            SettingsVolumeRow {
-                title: I18n.tr("Volume")
-                glyph: muted ? "mic_off" : "mic"
-                visible: !!AudioService.source?.audio
-                volume: root.volumeOf(AudioService.source)
-                muted: AudioService.source?.audio?.muted ?? false
-                onVolumeMoved: newValue => root.setVolume([AudioService.source], newValue)
-                onMuteToggled: root.setMuted([AudioService.source], !muted)
-            }
-
-            AudioDeviceList {
-                isInput: true
-                devices: root.inputDevices
-                onRenameRequested: device => root.openRenameDialog(device, "input")
-            }
-        }
-
-        // [patch lokal] per-app volume di Settings
-        SettingsCard {
-            tab: "audio"
-            tags: ["audio", "application", "playback", "mixer", "volume", "system"]
-            title: I18n.tr("Per-app volume")
-            settingKey: "audioAppVolumes"
-            iconName: "graphic_eq"
-
-            // Always shown: system sounds only open a stream while one is playing
-            SettingsVolumeRow {
-                title: I18n.tr("System sounds")
-                glyph: "notifications"
-                canMute: false
-                volume: Math.round(AudioService.notificationsVolume * 100)
-                onVolumeMoved: newValue => {
-                    AudioService.notificationsVolume = newValue / 100;
-                    CacheData.set("systemSoundVolume", newValue / 100);
-                }
-            }
-
-            Repeater {
-                model: ScriptModel {
-                    values: root.playbackGroups
-                }
-
-                delegate: SettingsVolumeRow {
-                    required property var modelData
-                    readonly property var streams: root.playbackStreams.filter(node => root.streamKey(node) === root.streamKey(modelData))
-                    readonly property string mediaName: modelData?.properties?.["media.name"] || ""
-                    readonly property string appId: root.streamAppId(modelData)
-
-                    title: AudioService.displayName(modelData)
-                    subtitle: mediaName !== title ? mediaName : ""
-                    glyph: muted ? "volume_off" : "graphic_eq"
-                    imageSource: appId !== "" ? DesktopService.resolveIconPath(appId) : ""
-                    volume: root.volumeOf(modelData)
-                    muted: streams.length > 0 && streams.every(node => node.audio?.muted)
-                    onVolumeMoved: newValue => {
-                        root.setVolume(streams, newValue);
-                        AudioService.playVolumeChangeSoundIfEnabled();
-                    }
-                    onMuteToggled: root.setMuted(streams, !muted)
-                }
-            }
-        }
-
-        SettingsCard {
-            tab: "audio"
-            tags: ["audio", "advanced"]
-            title: I18n.tr("Advanced")
-            settingKey: "audioAdvanced"
-            iconName: "tune"
-
-            SettingsToggleRow {
-                tab: "audio"
-                tags: ["audio", "accessibility", "mono"]
-                settingKey: "audioMono"
-                text: I18n.tr("Mono Audio", "Audio settings: mono audio toggle")
-                description: I18n.tr("Mix all stereo content into a single channel", "Audio settings mono description")
-                enabled: AudioService.monoSettingSupported
-                checked: SettingsData.audioMono
-                onToggled: checked => {
-                    SettingsData.set("audioMono", checked);
-                    AudioService.setMonoSetting(checked, (ok, message) => {
-                        if (!ok) {
-                            SettingsData.set("audioMono", !checked);
-                        }
-                    });
-                }
-            }
-
-            SettingsToggleRow {
-                tab: "audio"
-                tags: ["audio", "virtual", "stream", "obs", "loopback", "device", "sink"]
-                settingKey: "audioShowStreamDevices"
-                text: I18n.tr("Show virtual devices")
-                checked: SettingsData.audioShowStreamDevices
-                onToggled: checked => SettingsData.set("audioShowStreamDevices", checked)
-            }
-
-            SettingsRow {
-                visible: SessionService.systemctlCommandAvailable && !AudioService.freebsdAudio
-                title: I18n.tr("Restart audio system", "audio settings row, restarts PipeWire and WirePlumber")
-                subtitle: I18n.tr("Use when devices stop switching. Sound and microphone cut out briefly.", "audio settings row description for restarting the audio system")
-
-                DButton {
-                    anchors.verticalCenter: parent?.verticalCenter
-                    buttonHeight: Theme.buttonHeightXS
-                    variant: "tonal"
-                    enabled: !AudioService.audioSystemRestarting
-                    text: I18n.tr("Restart")
-                    onClicked: AudioService.restartAudioSystem()
                 }
             }
         }
@@ -390,7 +398,7 @@ Item {
 
     SettingsRenameDialog {
         id: renameDialog
-        parent: root.parentModal?.modalFocusScope ?? root
+        parent: root.parentModal?.dialogHostFor(root) ?? root
         title: I18n.tr("Set custom device name")
         supportingText: root.editingDevice?.name ?? ""
         labelText: I18n.tr("Custom name")

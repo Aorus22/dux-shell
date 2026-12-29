@@ -1,21 +1,11 @@
 import QtQuick
-import qs.Common
 import qs.Services
-import qs.DCommon.Design
-import qs.Widgets
 
-DOSD {
+IconOSD {
     id: root
 
     osdKind: "capsLock"
-
-    osdWidth: Theme.osdHeight
-    osdHeight: Theme.osdHeight
-    blurNamespace: DesignSystem.tahoe ? "dms:osd-circle" : "dms:osd"
-    surfaceColor: DesignSystem.material ? Theme.hostSurface : DesignSystem.popupBg
-    surfaceRadius: DesignSystem.pillControls ? Math.min(alignedWidth, alignedHeight) / 2 : DesignSystem.popupRadius
-    autoHideInterval: 2000
-    enableMouseInteraction: false
+    iconName: DMSService.capsLockState ? "shift_lock" : "shift_lock_off"
 
     property bool lastCapsLockState: false
 
@@ -23,7 +13,7 @@ DOSD {
         target: DMSService
 
         function onCapsLockStateChanged() {
-            if (lastCapsLockState !== DMSService.capsLockState && SettingsData.osdCapsLockEnabled) {
+            if (lastCapsLockState !== DMSService.capsLockState) {
                 root.show();
             }
             lastCapsLockState = DMSService.capsLockState;
@@ -32,14 +22,5 @@ DOSD {
 
     Component.onCompleted: {
         lastCapsLockState = DMSService.capsLockState;
-    }
-
-    content: Item {
-        OsdIcon {
-            tonal: false
-            anchors.centerIn: parent
-            iconName: DMSService.capsLockState ? "shift_lock" : "shift_lock_off"
-            iconColor: Theme.primary
-        }
     }
 }

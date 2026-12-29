@@ -6,10 +6,13 @@ SurfaceWidgetHost {
     required property var sectionContext
 
     // Keep primary controls synchronous. Telemetry and plugin widgets can join later.
-    asynchronous: !!PluginService.pluginWidgetComponents[widgetId.split(":")[0]] || WidgetModel.needsSystemMonitor(widgetId) || widgetId === "diskUsage" || widgetId === "music"
+    asynchronous: !!PluginService.pluginWidgetComponents[widgetId.split(":")[0]] || WidgetModel.needsSystemMonitor(widgetId) || widgetId === "music"
 
     surfaceContext: sectionContext.surfaceContext
     widgetId: widgetData.widgetId
+    revealDisabled: sectionContext.editing
+    editingBar: sectionContext.editing
+    animatesHidden: true
     spacerSize: widgetData.size || 20
     components: sectionContext.components
     isInColumn: sectionContext.isVertical

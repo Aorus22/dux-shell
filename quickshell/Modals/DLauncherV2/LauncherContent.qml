@@ -73,6 +73,7 @@ FocusScope {
     Controller {
         id: controller
         active: root.parentModal ? (root.parentModal.spotlightOpen || root.parentModal.isClosing) : true
+        retainResultsOnClose: !SettingsData.dankLauncherV2UnloadOnClose
         viewModeContext: root.viewModeContext
 
         onItemExecuted: {
@@ -111,6 +112,11 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
+        if (parentModal && !parentModal.spotlightOpen) {
+            event.accepted = false;
+            return;
+        }
+
         if (editMode) {
             if (event.key === Qt.Key_Escape) {
                 closeEditMode();
@@ -126,6 +132,11 @@ FocusScope {
                 event.accepted = true;
                 return;
             }
+        }
+
+        if (controller.activeFolderId ? controller.handleFolderKey(event) : !actionPanel.expanded && resultsList.handleExpandedKey(event)) {
+            event.accepted = true;
+            return;
         }
 
         var hasCtrl = event.modifiers & Qt.ControlModifier;
@@ -151,9 +162,13 @@ FocusScope {
                 actionPanel.hide();
                 return;
             }
+            if (controller.activeFolderId) {
+                controller.closeLauncherFolder();
+                return;
+            }
             if (controller.clearSourceFilter())
                 return;
-            if (controller.clearPluginFilter())
+            if (controller.collapseExpanded() || controller.clearPluginFilter())
                 return;
             if (root.parentModal?.attemptUserCancel)
                 root.parentModal.attemptUserCancel();
@@ -162,6 +177,10 @@ FocusScope {
             return;
         case Qt.Key_Backspace:
             if (searchField.text.length === 0) {
+                if (controller.activeFolderId) {
+                    controller.closeLauncherFolder();
+                    return;
+                }
                 if (controller.clearPluginFilter())
                     return;
                 if (controller.autoSwitchedToFiles) {
@@ -276,14 +295,17 @@ FocusScope {
             }
             if (actionPanel.expanded && actionPanel.selectedActionIndex > 0) {
                 actionPanel.executeSelectedAction();
+            } else if (controller.searchMode === "dmenu" && hasCtrl) {
+                if (!controller.acceptDmenuCustomText())
+                    controller.executeSelected(hasCtrl);
             } else {
-                controller.executeSelected(!!(event.modifiers & Qt.ControlModifier));
+                controller.executeSelected(hasCtrl);
             }
             return;
         case Qt.Key_Menu:
         case Qt.Key_F10:
             if (contextMenu.hasContextMenuActions(controller.selectedItem)) {
-                var scenePos = resultsList.getSelectedItemPosition();
+                var scenePos = (resultsSlot.pagedApps ? pagedAppsGrid : resultsList).getSelectedItemPosition();
                 var localPos = root.mapFromItem(null, scenePos.x, scenePos.y);
                 showContextMenu(controller.selectedItem, localPos.x, localPos.y, true);
             }
@@ -428,7 +450,7 @@ FocusScope {
                     }
                     textColor: Theme.onSurface
                     font.pixelSize: Theme.fontSizeMedium
-                    enabled: root.parentModal ? (root.parentModal.spotlightOpen || root.parentModal.isClosing) : true
+                    enabled: root.parentModal ? (root.parentModal.spotlightOpen || root.parentModal.isClosing || !!root.parentModal.searchAlwaysEnabled) : true
                     placeholderText: _isDmenu ? controller.dmenuPlaceholder : (I18n.tr("Search", "search field placeholder") + "…")
                     echoMode: (_isDmenu && controller.dmenuPassword) ? TextInput.Password : TextInput.Normal
                     ignoreUpDownKeys: true
@@ -443,6 +465,10 @@ FocusScope {
                     }
 
                     Keys.onPressed: event => {
+                        if (root.parentModal && !root.parentModal.spotlightOpen) {
+                            event.accepted = false;
+                            return;
+                        }
                         if (controller.searchMode === "dmenu") {
                             var kbN = controller.matchDmenuKeybind(event);
                             if (kbN > 0) {
@@ -454,6 +480,11 @@ FocusScope {
                         if (event.key === Qt.Key_Escape) {
                             if (sourceFilterPill.open) {
                                 sourceFilterPill.close();
+                                event.accepted = true;
+                                return;
+                            }
+                            if (controller.activeFolderId) {
+                                controller.closeLauncherFolder();
                                 event.accepted = true;
                                 return;
                             }
@@ -469,10 +500,15 @@ FocusScope {
                         } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
                             if (controller.searchMode === "dmenu" && controller.dmenuMultiSelect && (event.modifiers & Qt.ShiftModifier)) {
                                 controller.toggleDmenuMultiSelectHighlighted();
+                            } else if (controller.activeFolderId) {
+                                controller.executeFolderSelected();
                             } else if (actionPanel.expanded && actionPanel.selectedActionIndex > 0) {
                                 actionPanel.executeSelectedAction();
+                            } else if (controller.searchMode === "dmenu" && (event.modifiers & Qt.ControlModifier)) {
+                                if (!controller.acceptDmenuCustomText())
+                                    controller.executeSelected(true);
                             } else {
-                                controller.executeSelected();
+                                controller.executeSelected(!!(event.modifiers & Qt.ControlModifier));
                             }
                             event.accepted = true;
                         }
@@ -545,8 +581,9 @@ FocusScope {
 
                 Behavior on height {
                     NumberAnimation {
-                        duration: Theme.shortDuration
-                        easing.type: Theme.standardEasing
+                        duration: Theme.expressiveDurations.expressiveDefaultSpatial
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveDefaultSpatial
                     }
                 }
 
@@ -606,8 +643,9 @@ FocusScope {
 
                 Behavior on height {
                     NumberAnimation {
-                        duration: Theme.shortDuration
-                        easing.type: Theme.standardEasing
+                        duration: Theme.expressiveDurations.expressiveDefaultSpatial
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveDefaultSpatial
                     }
                 }
 
@@ -750,6 +788,7 @@ FocusScope {
                     controller: root.controller
                     columns: SettingsData.appLauncherGridColumns
                     customTextColor: root.parentModal?.appListTextColor ?? "transparent"
+                    focusReturnTarget: searchField
 
                     onItemRightClicked: (item, sceneX, sceneY) => {
                         if (item && contextMenu.hasContextMenuActions(item)) {
@@ -802,6 +841,11 @@ FocusScope {
         function onModeChanged() {
             extFilterField.text = "";
         }
+        function onFolderContextMenuRequested() {
+            const scenePos = (resultsSlot.pagedApps ? pagedAppsGrid : resultsList).getSelectedItemPosition();
+            const localPos = root.mapFromItem(null, scenePos.x, scenePos.y);
+            showContextMenu(controller.folderMemberAt(controller.folderSelectedIndex), localPos.x, localPos.y, true);
+        }
     }
 
     Loader {
@@ -816,6 +860,7 @@ FocusScope {
             focus: true
             editingApp: root.editingApp
             editAppId: root.editAppId
+            transientSurfaceTracker: root.transientSurfaceTracker
             onCloseRequested: root.closeEditMode()
         }
 

@@ -9,15 +9,23 @@ SettingsRow {
     property string description: ""
     property alias value: field.text
     property alias labelText: field.labelText
+    property alias alwaysFloatLabel: field.alwaysFloatLabel
     property alias leftIconName: field.leftIconName
     property alias isError: field.isError
     property alias supportingText: field.supportingText
     property alias placeholderText: field.placeholderText
     property alias validator: field.validator
     property alias maximumLength: field.maximumLength
+    property alias echoMode: field.echoMode
+    property alias showPasswordToggle: field.showPasswordToggle
     property alias actions: actionRow.data
 
+    // Tahoe puts the label beside the field instead of inside it
     readonly property bool inline: SettingsMetrics.isTahoe && text !== ""
+
+    function focusField() {
+        field.forceActiveFocus();
+    }
 
     signal valueEdited(string value)
     signal editingFinished(string value)
@@ -34,15 +42,16 @@ SettingsRow {
         field.text = String(SettingsData[resetKeys[0]] ?? "");
     }
 
+    // The floating label sits on the box edge, so the row centers the box and lets the label reach into its padding
     body: Item {
         width: parent.width
-        height: root.inline ? Math.max(labels.implicitHeight, fieldLine.height, SettingsMetrics.rowMinHeight - root.paddingV * 2) : fieldLine.height
+        height: root.inline ? Math.max(labels.implicitHeight, fieldRow.height - field.containerTop, SettingsMetrics.rowMinHeight - root.paddingV * 2) : fieldRow.height - field.containerTop
 
         Column {
             id: labels
             visible: root.inline
             anchors.left: parent.left
-            anchors.right: fieldLine.left
+            anchors.right: fieldRow.left
             anchors.rightMargin: SettingsMetrics.rowContentSpacing
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.spacingXXS
@@ -52,7 +61,7 @@ SettingsRow {
                 width: parent.width
                 text: root.text
                 font.pixelSize: Theme.fontSizeMedium
-                font.weight: Font.Medium
+                font.weight: SettingsMetrics.rowTitleWeight
                 color: root.titleColor
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignLeft
@@ -70,9 +79,10 @@ SettingsRow {
         }
 
         Row {
-            id: fieldLine
+            id: fieldRow
+
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            y: (parent.height - height - field.containerTop) / 2
             width: root.inline ? Math.min(SettingsMetrics.inlineFieldMaxWidth, parent.width * SettingsMetrics.inlineFieldRatio) : parent.width
             spacing: Theme.spacingS
 

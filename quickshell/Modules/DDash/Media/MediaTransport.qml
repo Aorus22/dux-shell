@@ -17,7 +17,7 @@ RowLayout {
 
     readonly property var focusTargets: [previousButton, playButton, nextButton]
     readonly property bool hasControls: !!presentation
-    readonly property var pressSpring: Theme.springPreset("fast", Theme.expressiveDurations.expressiveFastSpatial)
+    readonly property var pressSpring: Theme.springPreset("fastSpatial")
 
     spacing: DesignSystem.tahoe ? Theme.spacingM : Theme.spacingS
     implicitHeight: root.buttonSize
@@ -51,7 +51,7 @@ RowLayout {
         contentColor: DesignSystem.tahoe ? DesignSystem.textColor : MediaAccentService.onAccentContainer
     }
 
-    component TransportButton: MediaTransportButton {
+    component TransportButton: DashTransportButton {
         id: button
 
         property real weight: 1
@@ -76,7 +76,7 @@ RowLayout {
 
         SpringMotion {
             id: widthSpring
-            enabled: DesignSystem.material && root.visible && root.player.live && !Theme.springMotionDisabled
+            enabled: DesignSystem.material && root.visible && root.player.live
             stiffness: root.pressSpring.stiffness
             damping: root.pressSpring.damping
             Component.onCompleted: snapTo(button.targetWeight)

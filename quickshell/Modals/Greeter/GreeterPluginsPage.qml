@@ -17,11 +17,16 @@ Item {
     property var curatedPlugins: []
     property bool isLoading: false
     property string loadError: ""
+    property var pendingRequest: null
 
     function refresh() {
         isLoading = true;
         loadError = "";
+        const request = {};
+        pendingRequest = request;
         DMSService.listPlugins(response => {
+            if (request.dropped)
+                return;
             isLoading = false;
             if (response.error) {
                 loadError = response.error;
@@ -61,6 +66,10 @@ Item {
     }
 
     Component.onCompleted: refresh()
+    Component.onDestruction: {
+        if (pendingRequest)
+            pendingRequest.dropped = true;
+    }
 
     Connections {
         target: DMSService

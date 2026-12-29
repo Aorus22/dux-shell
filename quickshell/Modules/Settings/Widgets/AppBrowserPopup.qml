@@ -1,6 +1,7 @@
 import QtQuick
 import qs.DCommon.Design
 import qs.Common
+import qs.DCommon.Common as DCommon
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -19,9 +20,9 @@ DFloatingWindow {
 
     objectName: "appBrowserPopup"
     title: I18n.tr("Select Application")
-    minimumSize: Qt.size(400, 350)
-    implicitWidth: SettingsMetrics.windowMinWidth
-    implicitHeight: SettingsMetrics.windowMinWidth + Theme.spacingXL * 2
+    minimumSize: fittedMinimumSize(400, 350)
+    implicitWidth: fittedWidth(SettingsMetrics.windowMinWidth)
+    implicitHeight: fittedHeight(SettingsMetrics.windowMinWidth + Theme.spacingXL * 2)
     visible: false
 
     onClosed: hide()
@@ -124,11 +125,15 @@ DFloatingWindow {
                                 spacing: Theme.spacingM
 
                                 Image {
+                                    id: appImage
+
                                     width: Theme.iconSizeMedium + Theme.spacingS
                                     height: Theme.iconSizeMedium + Theme.spacingS
                                     source: Paths.resolveIconUrl(modelData.icon || "application-x-executable")
-                                    sourceSize.width: 28
-                                    sourceSize.height: 28
+                                    sourceSize: {
+                                        const size = DCommon.Paths.iconLoadSize(appImage.source, appImage.width, Screen.devicePixelRatio);
+                                        return Qt.size(size, size);
+                                    }
                                     fillMode: Image.PreserveAspectFit
                                     anchors.verticalCenter: parent.verticalCenter
                                     onStatusChanged: {
@@ -184,7 +189,7 @@ DFloatingWindow {
                                 ColorAnimation {
                                     duration: Theme.expressiveDurations.expressiveFastEffects
                                     easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: Theme.expressiveCurves.expressiveEffects
+                                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
                                 }
                             }
                         }

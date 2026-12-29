@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.Modules.ControlCenter
-import qs.Services
+import qs.Modules.ControlCenter.Widgets
 import qs.DCommon.Widgets
 import qs.Widgets
 import "../utils/widgets.js" as WidgetUtils
@@ -15,38 +15,8 @@ DBottomSheet {
     readonly property var addable: widgets.filter(widget => widget.enabled !== false)
     readonly property string query: searchField.text.trim()
     readonly property var matches: WidgetUtils.filterWidgets(addable, query)
-    readonly property var categories: [
-        {
-            "id": "user",
-            "title": I18n.tr("User"),
-            "icon": "account_circle"
-        },
-        {
-            "id": "network",
-            "title": I18n.tr("Network"),
-            "icon": "hub"
-        },
-        {
-            "id": "audio",
-            "title": I18n.tr("Audio"),
-            "icon": "tune"
-        },
-        {
-            "id": "display",
-            "title": I18n.tr("Display"),
-            "icon": "display_settings"
-        },
-        {
-            "id": "system",
-            "title": I18n.tr("System"),
-            "icon": "dns"
-        },
-        {
-            "id": "plugins",
-            "title": I18n.tr("Plugins"),
-            "icon": "extension"
-        }
-    ]
+    readonly property CcWidgetCategories categoryDefs: CcWidgetCategories {}
+    readonly property var categories: categoryDefs.defs
     readonly property var shownCategories: categories.filter(category => addable.some(widget => (widget.category ?? "plugins") === category.id))
 
     signal chosen(string widgetId)
@@ -64,85 +34,6 @@ DBottomSheet {
     onOpenedChanged: {
         if (opened)
             searchField.text = "";
-    }
-
-    component PreviewGrid: Grid {
-        id: grid
-
-        property var entries: []
-
-        signal chosen(string widgetId)
-
-        columns: Math.max(1, Math.floor((width + columnSpacing) / (CcMetrics.previewSize + columnSpacing)))
-        columnSpacing: Theme.spacingM
-        rowSpacing: Theme.spacingL
-
-        Repeater {
-            model: grid.entries
-
-            StyledButton {
-                id: item
-
-                required property var modelData
-
-                width: (grid.width - grid.columnSpacing * (grid.columns - 1)) / grid.columns
-                height: preview.height + Theme.spacingS + label.implicitHeight
-                Accessible.name: modelData.text
-                Accessible.description: modelData.description ?? ""
-                onClicked: grid.chosen(modelData.id)
-
-                Rectangle {
-                    id: preview
-
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: CcMetrics.previewSize
-                    height: width
-                    radius: item.modelData.id === "user" ? Theme.fullRadius(width, height) : (CcMetrics.isMaterial ? Theme.cornerRadiusLIncreased : CcMetrics.cardRadius)
-                    color: CcMetrics.iconBoxInactiveColor
-                    border.width: CcMetrics.isMaterial ? 0 : CcMetrics.surfaceBorderWidth
-                    border.color: CcMetrics.surfaceBorderColor
-
-                    DIcon {
-                        anchors.centerIn: parent
-                        name: item.modelData.icon
-                        size: Theme.iconSizeLarge
-                        color: CcMetrics.isMaterial ? Theme.primary : CcMetrics.tileInactiveContent
-                        visible: item.modelData.id !== "user" || PortalService.profileImageUrl === ""
-                    }
-
-                    Loader {
-                        anchors.fill: parent
-                        active: item.modelData.id === "user" && PortalService.profileImageUrl !== ""
-                        sourceComponent: DCircularImage {
-                            imageSource: PortalService.profileImageUrl
-                            fallbackIcon: "material:person"
-                        }
-                    }
-
-                    FocusRing {
-                        visible: item.visualFocus
-                    }
-
-                    StateLayer {
-                        control: item
-                        stateColor: Theme.primary
-                    }
-                }
-
-                StyledText {
-                    id: label
-                    anchors.top: preview.bottom
-                    anchors.topMargin: Theme.spacingS
-                    width: parent.width
-                    text: item.modelData.text
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: CcMetrics.tileInactiveContent
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideRight
-                }
-            }
-        }
     }
 
     component CategoryCard: Rectangle {
@@ -251,10 +142,11 @@ DBottomSheet {
             visible: card.height > card.collapsedHeight
             clip: true
 
-            PreviewGrid {
+            CcWidgetBubbleGrid {
                 id: items
                 width: parent.width
                 entries: card.entries
+                roundAll: false
                 enabled: card.expanded
                 onChosen: widgetId => card.chosen(widgetId)
             }
@@ -266,8 +158,9 @@ DBottomSheet {
         width: parent.width
         placeholderText: I18n.tr("Search widgets...")
         onAccepted: {
-            if (root.matches.length > 0)
-                root.chosen(root.matches[0].id);
+            const first = root.matches.find(widget => !widget.added);
+            if (first)
+                root.chosen(first.id);
         }
     }
 
@@ -286,10 +179,11 @@ DBottomSheet {
         }
     }
 
-    PreviewGrid {
+    CcWidgetBubbleGrid {
         width: parent.width
         visible: root.query !== ""
         entries: root.query !== "" ? root.matches : []
+        roundAll: false
         onChosen: widgetId => root.chosen(widgetId)
     }
 

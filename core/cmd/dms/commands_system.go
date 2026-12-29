@@ -38,7 +38,8 @@ Examples:
   dms system update --noconfirm              # apply updates without prompting
   dms system update --interactive            # let the package manager ask its own questions
   dms system update --dry                    # simulate without changing anything
-  dms system update --no-flatpak --noconfirm # apply system updates only
+  dms system update --no-flatpak --noconfirm # skip Flatpak updates
+  dms system update --no-homebrew            # skip Homebrew updates
   dms system update --interval 3600          # set the server poll interval to 1h`,
 	Run: runSystemUpdate,
 }
@@ -50,6 +51,7 @@ var (
 	sysUpdateDry         bool
 	sysUpdateJSON        bool
 	sysUpdateNoFlatpak   bool
+	sysUpdateNoHomebrew  bool
 	sysUpdateNoAUR       bool
 	sysUpdateIgnore      []string
 	sysUpdateIntervalS   int
@@ -63,6 +65,7 @@ func init() {
 	systemUpdateCmd.Flags().BoolVar(&sysUpdateDry, "dry", false, "Simulate the upgrade without applying changes")
 	systemUpdateCmd.Flags().BoolVar(&sysUpdateJSON, "json", false, "Output as JSON (with --check)")
 	systemUpdateCmd.Flags().BoolVar(&sysUpdateNoFlatpak, "no-flatpak", false, "Skip the Flatpak overlay")
+	systemUpdateCmd.Flags().BoolVar(&sysUpdateNoHomebrew, "no-homebrew", false, "Skip the Homebrew overlay")
 	systemUpdateCmd.Flags().BoolVar(&sysUpdateNoAUR, "no-aur", false, "Skip AUR updates")
 	systemUpdateCmd.Flags().StringSliceVar(&sysUpdateIgnore, "ignore", nil, "Skip specific packages (repeatable or comma-separated)")
 	systemUpdateCmd.Flags().IntVar(&sysUpdateIntervalS, "interval", -1, "Set the DMS server poll interval in seconds and exit (requires running server)")
@@ -89,12 +92,15 @@ func runSystemUpdate(cmd *cobra.Command, args []string) {
 func selectBackends(ctx context.Context) []sysupdate.Backend {
 	sel := sysupdate.Select(ctx)
 	backends := sel.All()
-	if !sysUpdateNoFlatpak {
+	if !sysUpdateNoFlatpak && !sysUpdateNoHomebrew {
 		return backends
 	}
 	out := backends[:0]
 	for _, b := range backends {
-		if b.Repo() == sysupdate.RepoFlatpak {
+		if sysUpdateNoFlatpak && b.Repo() == sysupdate.RepoFlatpak {
+			continue
+		}
+		if sysUpdateNoHomebrew && b.Repo() == sysupdate.RepoHomebrew {
 			continue
 		}
 		out = append(out, b)
@@ -121,18 +127,19 @@ func runSystemUpdateCheck() {
 			"backends": backendResults(backends, allPkgs),
 			"packages": allPkgs,
 			"error":    errOrEmpty(firstErr),
-			"count":    len(allPkgs),
+			"count":    sysupdate.CountUpdates(allPkgs),
 		}, "", "  ")
 		fmt.Println(string(out))
 		return
 	}
 
 	printBackends(backends)
-	fmt.Printf("Updates: %d\n", len(allPkgs))
+	updates := sysupdate.CountUpdates(allPkgs)
+	fmt.Printf("Updates: %d\n", updates)
 	if firstErr != nil {
 		fmt.Printf("Error:   %v\n", firstErr)
 	}
-	if len(allPkgs) == 0 {
+	if updates == 0 {
 		return
 	}
 	fmt.Println()
@@ -152,7 +159,7 @@ func backendResults(backends []sysupdate.Backend, pkgs []sysupdate.Package) []ba
 	for _, b := range backends {
 		var backendPkgs []sysupdate.Package
 		for _, p := range pkgs {
-			if sysupdate.BackendHasTargets(b, []sysupdate.Package{p}, true, true) {
+			if p.Backend == b.ID() || sysupdate.BackendHasTargets(b, []sysupdate.Package{p}, true, true) {
 				backendPkgs = append(backendPkgs, p)
 			}
 		}
@@ -179,8 +186,9 @@ func runSystemUpdateApply() {
 	}
 
 	printBackends(backends)
-	fmt.Printf("Updates: %d\n", len(pkgs))
-	if len(pkgs) == 0 {
+	updates := sysupdate.CountUpdates(pkgs)
+	fmt.Printf("Updates: %d\n", updates)
+	if updates == 0 {
 		fmt.Println("Nothing to upgrade.")
 		return
 	}
@@ -201,12 +209,13 @@ func runSystemUpdateApply() {
 	defer cancel()
 
 	opts := sysupdate.UpgradeOptions{
-		Targets:        pkgs,
-		IncludeFlatpak: !sysUpdateNoFlatpak,
-		IncludeAUR:     !sysUpdateNoAUR,
-		Ignored:        sysUpdateIgnore,
-		DryRun:         sysUpdateDry,
-		UseSudo:        true,
+		Targets:         pkgs,
+		IncludeFlatpak:  !sysUpdateNoFlatpak,
+		IncludeHomebrew: !sysUpdateNoHomebrew,
+		IncludeAUR:      !sysUpdateNoAUR,
+		Ignored:         sysUpdateIgnore,
+		DryRun:          sysUpdateDry,
+		UseSudo:         true,
 	}
 	opts.AttachStdio = sysupdate.UpgradeNeedsPrivilege(backends, pkgs, opts)
 	opts.Interactive = sysUpdateInteractive && opts.AttachStdio
@@ -257,7 +266,10 @@ func filterUpdateTargets(pkgs []sysupdate.Package) []sysupdate.Package {
 			continue
 		}
 		if sysupdate.IsPackageIgnored(p.Name, sysUpdateIgnore) {
-			continue
+			if p.Backend != "moss" {
+				continue
+			}
+			fmt.Fprintf(os.Stderr, "Moss cannot hold packages, not ignoring %s\n", p.Name)
 		}
 		out = append(out, p)
 	}
@@ -354,8 +366,12 @@ var (
 )
 
 func printPackage(p sysupdate.Package) {
+	to := defaultIfEmpty(p.ToVersion, "?")
+	if p.Uninstall {
+		to = "removed"
+	}
 	if !stdoutIsTTY() {
-		fmt.Printf("  [%s] %s  %s -> %s\n", p.Repo, p.Name, defaultIfEmpty(p.FromVersion, "?"), defaultIfEmpty(p.ToVersion, "?"))
+		fmt.Printf("  [%s] %s  %s -> %s\n", p.Repo, p.Name, defaultIfEmpty(p.FromVersion, "?"), to)
 		return
 	}
 	fmt.Printf("  %s %s  %s %s %s\n",
@@ -363,7 +379,7 @@ func printPackage(p sysupdate.Package) {
 		styleName.Render(p.Name),
 		styleFrom.Render(defaultIfEmpty(p.FromVersion, "?")),
 		styleArrow.Render("->"),
-		styleTo.Render(defaultIfEmpty(p.ToVersion, "?")),
+		styleTo.Render(to),
 	)
 }
 

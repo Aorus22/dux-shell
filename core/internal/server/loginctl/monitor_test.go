@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/duxlabs-dev/dux-go/ipc"
 	mockdbus "github.com/duxlabs-dev/dux-shell/core/internal/mocks/github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5"
 	"github.com/stretchr/testify/assert"
@@ -81,6 +82,24 @@ func TestManager_HandleDBusSignal_Unlock(t *testing.T) {
 			assert.Equal(t, tt.wantLockedHint, manager.state.LockedHint)
 		})
 	}
+}
+
+func TestManager_LockMergedWithRefusalIsAChange(t *testing.T) {
+	manager := &Manager{
+		state: &SessionState{},
+		dirty: make(chan struct{}, 1),
+	}
+	lock := &dbus.Signal{Name: "org.freedesktop.login1.Session.Lock"}
+
+	manager.handleDBusSignal(lock)
+	published := manager.snapshotState()
+	HandleRequest(ipc.NewConnWriter(newMockNetConn()), ipc.Request{ID: 1, Method: "loginctl.lockRefused"}, manager)
+	assert.False(t, manager.snapshotState().Locked)
+	manager.handleDBusSignal(lock)
+	merged := manager.snapshotState()
+
+	assert.True(t, merged.Locked)
+	assert.True(t, stateChangedMeaningfully(&published, &merged))
 }
 
 func lockedHintCall(lockedHint bool) *dbus.Call {
@@ -298,32 +317,6 @@ func TestManager_HandlePropertiesChanged(t *testing.T) {
 		assert.True(t, manager.state.Active)
 	})
 
-	t.Run("idle hint property changed", func(t *testing.T) {
-		manager := &Manager{
-			state: &SessionState{
-				IdleHint: false,
-			},
-			stateMutex: sync.RWMutex{},
-			dirty:      make(chan struct{}, 1),
-		}
-
-		sig := &dbus.Signal{
-			Name: "org.freedesktop.DBus.Properties.PropertiesChanged",
-			Body: []any{
-				"org.freedesktop.login1.Session",
-				map[string]dbus.Variant{
-					"IdleHint": dbus.MakeVariant(true),
-				},
-			},
-		}
-
-		manager.handlePropertiesChanged(sig)
-
-		manager.stateMutex.RLock()
-		defer manager.stateMutex.RUnlock()
-		assert.True(t, manager.state.IdleHint)
-	})
-
 	t.Run("idle since hint property changed", func(t *testing.T) {
 		manager := &Manager{
 			state: &SessionState{
@@ -402,23 +395,6 @@ func TestManager_HandlePropertiesChanged(t *testing.T) {
 		manager.stateMutex.RLock()
 		defer manager.stateMutex.RUnlock()
 		assert.False(t, manager.state.Active)
-	})
-
-	t.Run("empty body", func(t *testing.T) {
-		manager := &Manager{
-			state:      &SessionState{},
-			stateMutex: sync.RWMutex{},
-			dirty:      make(chan struct{}, 1),
-		}
-
-		sig := &dbus.Signal{
-			Name: "org.freedesktop.DBus.Properties.PropertiesChanged",
-			Body: []any{},
-		}
-
-		assert.NotPanics(t, func() {
-			manager.handlePropertiesChanged(sig)
-		})
 	})
 }
 

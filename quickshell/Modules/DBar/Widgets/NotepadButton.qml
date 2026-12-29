@@ -47,7 +47,7 @@ BasePill {
 
     function prepareNotepadInstance(instance) {
         if (instance)
-            instance.triggerUsesOverlayLayer = root.barUsesOverlayLayer;
+            instance.triggerUsesOverlayLayer = LayerShell.envUsesOverlay("DMS_DANKBAR_LAYER", root.barConfig?.useOverlayLayer ?? false);
         return instance;
     }
 
@@ -98,7 +98,7 @@ BasePill {
                 anchors.centerIn: parent
                 name: "assignment"
                 size: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
-                color: root.isActive ? Theme.primary : Theme.surfaceText
+                color: root.isActive ? Theme.widgetActiveIconColor : Theme.widgetIconColor
             }
         }
     }

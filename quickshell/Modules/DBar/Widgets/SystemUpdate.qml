@@ -11,38 +11,13 @@ BasePill {
 
     property var widgetData: null
     property bool isActive: false
+    property bool editingBar: false
 
     readonly property bool hasUpdates: SystemUpdateService.updateCount > 0
     readonly property bool isChecking: SystemUpdateService.isChecking
     readonly property bool isClean: SystemUpdateService.sysupdateAvailable && !hasUpdates && !isChecking && !SystemUpdateService.hasError
     readonly property bool hideWhenIdle: widgetData?.hideWhenIdle === true
-    readonly property bool shouldHide: hideWhenIdle && isClean
-
-    width: shouldHide ? 0 : (isVerticalOrientation ? barThickness : visualWidth)
-    height: shouldHide ? 0 : (isVerticalOrientation ? visualHeight : barThickness)
-    visible: !shouldHide
-    opacity: shouldHide ? 0 : 1
-
-    Behavior on width {
-        NumberAnimation {
-            duration: Theme.shortDuration
-            easing.type: Theme.standardEasing
-        }
-    }
-
-    Behavior on height {
-        NumberAnimation {
-            duration: Theme.shortDuration
-            easing.type: Theme.standardEasing
-        }
-    }
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: Theme.shortDuration
-            easing.type: Theme.standardEasing
-        }
-    }
+    readonly property bool surfaceHidden: !editingBar && hideWhenIdle && isClean
 
     Ref {
         service: SystemUpdateService
@@ -71,18 +46,18 @@ BasePill {
                 color: {
                     if (SystemUpdateService.hasError)
                         return Theme.error;
-                    if (root.hasUpdates)
-                        return Theme.primary;
-                    return root.isActive ? Theme.primary : Theme.surfaceText;
+                    if (root.hasUpdates || root.isActive)
+                        return Theme.widgetActiveIconColor;
+                    return Theme.widgetIconColor;
                 }
 
                 RotationAnimator on rotation {
                     id: rotationAnimation
                     from: 0
                     to: 360
-                    duration: Theme.expressiveDurations.extraLarge
+                    duration: Theme.extraLongDuration
                     loops: Animation.Infinite
-                    running: root.isChecking && root.surfaceLive
+                    running: root.isChecking && root.surfaceLive && !Theme.motionOff
 
                     onRunningChanged: {
                         if (!running)
@@ -126,18 +101,18 @@ BasePill {
                     color: {
                         if (SystemUpdateService.hasError)
                             return Theme.error;
-                        if (root.hasUpdates)
-                            return Theme.primary;
-                        return root.isActive ? Theme.primary : Theme.surfaceText;
+                        if (root.hasUpdates || root.isActive)
+                            return Theme.widgetActiveIconColor;
+                        return Theme.widgetIconColor;
                     }
 
                     RotationAnimator on rotation {
                         id: rotationAnimationHorizontal
                         from: 0
                         to: 360
-                        duration: Theme.expressiveDurations.extraLarge
+                        duration: Theme.extraLongDuration
                         loops: Animation.Infinite
-                        running: root.isChecking && root.surfaceLive
+                        running: root.isChecking && root.surfaceLive && !Theme.motionOff
 
                         onRunningChanged: {
                             if (!running)

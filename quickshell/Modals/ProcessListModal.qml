@@ -17,6 +17,7 @@ DFloatingWindow {
     property int currentTab: 0
     property string searchText: ""
     property string expandedPid: ""
+    property string performanceKey: "cpu"
     property var processColumns: ProcessColumns.DEFAULT_COLUMNS
     property bool shouldHaveFocus: visible
     readonly property alias modalFocusScope: contentFocusScope
@@ -39,6 +40,23 @@ DFloatingWindow {
             return;
         }
         visible = true;
+    }
+
+    // target: "processes", "disk" (Disks tab) or a device key, which opens the Performance tab on it.
+    function showPage(target) {
+        const t = typeof target === "string" ? target : "";
+        const key = t === "net" ? (SysmonService.devices().find(e => e.type === "net")?.key ?? "cpu") : t;
+        if (t === "disk") {
+            currentTab = 2;
+        } else if (!SysmonService.device(key)) {
+            currentTab = 0;
+        } else {
+            performanceKey = key;
+            if (performanceTabLoader.item)
+                performanceTabLoader.item.currentKey = key;
+            currentTab = 1;
+        }
+        show();
     }
 
     function hide() {
@@ -88,8 +106,8 @@ DFloatingWindow {
 
     objectName: "processListModal"
     title: I18n.tr("System Monitor", "sysmon window title")
-    minimumSize: Qt.size(Math.min(Math.round(Theme.fontSizeMedium * 48), Screen.width), Math.min(Math.round(Theme.fontSizeMedium * 34), Screen.height))
-    implicitWidth: ProcessListMetrics.windowWidth
+    minimumSize: fittedMinimumSize(Math.round(Theme.fontSizeMedium * 48), Math.round(Theme.fontSizeMedium * 34))
+    implicitWidth: fittedWidth(ProcessListMetrics.windowWidth)
     implicitHeight: heightWithin(ProcessListMetrics.windowHeight, SystemMonitorStyle.outerPad * 2 + Theme.spacingL)
     visible: false
 
@@ -121,6 +139,7 @@ DFloatingWindow {
             closingModal();
             searchText = "";
             expandedPid = "";
+            performanceKey = "cpu";
             if (processesTabLoader.item)
                 processesTabLoader.item.reset();
         } else {
@@ -153,7 +172,7 @@ DFloatingWindow {
         focus: true
 
         Keys.onPressed: event => {
-            if (processContextMenu.visible || processContextMenu.confirmationOpen || columnPicker.shown)
+            if (processContextMenu.menuOpen || processContextMenu.confirmationOpen || columnPicker.shown)
                 return;
 
             switch (event.key) {
@@ -899,10 +918,10 @@ DFloatingWindow {
                             Loader {
                                 id: processesTabLoader
                                 anchors.fill: parent
-                                active: processListModal.visible
+                                // Built when first shown, then kept while the window is open.
+                                active: processListModal.visible && (currentTab === 0 || item !== null)
                                 visible: currentTab === 0
                                 sourceComponent: ProcessesView {
-                                    fullList: true
                                     searchText: processListModal.searchText
                                     expandedPid: processListModal.expandedPid
                                     contextMenu: processContextMenu
@@ -914,15 +933,17 @@ DFloatingWindow {
                             Loader {
                                 id: performanceTabLoader
                                 anchors.fill: parent
-                                active: processListModal.visible
+                                active: processListModal.visible && (currentTab === 1 || item !== null)
                                 visible: currentTab === 1
-                                sourceComponent: PerformanceView {}
+                                sourceComponent: PerformanceView {
+                                    currentKey: processListModal.performanceKey
+                                }
                             }
 
                             Loader {
                                 id: disksTabLoader
                                 anchors.fill: parent
-                                active: processListModal.visible
+                                active: processListModal.visible && (currentTab === 2 || item !== null)
                                 visible: currentTab === 2
                                 sourceComponent: DisksView {}
                             }
@@ -930,7 +951,7 @@ DFloatingWindow {
                             Loader {
                                 id: systemTabLoader
                                 anchors.fill: parent
-                                active: processListModal.visible
+                                active: processListModal.visible && (currentTab === 3 || item !== null)
                                 visible: currentTab === 3
                                 sourceComponent: SystemView {}
                             }

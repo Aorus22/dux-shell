@@ -44,28 +44,45 @@ Variants {
         color: "transparent"
 
         WlrLayershell.namespace: "dms:dock"
-        WlrLayershell.layer: body.editMode || body.usesOverlayLayer ? WlrLayer.Overlay : WlrLayer.Top
+        WlrLayershell.layer: body.editMode || body.usesOverlayLayer || (body.dockLauncherExpanded && SettingsData.launcherUseOverlayLayer) ? WlrLayer.Overlay : WlrLayer.Top
 
-        // Edit mode grows the window over the whole screen so the scrim captures every click.
+        // Edit mode expands anchors over the whole screen; dock launcher grows implicit size so exclusiveZone stays locked and tiled windows never shift.
         anchors {
             top: body.editMode || (!body.isVertical ? (dock.config.position === SettingsData.Position.Top) : true)
             bottom: body.editMode || (!body.isVertical ? (dock.config.position === SettingsData.Position.Bottom) : true)
             left: body.editMode || (!body.isVertical ? true : (dock.config.position === SettingsData.Position.Left))
             right: body.editMode || (!body.isVertical ? true : (dock.config.position === SettingsData.Position.Right))
         }
+        margins.top: SurfaceRecovery.marginNudge(anchors.top)
+        margins.bottom: SurfaceRecovery.marginNudge(anchors.bottom)
+        margins.left: SurfaceRecovery.marginNudge(anchors.left)
+        margins.right: SurfaceRecovery.marginNudge(anchors.right)
 
-        visible: !!resolvedConfig && (resolvedConfig.enabled || (resolvedConfig.openOnOverview && CompositorService.isNiri))
-        WlrLayershell.keyboardFocus: PopoutManager.screenshotActive ? WlrKeyboardFocus.None : body.editMode ? WlrKeyboardFocus.Exclusive : body.interactionActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Hyprland stacks a top layer that maps over a covering fullscreen window above it.
+        property bool fullscreenMapReleased: false
+        readonly property bool mapHeldByFullscreen: !fullscreenMapReleased && WlrLayershell.layer === WlrLayer.Top && CompositorService.fullscreenCoversTopLayer(dock.targetScreen)
+        onMapHeldByFullscreenChanged: if (!mapHeldByFullscreen)
+            fullscreenMapReleased = true
+        visible: !mapHeldByFullscreen && !!resolvedConfig && (resolvedConfig.enabled || (resolvedConfig.openOnOverview && CompositorService.supportsNativeOverview))
+        WlrLayershell.keyboardFocus: PopoutManager.screenshotActive ? WlrKeyboardFocus.None : (body.editMode || body.launcherOpen) ? WlrKeyboardFocus.Exclusive : body.interactionActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
         implicitWidth: body.surfaceImplicitWidth
         implicitHeight: body.surfaceImplicitHeight
         readonly property bool manualPlacement: body.editMode || (body.isVertical && dock.config.mode === "taskbar")
         exclusiveZone: manualPlacement ? -1 : body.surfaceExclusiveZone
 
-        Component.onCompleted: SurfaceRecovery.track(dock)
-        Component.onDestruction: SurfaceRecovery.untrack(dock)
+        Component.onCompleted: {
+            fullscreenMapReleased = !mapHeldByFullscreen;
+            SurfaceRecovery.track(dock);
+            PopoutService.registerDockLauncherHost(body);
+        }
+        Component.onDestruction: {
+            PopoutService.unregisterDockLauncherHost(body);
+            SurfaceRecovery.untrack(dock);
+        }
 
         WindowBlur {
+            id: dockBlur
             targetWindow: dock
             blurEnabled: !body.usesConnectedFrameChrome
             surfaceColor: body.surfaceColor
@@ -74,9 +91,22 @@ Variants {
             blurWidth: body.blurWidth
             blurHeight: body.blurHeight
             blurRadius: body.blurRadius
+            extraRegions: notchBlur.item ? [notchBlur.item, body.iconBlurRegion] : [body.iconBlurRegion]
         }
 
-        mask: body.editMode ? null : bodyMask
+        LazyLoader {
+            id: notchBlur
+            active: body.notch && dockBlur.effectiveRegion !== null
+
+            DockNotchRegion {
+                edge: body.connectedBarSide
+                bodyRect: Qt.rect(body.blurX, body.blurY, body.blurWidth, body.blurHeight)
+                bodyRadius: body.blurRadius
+                joinRadius: body.notchRadius
+            }
+        }
+
+        mask: body.editMode || body.launcherOpen ? null : bodyMask
 
         Region {
             id: bodyMask

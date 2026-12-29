@@ -6,7 +6,7 @@ import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
 import qs.Modules.Settings.Widgets
-import "Drives.js" as Drives
+import "../../Services/Drives.js" as Drives
 
 Item {
     id: root
@@ -152,7 +152,7 @@ Item {
                                 Layout.preferredWidth: Theme.fontSizeMedium * 10
                                 Layout.preferredHeight: SystemMonitorStyle.tahoe ? 4 : Theme.spacingS
                                 radius: SystemMonitorStyle.paper ? 0 : height / 2
-                                color: SystemMonitorStyle.tahoe ? Theme.withAlpha(Theme.macGlassTextColor, SystemMonitorStyle.isLight ? 0.10 : 0.12) : SystemMonitorStyle.cardAltBg
+                                color: SystemMonitorStyle.trackColor
 
                                 Rectangle {
                                     width: parent.width * Math.min(1, mountRow.usedRatio)

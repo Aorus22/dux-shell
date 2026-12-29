@@ -69,7 +69,7 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: wheel => {
-            if (!WheelInput.isVertical(wheel) || root.maxStart === 0) {
+            if (WheelInput.isHorizontal(wheel) || root.maxStart === 0) {
                 wheel.accepted = false;
                 return;
             }

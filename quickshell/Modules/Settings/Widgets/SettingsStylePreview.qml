@@ -259,7 +259,7 @@ T.AbstractButton {
             border.color: preview.current || preview.visualFocus ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.25)
 
             Behavior on border.color {
-                enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
+                enabled: !Theme.motionOff
                 ColorAnimation {
                     duration: SettingsMetrics.fadeDuration
                 }

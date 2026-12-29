@@ -1,10 +1,10 @@
 import QtQuick
-import qs.DCommon.Design
-import Quickshell
-import Quickshell.Widgets
 import qs.Common
 import qs.Services
+import qs.DCommon.Common as DCommon
 import qs.DCommon.Widgets
+import "../../Common/settings/DockPins.js" as DockPins
+import "../../Common/settings/AppFolders.js" as AppFolders
 
 DockContextMenuBase {
     id: root
@@ -13,8 +13,11 @@ DockContextMenuBase {
     property bool hidePin: false
     property var desktopEntry: null
     property var dockApps: null
+    readonly property bool appPinned: appData?.isPinned === true || (!dockApps?.barHosted && dockApps?.isPinnedApp(appData?.appId) === true)
     readonly property bool isDmsWindow: Paths.isDmsAppId(appData?.appId)
     readonly property var settingsJumpGroups: visible && appData?.appId === "dms_settings" ? buildSettingsJumpGroups() : []
+    property bool foldersExpanded: false
+    readonly property var folderActions: visible && !hidePin && dockApps && !dockApps.barHosted && appData?.appId ? buildFolderActions(appData.appId) : []
 
     layerNamespace: "dms:dock-context-menu"
 
@@ -160,11 +163,41 @@ DockContextMenuBase {
     function showForButton(button, data, dockHeight, hidePinOption, entry, dockScreen, parentDockApps) {
         appData = Qt.binding(() => button?.appData ?? null);
         hidePin = hidePinOption || false;
+        foldersExpanded = false;
         desktopEntry = entry || null;
         dockApps = parentDockApps || null;
         options = dockApps?.options ?? ({});
         refreshWindowState();
         show(button, dockHeight, dockScreen);
+    }
+
+    function buildFolderActions(appId) {
+        const strip = dockApps;
+        if (strip.folderForApp(appId))
+            return [
+                {
+                    icon: "folder_off",
+                    text: I18n.tr("Remove from folder"),
+                    action: () => strip.removeAppFromFolder(appId)
+                }
+            ];
+        return [
+            {
+                icon: "create_new_folder",
+                text: I18n.tr("Create folder"),
+                action: () => strip.createFolderFor(appId)
+            }
+        ].concat(AppFolders.addToFolderEntries(strip.pinnedApps.filter(DockPins.isFolder), {
+            header: I18n.tr("Add to folder"),
+            label: folder => I18n.tr("Add to %1").arg(folder.name || I18n.tr("Folder")),
+            indent: Theme.spacingS,
+            expanded: root.foldersExpanded,
+            toggle: () => {
+                root.holdPosition();
+                root.foldersExpanded = !root.foldersExpanded;
+            },
+            add: folder => strip.addAppToFolder(folder.id, appId)
+        }));
     }
 
     function buildSettingsJumpGroups() {
@@ -189,192 +222,96 @@ DockContextMenuBase {
             return (root.appData.allWindows || []).map(w => w.toplevel).filter(t => t != null);
         }
 
-        Rectangle {
-            implicitWidth: Theme.spacingS + windowTitle.implicitWidth + Theme.spacingXS + (minimizeButton.visible ? minimizeButton.width + 2 : 0) + closeButton.width + Theme.spacingXS
+        Item {
+            id: windowRow
+
+            required property var modelData
+            readonly property string title: modelData?.title || I18n.tr("(Unnamed)", "dock menu fallback for a window without a title")
+
             width: parent.width
-            height: PopoutMetrics.menuItemHeight
-            radius: PopoutMetrics.menuItemRadius
-            color: windowArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
+            height: windowEntry.height
+            LayoutMirroring.enabled: I18n.isRtl
+            LayoutMirroring.childrenInherit: true
+
+            DockMenuItem {
+                id: windowEntry
+                implicitWidth: Math.ceil(itemPadding + windowTitle.implicitWidth + DCommon.Style.spacingS + windowControls.implicitWidth + DCommon.Style.spacingXS)
+                Accessible.name: windowRow.title
+                onClicked: {
+                    CompositorService.activateToplevel(windowRow.modelData);
+                    root.close();
+                }
+            }
 
             StyledText {
                 id: windowTitle
                 anchors.left: parent.left
-                anchors.leftMargin: Theme.spacingS
-                anchors.right: minimizeButton.visible ? minimizeButton.left : closeButton.left
-                anchors.rightMargin: Theme.spacingXS
+                anchors.leftMargin: windowEntry.itemPadding
+                anchors.right: windowControls.left
+                anchors.rightMargin: DCommon.Style.spacingS
                 anchors.verticalCenter: parent.verticalCenter
-                text: (modelData && modelData.title) ? modelData.title : I18n.tr("(Unnamed)", "dock menu fallback for a window without a title")
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceText
-                font.weight: PopoutMetrics.menuFontWeight
+                text: windowRow.title
+                color: windowEntry.contentColor
+                font.pixelSize: windowEntry.itemFontSize
+                horizontalAlignment: Text.AlignLeft
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
             }
 
-            Rectangle {
-                id: minimizeButton
-                Accessible.role: Accessible.Button
-                Accessible.name: modelData.minimized ? I18n.tr("Restore", "verb, action restoring a minimized window") : I18n.tr("Minimize", "verb, action minimizing a window")
-                visible: CompositorService.canMinimize(modelData)
-                anchors.right: closeButton.left
-                anchors.rightMargin: 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: 20
-                height: 20
-                radius: DesignSystem.chipRadius
-                color: minimizeMouseArea.containsMouse ? DesignSystem.controlFillHover : "transparent"
+            Row {
+                id: windowControls
 
-                DIcon {
-                    anchors.centerIn: parent
-                    name: modelData.minimized ? "expand_content" : "minimize"
-                    size: 12
-                    color: Theme.surfaceText
-                }
+                readonly property real buttonSize: Math.min(DCommon.Style.buttonHeightXS, windowEntry.height - DCommon.Style.spacingXS)
 
-                MouseArea {
-                    id: minimizeMouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (modelData.minimized) {
-                            CompositorService.activateToplevel(modelData);
-                        } else {
-                            modelData.minimized = true;
-                        }
-                        root.close();
-                    }
-                }
-            }
-
-            Rectangle {
-                id: closeButton
-                Accessible.role: Accessible.Button
-                Accessible.name: I18n.tr("Close Window")
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.spacingXS
+                anchors.rightMargin: DCommon.Style.spacingXS
                 anchors.verticalCenter: parent.verticalCenter
-                width: 20
-                height: 20
-                radius: DesignSystem.chipRadius
-                color: closeMouseArea.containsMouse ? Theme.errorPressed : Theme.withAlpha(Theme.errorPressed, 0)
 
-                DIcon {
-                    anchors.centerIn: parent
-                    name: "close"
-                    size: 12
-                    color: closeMouseArea.containsMouse ? Theme.error : Theme.surfaceText
-                }
-
-                MouseArea {
-                    id: closeMouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                DActionButton {
+                    visible: CompositorService.canMinimize(windowRow.modelData)
+                    iconName: windowRow.modelData.minimized ? "expand_content" : "minimize"
+                    iconSize: Math.min(DCommon.Style.iconSizeSmall, windowEntry.itemIconSize)
+                    buttonSize: windowControls.buttonSize
+                    Accessible.name: windowRow.modelData.minimized ? I18n.tr("Restore", "verb, action restoring a minimized window") : I18n.tr("Minimize", "verb, action minimizing a window")
                     onClicked: {
-                        if (modelData && modelData.close) {
-                            modelData.close();
-                        }
+                        if (windowRow.modelData.minimized)
+                            CompositorService.activateToplevel(windowRow.modelData);
+                        else
+                            windowRow.modelData.minimized = true;
                         root.close();
                     }
                 }
-            }
 
-            DRipple {
-                id: windowRipple
-                rippleColor: Theme.surfaceText
-                cornerRadius: PopoutMetrics.menuItemRadius
-            }
-
-            MouseArea {
-                id: windowArea
-                anchors.fill: parent
-                anchors.rightMargin: minimizeButton.visible ? 46 : 24
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onPressed: mouse => windowRipple.trigger(mouse.x, mouse.y)
-                onClicked: {
-                    CompositorService.activateToplevel(modelData);
-                    root.close();
+                DActionButton {
+                    iconName: "close"
+                    iconSize: Math.min(DCommon.Style.iconSizeSmall, windowEntry.itemIconSize)
+                    buttonSize: windowControls.buttonSize
+                    stateColor: DCommon.Style.error
+                    Accessible.name: I18n.tr("Close Window")
+                    onClicked: {
+                        windowRow.modelData?.close?.();
+                        root.close();
+                    }
                 }
             }
         }
     }
 
-    Rectangle {
-        visible: {
-            if (!root.appData)
-                return false;
-            if (root.appData.type !== "grouped")
-                return false;
-            return root.appData.windowCount > 0;
-        }
-        width: parent.width
-        height: 1
-        color: PopoutMetrics.menuSeparatorColor
+    DMenuDivider {
+        visible: root.appData?.type === "grouped" && root.appData.windowCount > 0
     }
 
     Repeater {
-        model: root.desktopEntry && root.desktopEntry.actions ? root.desktopEntry.actions : []
+        model: root.desktopEntry?.actions ?? []
 
-        Rectangle {
-            implicitWidth: Theme.spacingS * 2 + (actionIcon.visible ? actionIcon.width + Theme.spacingXS : 0) + actionLabel.implicitWidth
-            width: parent.width
-            height: PopoutMetrics.menuItemHeight
-            radius: PopoutMetrics.menuItemRadius
-            color: actionArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
+        DockMenuItem {
+            required property var modelData
 
-            Item {
-                id: actionIcon
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                width: 16
-                height: 16
-                visible: modelData.icon && modelData.icon !== ""
-
-                IconImage {
-                    anchors.fill: parent
-                    source: modelData.icon ? Paths.resolveIconPath(modelData.icon) : ""
-                    smooth: true
-                    asynchronous: true
-                    visible: status === Image.Ready
-                }
-            }
-
-            StyledText {
-                id: actionLabel
-                anchors.left: actionIcon.visible ? actionIcon.right : parent.left
-                anchors.leftMargin: actionIcon.visible ? Theme.spacingXS : Theme.spacingS
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                text: modelData.name || ""
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceText
-                font.weight: PopoutMetrics.menuFontWeight
-                elide: Text.ElideRight
-                wrapMode: Text.NoWrap
-            }
-
-            DRipple {
-                id: actionRipple
-                rippleColor: Theme.surfaceText
-                cornerRadius: PopoutMetrics.menuItemRadius
-            }
-
-            MouseArea {
-                id: actionArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onPressed: mouse => actionRipple.trigger(mouse.x, mouse.y)
-                onClicked: {
-                    if (modelData) {
-                        SessionService.launchDesktopAction(root.desktopEntry, modelData);
-                    }
-                    root.close();
-                }
+            appIcon: modelData.icon || ""
+            text: modelData.name || ""
+            onClicked: {
+                SessionService.launchDesktopAction(root.desktopEntry, modelData);
+                root.close();
             }
         }
     }
@@ -389,25 +326,20 @@ DockContextMenuBase {
             required property int index
 
             width: parent.width
-            spacing: 1
 
-            Rectangle {
+            DMenuDivider {
                 visible: jumpGroup.index > 0
-                width: parent.width
-                height: 1
-                color: PopoutMetrics.menuSeparatorColor
             }
 
             Repeater {
                 model: jumpGroup.modelData
 
-                DockTrashMenuItem {
+                DockMenuItem {
                     required property var modelData
 
-                    width: parent.width
                     text: modelData.text
                     iconName: modelData.icon
-                    onTriggered: {
+                    onClicked: {
                         PopoutService.openSettingsWithTab(modelData.id);
                         root.close();
                     }
@@ -416,86 +348,69 @@ DockContextMenuBase {
         }
     }
 
-    Rectangle {
+    DMenuDivider {
         visible: root.settingsJumpGroups.length > 0 && !root.hidePin
-        width: parent.width
-        height: 1
-        color: PopoutMetrics.menuSeparatorColor
     }
 
-    Rectangle {
+    DMenuDivider {
         visible: {
-            if (!root.desktopEntry?.actions || root.desktopEntry.actions.length === 0) {
+            if (!root.desktopEntry?.actions || root.desktopEntry.actions.length === 0)
                 return false;
-            }
             return !root.hidePin || (!root.isDmsWindow && root.desktopEntry && SessionService.nvidiaCommand);
         }
-        width: parent.width
-        height: 1
-        color: PopoutMetrics.menuSeparatorColor
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: !root.hidePin
-        implicitWidth: Theme.spacingS * 2 + pinIcon.width + Theme.spacingXS + pinLabel.implicitWidth
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: pinArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: pinIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: root.appData && root.appData.isPinned ? "keep_off" : "push_pin"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
+        iconName: root.appPinned ? "keep_off" : "push_pin"
+        text: root.appPinned ? I18n.tr("Unpin from Dock") : I18n.tr("Pin to Dock")
+        onClicked: {
+            if (!root.appData)
+                return;
+            if (root.appPinned)
+                root.dockApps.removePinnedApp(root.appData.appId);
+            else
+                root.dockApps.addPinnedApp(root.appData.appId);
+            root.close();
         }
+    }
 
-        StyledText {
-            id: pinLabel
-            anchors.left: pinIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.appData && root.appData.isPinned ? I18n.tr("Unpin from Dock") : I18n.tr("Pin to Dock")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
+    Repeater {
+        model: root.folderActions
 
-        DRipple {
-            id: pinRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
+        DockMenuItem {
+            id: folderActionItem
+            required property var modelData
 
-        MouseArea {
-            id: pinArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => pinRipple.trigger(mouse.x, mouse.y)
+            x: modelData.indent ?? 0
+            width: parent.width - x
+            visible: !modelData.hidden
+            text: modelData.text
+            iconName: modelData.icon
+            trailingIconName: modelData.trailingIcon ?? ""
             onClicked: {
-                if (!root.appData)
+                if (folderActionItem.modelData.keepOpen) {
+                    folderActionItem.modelData.action();
                     return;
-
-                if (root.appData.isPinned) {
-                    root.dockApps.removePinnedApp(root.appData.appId);
-                } else {
-                    root.dockApps.addPinnedApp(root.appData.appId);
                 }
+                root.folderAction.run = folderActionItem.modelData.action;
+                root.folderAction.schedule();
                 root.close();
             }
         }
     }
 
-    Rectangle {
+    // Deferred: running the action rebuilds the menu that triggered it.
+    property DeferredAction folderAction: DeferredAction {
+        property var run: null
+        onTriggered: {
+            const action = run;
+            run = null;
+            action?.();
+        }
+    }
+
+    DMenuDivider {
         visible: {
             const hasNvidia = !root.isDmsWindow && root.desktopEntry && SessionService.nvidiaCommand;
             const hasWindow = root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0));
@@ -503,527 +418,99 @@ DockContextMenuBase {
             const hasContentAbove = hasPinOption || hasNvidia;
             return hasContentAbove && hasWindow;
         }
-        width: parent.width
-        height: 1
-        color: PopoutMetrics.menuSeparatorColor
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: !root.isDmsWindow && root.desktopEntry && SessionService.nvidiaCommand
-        implicitWidth: Theme.spacingS * 2 + nvidiaIcon.width + Theme.spacingXS + nvidiaLabel.implicitWidth
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: nvidiaArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: nvidiaIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "memory"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: nvidiaLabel
-            anchors.left: nvidiaIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Launch on dGPU")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DRipple {
-            id: nvidiaRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: nvidiaArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => nvidiaRipple.trigger(mouse.x, mouse.y)
-            onClicked: {
-                if (root.desktopEntry) {
-                    SessionService.launchDesktopEntry(root.desktopEntry, true);
-                }
-                root.close();
-            }
+        iconName: "memory"
+        text: I18n.tr("Launch on dGPU")
+        onClicked: {
+            if (root.desktopEntry)
+                SessionService.launchDesktopEntry(root.desktopEntry, true);
+            root.close();
         }
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: root.hasRunningWindow && CompositorService.backend.supportsPinWindow
-        implicitWidth: Theme.spacingS * 2 + aotIcon.width + Theme.spacingXS + aotLabel.implicitWidth + (aotCheck.visible ? Theme.spacingS + aotCheck.width : 0)
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: aotArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: aotIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "push_pin"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: aotLabel
-            anchors.left: aotIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: aotCheck.visible ? aotCheck.left : parent.right
-            anchors.rightMargin: aotCheck.visible ? Theme.spacingXS : Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Always on Top")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DIcon {
-            id: aotCheck
-            visible: root.isAlwaysOnTop
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "check"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.85
-        }
-
-        DRipple {
-            id: aotRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: aotArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => aotRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.runWindowAction("pin")
-        }
+        iconName: "push_pin"
+        checked: root.isAlwaysOnTop
+        text: I18n.tr("Always on Top")
+        onClicked: root.runWindowAction("pin")
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: root.hasRunningWindow && CompositorService.backend.supportsSnapLock
-        implicitWidth: Theme.spacingS * 2 + snapLeftIcon.width + Theme.spacingXS + snapLeftLabel.implicitWidth + (snapLeftCheck.visible ? Theme.spacingS + snapLeftCheck.width : 0)
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: snapLeftArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: snapLeftIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "align_horizontal_left"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: snapLeftLabel
-            anchors.left: snapLeftIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: snapLeftCheck.visible ? snapLeftCheck.left : parent.right
-            anchors.rightMargin: snapLeftCheck.visible ? Theme.spacingXS : Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Lock Snap Left")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DIcon {
-            id: snapLeftCheck
-            visible: root.lockSnap === "left"
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "check"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.85
-        }
-
-        DRipple {
-            id: snapLeftRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: snapLeftArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => snapLeftRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.runWindowAction("snapLockLeft")
-        }
+        iconName: "align_horizontal_left"
+        checked: root.lockSnap === "left"
+        text: I18n.tr("Lock Snap Left")
+        onClicked: root.runWindowAction("snapLockLeft")
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: root.hasRunningWindow && CompositorService.backend.supportsSnapLock
-        implicitWidth: Theme.spacingS * 2 + snapRightIcon.width + Theme.spacingXS + snapRightLabel.implicitWidth + (snapRightCheck.visible ? Theme.spacingS + snapRightCheck.width : 0)
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: snapRightArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: snapRightIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "align_horizontal_right"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: snapRightLabel
-            anchors.left: snapRightIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: snapRightCheck.visible ? snapRightCheck.left : parent.right
-            anchors.rightMargin: snapRightCheck.visible ? Theme.spacingXS : Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Lock Snap Right")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DIcon {
-            id: snapRightCheck
-            visible: root.lockSnap === "right"
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "check"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.85
-        }
-
-        DRipple {
-            id: snapRightRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: snapRightArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => snapRightRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.runWindowAction("snapLockRight")
-        }
+        iconName: "align_horizontal_right"
+        checked: root.lockSnap === "right"
+        text: I18n.tr("Lock Snap Right")
+        onClicked: root.runWindowAction("snapLockRight")
     }
 
-    Rectangle {
+    DMenuDivider {
         visible: root.hasRunningWindow && CompositorService.backend.supportsPinWindow
-        width: parent.width
-        height: 1
-        color: PopoutMetrics.menuSeparatorColor
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: root.hasRunningWindow
-        implicitWidth: Theme.spacingS * 2 + winMinIcon.width + Theme.spacingXS + winMinLabel.implicitWidth
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: winMinArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: winMinIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "remove"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: winMinLabel
-            anchors.left: winMinIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Minimize")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DRipple {
-            id: winMinRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: winMinArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => winMinRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.toggleWindowMinimize()
-        }
+        iconName: "remove"
+        text: I18n.tr("Minimize")
+        onClicked: root.toggleWindowMinimize()
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: root.hasRunningWindow
-        implicitWidth: Theme.spacingS * 2 + winMaxIcon.width + Theme.spacingXS + winMaxLabel.implicitWidth
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: winMaxArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: winMaxIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "crop_square"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: winMaxLabel
-            anchors.left: winMaxIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Maximize")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DRipple {
-            id: winMaxRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: winMaxArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => winMaxRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.toggleWindowMaximize()
-        }
+        iconName: "crop_square"
+        text: I18n.tr("Maximize")
+        onClicked: root.toggleWindowMaximize()
     }
 
-    Rectangle {
+    DockMenuItem {
         visible: root.hasRunningWindow
-        implicitWidth: Theme.spacingS * 2 + winFsIcon.width + Theme.spacingXS + winFsLabel.implicitWidth
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: winFsArea.containsMouse ? DesignSystem.controlFillHover : Theme.withAlpha(DesignSystem.controlFillHover, 0)
-
-        DIcon {
-            id: winFsIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "fullscreen"
-            size: 14
-            color: Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: winFsLabel
-            anchors.left: winFsIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Fullscreen")
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DRipple {
-            id: winFsRipple
-            rippleColor: Theme.surfaceText
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: winFsArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => winFsRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.toggleWindowFullscreen()
-        }
+        iconName: "fullscreen"
+        text: I18n.tr("Fullscreen")
+        onClicked: root.toggleWindowFullscreen()
     }
 
-    Rectangle {
+    DMenuDivider {
         visible: root.hasRunningWindow
-        width: parent.width
-        height: 1
-        color: PopoutMetrics.menuSeparatorColor
     }
 
-    Rectangle {
-        visible: root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0))
-        implicitWidth: Theme.spacingS * 2 + closeIcon.width + Theme.spacingXS + closeLabel.implicitWidth
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: closeArea.containsMouse ? Theme.errorHover : Theme.withAlpha(Theme.errorHover, 0)
-
-        DIcon {
-            id: closeIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "close"
-            size: 14
-            color: closeArea.containsMouse ? Theme.error : Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: closeLabel
-            anchors.left: closeIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.appData && root.appData.type === "grouped" ? I18n.tr("Close All Windows") : I18n.tr("Close Window")
-            font.pixelSize: Theme.fontSizeSmall
-            color: closeArea.containsMouse ? Theme.error : Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DRipple {
-            id: closeRipple
-            rippleColor: Theme.error
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: closeArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => closeRipple.trigger(mouse.x, mouse.y)
-            onClicked: {
-                if (root.appData?.type === "window") {
-                    root.appData?.toplevel?.close();
-                } else if (root.appData?.type === "grouped") {
-                    root.appData?.allWindows?.forEach(window => window.toplevel?.close());
-                }
-                root.close();
-            }
+    DockMenuItem {
+        visible: root.hasRunningWindow
+        danger: true
+        iconName: "close"
+        text: root.appData && root.appData.type === "grouped" ? I18n.tr("Close All Windows") : I18n.tr("Close Window")
+        onClicked: {
+            if (root.appData?.type === "window")
+                root.appData?.toplevel?.close();
+            else if (root.appData?.type === "grouped")
+                root.appData?.allWindows?.forEach(window => window.toplevel?.close());
+            root.close();
         }
     }
-    Rectangle {
-        visible: root.appData && (root.appData.type === "window" || (root.appData.type === "grouped" && root.appData.windowCount > 0))
-        implicitWidth: Theme.spacingS * 2 + forceCloseIcon.width + Theme.spacingXS + forceCloseLabel.implicitWidth
-        width: parent.width
-        height: PopoutMetrics.menuItemHeight
-        radius: PopoutMetrics.menuItemRadius
-        color: forceCloseArea.containsMouse ? Theme.errorHover : Theme.withAlpha(Theme.errorHover, 0)
 
-        DIcon {
-            id: forceCloseIcon
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            name: "dangerous"
-            size: 14
-            color: forceCloseArea.containsMouse ? Theme.error : Theme.surfaceText
-            opacity: 0.7
-        }
-
-        StyledText {
-            id: forceCloseLabel
-            anchors.left: forceCloseIcon.right
-            anchors.leftMargin: Theme.spacingXS
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Force Close")
-            font.pixelSize: Theme.fontSizeSmall
-            color: forceCloseArea.containsMouse ? Theme.error : Theme.surfaceText
-            font.weight: PopoutMetrics.menuFontWeight
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-        }
-
-        DRipple {
-            id: forceCloseRipple
-            rippleColor: Theme.error
-            cornerRadius: PopoutMetrics.menuItemRadius
-        }
-
-        MouseArea {
-            id: forceCloseArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: mouse => forceCloseRipple.trigger(mouse.x, mouse.y)
-            onClicked: root.forceCloseApp()
-        }
+    DockMenuItem {
+        visible: root.hasRunningWindow
+        danger: true
+        iconName: "dangerous"
+        text: I18n.tr("Force Close")
+        onClicked: root.forceCloseApp()
     }
-    DockTrashMenuItem {
-        visible: root.dockApps?.surfaceContext?.kind === "dock"
-        width: parent.width
-        text: I18n.tr("Edit widgets")
+
+    DockMenuItem {
+        visible: root.dockApps?.surfaceContext?.kind === "dock" && root.options.showEditWidgetsInContextMenu !== false
         iconName: "edit"
-        onTriggered: {
+        text: I18n.tr("Edit widgets")
+        onClicked: {
             root.dockApps.surfaceContext.host.editMode = true;
             root.close();
         }

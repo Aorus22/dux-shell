@@ -53,13 +53,6 @@ Card {
         return FocusNavigation.moveFocus(playbackFocusTargets, !!(event.modifiers & Qt.ShiftModifier));
     }
 
-    Timer {
-        interval: DashMetrics.mediaPositionPollInterval
-        running: root.live && root.visible && root.interactive && root.showSeekbar && root.playing && !root.isSeeking
-        repeat: true
-        onTriggered: MprisController.refreshPosition(root.activePlayer)
-    }
-
     Loader {
         anchors.fill: parent
         anchors.margins: -root.pad
@@ -127,18 +120,25 @@ Card {
 
         MediaArtSurface {
             id: artwork
+
+            readonly property real maxExtent: root.showArtwork ? Math.max(0, Math.min(DashMetrics.overviewArtHero, parent.width / 3, seekBlock.y - Theme.spacingM)) : 0
+            readonly property real fitRatio: artStyle === "fit" ? overviewArtwork.aspectRatio : 1
+
             anchors.right: parent.right
             anchors.top: parent.top
-            width: root.showArtwork ? Math.max(0, Math.min(DashMetrics.overviewArtHero, parent.width / 3, seekBlock.y - Theme.spacingM)) : 0
-            height: width
+            width: fitRatio < 1 ? maxExtent * fitRatio : maxExtent
+            height: fitRatio > 1 ? maxExtent / fitRatio : maxExtent
             artStyle: DesignSystem.tahoe ? "tahoe" : root.options.artStyle
             playing: root.playing
             live: root.live
             visible: root.showArtwork
 
             MediaArtwork {
+                id: overviewArtwork
+
                 anchors.fill: parent
                 cornerRadius: 0
+                fillMode: artwork.artStyle === "fit" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                 artUrl: root.artUrl
             }
 
@@ -247,8 +247,9 @@ Card {
                 id: elapsed
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
+                horizontalAlignment: Text.AlignLeft
                 visible: root.showTimes
-                text: Format.formatDuration(seekbar.value * MprisController.activePlayerStableLength)
+                text: Format.formatDuration(seekbar.value * MprisController.activePlayerStableLength, true)
                 reserveText: duration.text
             }
 
@@ -258,7 +259,7 @@ Card {
                 anchors.bottom: parent.bottom
                 horizontalAlignment: Text.AlignRight
                 visible: root.showTimes
-                text: Format.formatDuration(MprisController.activePlayerStableLength)
+                text: Format.formatDuration(MprisController.activePlayerStableLength, true)
             }
         }
 
@@ -276,8 +277,10 @@ Card {
             height: stacked ? buttonHeight * 2 + spacing : buttonHeight
             y: root.tiny ? (parent.height - height) / 2 : parent.height - height
 
-            DIconButton {
+            MediaTransportButton {
                 id: playButton
+                mediaAction: "play"
+                playing: root.playing
                 x: transport.centered ? previousButton.width + transport.spacing : 0
                 anchors.top: parent.top
                 size: transport.medium ? "m" : "s"
@@ -289,20 +292,15 @@ Card {
                     return (parent.width - transport.spacing * 2) / 2;
                 }
                 variant: DesignSystem.tahoe ? "standard" : "filled"
-                checkable: true
-                checked: root.playing
                 iconFilled: root.bento || DesignSystem.tahoe
                 radius: DesignSystem.tahoe ? height / 2 : (DesignSystem.material ? Theme.buttonRadius(width, height, buttonSize, pressed, true) : DesignSystem.controlRadiusFor(height, DesignSystem.pillControls))
-                iconName: root.playing ? "pause" : "play_arrow"
-                Accessible.name: root.playing ? I18n.tr("Pause") : I18n.tr("Play")
-                enabled: !!root.activePlayer?.canTogglePlaying
                 contentColor: DesignSystem.material ? (root.bento ? MediaAccentService.onAccentSecondaryContainer : MediaAccentService.onAccentContainer) : (DesignSystem.tahoe ? DesignSystem.textColor : DesignSystem.onAccentColor)
                 containerColor: DesignSystem.material ? (root.bento ? MediaAccentService.accentSecondaryContainer : MediaAccentService.accentContainer) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.accentColor)
-                onClicked: root.activePlayer.togglePlaying()
             }
 
-            DIconButton {
+            MediaTransportButton {
                 id: previousButton
+                mediaAction: "previous"
                 x: transport.stacked || transport.centered ? 0 : playButton.width + transport.spacing
                 anchors.bottom: parent.bottom
                 size: transport.medium ? "m" : "s"
@@ -312,15 +310,14 @@ Card {
                 containerColor: DesignSystem.material ? (root.bento ? MediaAccentService.accentContainer : MediaAccentService.accentSecondaryContainer) : (DesignSystem.tahoe ? "transparent" : DesignSystem.controlFill)
                 contentColor: DesignSystem.material ? (root.bento ? MediaAccentService.onAccentContainer : Theme.onSecondaryContainer) : DesignSystem.textColor
                 iconFilled: root.bento || DesignSystem.tahoe
-                iconName: "skip_previous"
-                Accessible.name: I18n.tr("Previous")
+                // previousOrRewind() only rewinds past 8 s; the live position is polled here, unlike the bar.
                 enabled: !!root.activePlayer?.canGoPrevious || (!!root.activePlayer?.canSeek && root.activePlayer.position > 8)
                 visible: !root.tiny
-                onClicked: MprisController.previousOrRewind()
             }
 
-            DIconButton {
+            MediaTransportButton {
                 id: nextButton
+                mediaAction: "next"
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 size: transport.medium ? "m" : "s"
@@ -331,11 +328,7 @@ Card {
                 containerColor: previousButton.containerColor
                 contentColor: previousButton.contentColor
                 iconFilled: previousButton.iconFilled
-                iconName: "skip_next"
-                Accessible.name: I18n.tr("Next")
-                enabled: !!root.activePlayer?.canGoNext
                 visible: !root.tiny
-                onClicked: MprisController.next()
             }
         }
     }

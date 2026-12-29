@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/duxlabs-dev/dux-go/syncmap"
 	"github.com/duxlabs-dev/dux-shell/core/internal/geolocation"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/loginctl"
+	"github.com/duxlabs-dev/dux-shell/core/internal/server/pubsub"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/wayland"
 )
 
@@ -18,6 +18,8 @@ const (
 	defaultEndMinute         = 0
 	defaultElevationTwilight = -6.0
 	defaultElevationDaylight = 3.0
+
+	noLocationRecheck = 10 * time.Minute
 )
 
 type Manager struct {
@@ -27,11 +29,13 @@ type Manager struct {
 	state      *State
 	stateMutex sync.RWMutex
 
-	subscribers syncmap.Map[string, chan State]
+	subscribers pubsub.Broker[State]
 
 	locationMutex sync.RWMutex
 	cachedIPLat   *float64
 	cachedIPLon   *float64
+	// consecutive failed lookups, guarded by locationMutex
+	locationFailures int
 
 	geoClient geolocation.Client
 
@@ -75,15 +79,11 @@ func (m *Manager) GetState() State {
 }
 
 func (m *Manager) Subscribe(id string) chan State {
-	ch := make(chan State, 64)
-	m.subscribers.Store(id, ch)
-	return ch
+	return m.subscribers.Subscribe(id)
 }
 
-func (m *Manager) Unsubscribe(id string) {
-	if val, ok := m.subscribers.LoadAndDelete(id); ok {
-		close(val)
-	}
+func (m *Manager) Unsubscribe(id string, ch chan State) {
+	m.subscribers.Unsubscribe(id, ch)
 }
 
 func (m *Manager) SetEnabled(enabled bool) {
@@ -184,17 +184,14 @@ func (m *Manager) Close() {
 		close(m.stopChan)
 	}
 	m.wg.Wait()
-	m.subscribers.Range(func(key string, ch chan State) bool {
-		close(ch)
-		m.subscribers.Delete(key)
-		return true
-	})
+	m.subscribers.Close()
 }
 
 func (m *Manager) WatchLoginctl(lm *loginctl.Manager) {
 	ch := lm.Subscribe("thememode")
 	m.wg.Go(func() {
-		defer lm.Unsubscribe("thememode")
+		defer lm.Unsubscribe("thememode", ch)
+		slept := false
 		for {
 			select {
 			case <-m.stopChan:
@@ -204,7 +201,12 @@ func (m *Manager) WatchLoginctl(lm *loginctl.Manager) {
 					return
 				}
 				if state.PreparingForSleep {
+					slept = true
 					continue
+				}
+				if slept {
+					slept = false
+					m.resetLocationRetry()
 				}
 				m.TriggerUpdate()
 			}
@@ -282,6 +284,7 @@ func (m *Manager) updateStateWithValues(config Config, isLight bool, next time.T
 		Config:         config,
 		IsLight:        isLight,
 		NextTransition: next,
+		Pending:        m.isPending(config),
 	}
 
 	m.stateMutex.Lock()
@@ -295,15 +298,21 @@ func (m *Manager) updateStateWithValues(config Config, isLight bool, next time.T
 	m.notifySubscribers()
 }
 
-func (m *Manager) notifySubscribers() {
-	state := m.GetState()
-	m.subscribers.Range(func(key string, ch chan State) bool {
-		select {
-		case ch <- state:
-		default:
-		}
+// isPending reports that IsLight is a placeholder, not a computed mode.
+func (m *Manager) isPending(config Config) bool {
+	if !config.Enabled {
 		return true
-	})
+	}
+	if config.Mode != "location" || !config.UseIPLocation {
+		return false
+	}
+	m.locationMutex.RLock()
+	defer m.locationMutex.RUnlock()
+	return m.cachedIPLat == nil
+}
+
+func (m *Manager) notifySubscribers() {
+	m.subscribers.Publish(m.GetState())
 }
 
 func (m *Manager) getConfig() Config {
@@ -313,7 +322,10 @@ func (m *Manager) getConfig() Config {
 }
 
 func (m *Manager) SetGeoClient(client geolocation.Client) {
+	m.locationMutex.Lock()
 	m.geoClient = client
+	m.locationMutex.Unlock()
+	m.TriggerUpdate()
 }
 
 func (m *Manager) getLocation(config Config) (*float64, *float64) {
@@ -323,11 +335,9 @@ func (m *Manager) getLocation(config Config) (*float64, *float64) {
 	if !config.UseIPLocation {
 		return nil, nil
 	}
-	if m.geoClient == nil {
-		return nil, nil
-	}
 
 	m.locationMutex.RLock()
+	client := m.geoClient
 	if m.cachedIPLat != nil && m.cachedIPLon != nil {
 		lat, lon := m.cachedIPLat, m.cachedIPLon
 		m.locationMutex.RUnlock()
@@ -335,24 +345,43 @@ func (m *Manager) getLocation(config Config) (*float64, *float64) {
 	}
 	m.locationMutex.RUnlock()
 
-	location, err := m.geoClient.GetLocation()
-	if err != nil {
+	if client == nil {
 		return nil, nil
 	}
+	location, err := client.GetLocation()
 
 	m.locationMutex.Lock()
+	defer m.locationMutex.Unlock()
+	if err != nil {
+		m.locationFailures++
+		return nil, nil
+	}
+	m.locationFailures = 0
 	m.cachedIPLat = &location.Latitude
 	m.cachedIPLon = &location.Longitude
-	m.locationMutex.Unlock()
+	return &location.Latitude, &location.Longitude
+}
 
-	return m.cachedIPLat, m.cachedIPLon
+func (m *Manager) locationRetryDelay(config Config) time.Duration {
+	m.locationMutex.RLock()
+	defer m.locationMutex.RUnlock()
+	if !config.UseIPLocation || m.locationFailures == 0 {
+		return noLocationRecheck
+	}
+	return geolocation.RetryDelay(m.locationFailures)
+}
+
+func (m *Manager) resetLocationRetry() {
+	m.locationMutex.Lock()
+	defer m.locationMutex.Unlock()
+	m.locationFailures = 0
 }
 
 func statesEqual(a, b *State) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	if a.IsLight != b.IsLight || !a.NextTransition.Equal(b.NextTransition) {
+	if a.IsLight != b.IsLight || a.Pending != b.Pending || !a.NextTransition.Equal(b.NextTransition) {
 		return false
 	}
 	return a.Config == b.Config
@@ -411,7 +440,7 @@ func (m *Manager) computeLocationSchedule(now time.Time, config Config) (bool, t
 			currentIsLight = m.state.IsLight
 		}
 		m.stateMutex.RUnlock()
-		return currentIsLight, now.Add(10 * time.Minute)
+		return currentIsLight, now.Add(m.locationRetryDelay(config))
 	}
 
 	times, cond := wayland.CalculateSunTimesWithTwilight(*lat, *lon, now, config.ElevationTwilight, config.ElevationDaylight)

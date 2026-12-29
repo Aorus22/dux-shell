@@ -14,14 +14,16 @@ Item {
 
     property string text: ""
     property string description: ""
+    property string sliderText: ""
     property bool checked: false
     property bool sliderVisible: true
     property real value: 0
-    property alias minimum: control.minimum
-    property alias maximum: control.maximum
-    property alias step: control.step
-    property alias unit: control.unit
-    property alias decimals: control.decimals
+    property alias minimum: sliderRow.minimum
+    property alias maximum: sliderRow.maximum
+    property alias step: sliderRow.step
+    property alias showStops: sliderRow.showStops
+    property alias unit: sliderRow.unit
+    property alias decimals: sliderRow.decimals
     property bool userToggled: false
 
     property alias resetStore: header.resetStore
@@ -46,10 +48,10 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.groupedListOuterRadius
+        radius: SettingsMetrics.cardOuterRadius
         color: SettingsMetrics.rowColor
         border.width: Theme.layerOutlineWidth
-        border.color: Theme.outlineMedium
+        border.color: SettingsMetrics.rowBorderColor
         visible: root.standalone
     }
 
@@ -60,8 +62,8 @@ Item {
         SettingsToggleRow {
             id: header
             width: parent.width
-            topRadius: root.firstInGroup ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
-            bottomRadius: root.lastInGroup && !root.checked ? Theme.groupedListOuterRadius : SettingsMetrics.groupInnerRadius
+            topRadius: root.firstInGroup ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
+            bottomRadius: root.lastInGroup && !root.checked ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
             tab: root.tab
             tags: root.tags
             settingKey: root.settingKey
@@ -84,13 +86,13 @@ Item {
         Item {
             width: parent.width
             visible: root.sliderVisible && (root.checked || height > 0)
-            height: root.sliderVisible && root.checked ? control.y + control.height + SettingsMetrics.rowPaddingV : 0
+            height: root.sliderVisible && root.checked ? sliderRow.height : 0
             clip: true
 
             Behavior on height {
-                enabled: root.userToggled && Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
+                enabled: root.userToggled
                 NumberAnimation {
-                    duration: SettingsMetrics.transitionDuration
+                    duration: SettingsMetrics.expandDuration
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: Theme.expressiveCurves.expressiveDefaultSpatial
                     onRunningChanged: {
@@ -100,20 +102,20 @@ Item {
                 }
             }
 
-            SettingsSliderControl {
-                id: control
-                x: parent.width - SettingsMetrics.rowPaddingH - width
-                y: Theme.focusRingOffset
-                width: inline ? Math.min(SettingsMetrics.inlineSliderMaxWidth, parent.width * SettingsMetrics.inlineSliderRatio) + SettingsMetrics.inlineValueWidth + Theme.spacingS : parent.width - SettingsMetrics.rowPaddingH * 2
+            SettingsSliderRow {
+                id: sliderRow
+                width: parent.width
+                paintBackground: false
+                topRadius: SettingsMetrics.groupInnerRadius
+                bottomRadius: root.lastInGroup ? SettingsMetrics.cardOuterRadius : SettingsMetrics.groupInnerRadius
                 enabled: root.checked
+                text: root.sliderText
+                accessibleName: root.text + " " + root.sliderText
                 value: root.value
-                accessibleName: root.text
-                accessibleDescription: root.description
-                showReset: root.valueModified
-                onResetRequested: {
-                    root.resetStore.resetToDefault(root.valueKeys);
-                    root.valueResetRequested();
-                }
+                resetStore: root.resetStore
+                resetKeys: root.valueKeys
+                modified: root.valueModified
+                onResetRequested: root.valueResetRequested()
                 onSliderValueChanged: newValue => root.sliderValueChanged(newValue)
                 onSliderDragFinished: finalValue => root.sliderDragFinished(finalValue)
             }

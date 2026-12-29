@@ -1383,6 +1383,21 @@ Scope {
                             }
 
                             Connections {
+                                target: appController
+                                function onSearchQueryRequested(query) {
+                                    appSearch.text = query;
+                                }
+                                function onFolderContextMenuRequested() {
+                                    const item = appController.folderMemberAt(appController.folderSelectedIndex);
+                                    if (!item || !appContextMenu.hasContextMenuActions(item))
+                                        return;
+                                    const scenePos = appPagedGrid.getSelectedItemPosition();
+                                    const localPos = appPageRoot.mapFromItem(null, scenePos.x, scenePos.y);
+                                    appContextMenu.show(localPos.x, localPos.y, item, true);
+                                }
+                            }
+
+                            Connections {
                                 target: root.service
                                 function onOverviewOpenChanged() {
                                     if (root.service.overviewOpen)
@@ -1391,6 +1406,7 @@ Scope {
                                 function onAppGridOpenChanged() {
                                     if (!root.service.appGridOpen) {
                                         appSourceFilter.close();
+                                        appController.closeLauncherFolder();
                                         appController.clearSourceFilter();
                                         return;
                                     }
@@ -1436,6 +1452,17 @@ Scope {
                                         const pagedApps = (appController.searchMode === "all"
                                             || appController.searchMode === "apps")
                                             && appController.searchQuery.length === 0;
+                                        if (appController.activeFolderId) {
+                                            if (event.key === Qt.Key_Escape || (event.key === Qt.Key_Backspace && text.length === 0)) {
+                                                appController.closeLauncherFolder();
+                                                event.accepted = true;
+                                                return;
+                                            }
+                                            if (appController.handleFolderKey(event)) {
+                                                event.accepted = true;
+                                                return;
+                                            }
+                                        }
                                         switch (event.key) {
                                         case Qt.Key_Escape:
                                             if (appSourceFilter.open) {
@@ -1532,6 +1559,7 @@ Scope {
                                     contentMaxWidth: LauncherMetrics.contentMaxWidth
                                     controller: appController
                                     columns: SettingsData.appLauncherGridColumns
+                                    focusReturnTarget: appSearch
                                     glassHost: overviewWindow.contentItem
                                     glassScreen: modelData
                                     glassVisible: root.service.appGridOpen

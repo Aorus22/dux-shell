@@ -1,112 +1,17 @@
 package plugins
 
 import (
-	"encoding/json"
+	"io"
+	"net"
+	"path/filepath"
 	"testing"
 
 	"github.com/duxlabs-dev/dux-go/ipc"
-	"github.com/duxlabs-dev/dux-shell/core/internal/mocks/net"
 	coreplugins "github.com/duxlabs-dev/dux-shell/core/internal/plugins"
+	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
-
-func TestHandleInstallMissingName(t *testing.T) {
-	mc := net.NewMockConn(t)
-	mc.EXPECT().SetWriteDeadline(mock.Anything).Return(nil).Maybe()
-	conn := ipc.NewConnWriter(mc)
-	var written []byte
-	mc.EXPECT().Write(mock.Anything).RunAndReturn(func(b []byte) (int, error) {
-		written = b
-		return len(b), nil
-	}).Maybe()
-
-	req := ipc.Request{
-		ID:     123,
-		Method: "plugins.install",
-		Params: map[string]any{},
-	}
-
-	HandleInstall(conn, req)
-
-	var resp ipc.Response[SuccessResult]
-	err := json.Unmarshal(written, &resp)
-	assert.NoError(t, err)
-	assert.NotEmpty(t, resp.Error)
-	assert.Contains(t, resp.Error, "missing or invalid 'name' parameter")
-}
-
-func TestHandleUninstallMissingName(t *testing.T) {
-	mc := net.NewMockConn(t)
-	mc.EXPECT().SetWriteDeadline(mock.Anything).Return(nil).Maybe()
-	conn := ipc.NewConnWriter(mc)
-	var written []byte
-	mc.EXPECT().Write(mock.Anything).RunAndReturn(func(b []byte) (int, error) {
-		written = b
-		return len(b), nil
-	}).Maybe()
-
-	req := ipc.Request{
-		ID:     123,
-		Method: "plugins.uninstall",
-		Params: map[string]any{},
-	}
-
-	HandleUninstall(conn, req)
-
-	var resp ipc.Response[SuccessResult]
-	err := json.Unmarshal(written, &resp)
-	assert.NoError(t, err)
-	assert.NotEmpty(t, resp.Error)
-}
-
-func TestHandleUpdateMissingName(t *testing.T) {
-	mc := net.NewMockConn(t)
-	mc.EXPECT().SetWriteDeadline(mock.Anything).Return(nil).Maybe()
-	conn := ipc.NewConnWriter(mc)
-	var written []byte
-	mc.EXPECT().Write(mock.Anything).RunAndReturn(func(b []byte) (int, error) {
-		written = b
-		return len(b), nil
-	}).Maybe()
-
-	req := ipc.Request{
-		ID:     123,
-		Method: "plugins.update",
-		Params: map[string]any{},
-	}
-
-	HandleUpdate(conn, req)
-
-	var resp ipc.Response[SuccessResult]
-	err := json.Unmarshal(written, &resp)
-	assert.NoError(t, err)
-	assert.NotEmpty(t, resp.Error)
-}
-
-func TestHandleSearchMissingQuery(t *testing.T) {
-	mc := net.NewMockConn(t)
-	mc.EXPECT().SetWriteDeadline(mock.Anything).Return(nil).Maybe()
-	conn := ipc.NewConnWriter(mc)
-	var written []byte
-	mc.EXPECT().Write(mock.Anything).RunAndReturn(func(b []byte) (int, error) {
-		written = b
-		return len(b), nil
-	}).Maybe()
-
-	req := ipc.Request{
-		ID:     123,
-		Method: "plugins.search",
-		Params: map[string]any{},
-	}
-
-	HandleSearch(conn, req)
-
-	var resp ipc.Response[[]PluginInfo]
-	err := json.Unmarshal(written, &resp)
-	assert.NoError(t, err)
-	assert.NotEmpty(t, resp.Error)
-}
 
 func TestSortPluginInfoByFirstParty(t *testing.T) {
 	plugins := []PluginInfo{
@@ -172,42 +77,29 @@ func TestPluginInfoFromPluginIncludesScreenshot(t *testing.T) {
 	assert.True(t, info.FirstParty)
 }
 
-func TestApplyFeedbackCarriesDirectoryMetadata(t *testing.T) {
-	info := pluginInfoFromPlugin(coreplugins.Plugin{ID: "demo", Name: "Demo"})
+func TestHandleListInstalledEmptySkipsRegistry(t *testing.T) {
+	configDir := t.TempDir()
+	cacheDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	t.Setenv("XDG_CACHE_HOME", cacheDir)
 
-	applyFeedback(&info, coreplugins.Feedback{
-		Upvotes:     7,
-		Status:      []string{"reviewed"},
-		IssueURL:    "https://example.com/issues/1",
-		Similar:     []string{"other"},
-		Version:     "1.2.0",
-		Icon:        "extension",
-		Permissions: []string{"settings_read"},
-		CreatedAt:   "2026-01-02T03:04:05Z",
-		UpdatedAt:   "2026-02-03T04:05:06Z",
-	})
+	fs := afero.NewMemMapFs()
+	server, client := net.Pipe()
+	defer client.Close()
+	go func() {
+		defer server.Close()
+		handleListInstalled(ipc.NewConnWriter(server), ipc.Request{ID: 7}, fs)
+	}()
 
-	raw, err := json.Marshal(info)
-	assert.NoError(t, err)
+	body, err := io.ReadAll(client)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"id":7,"result":[]}`, string(body))
 
-	var decoded map[string]any
-	assert.NoError(t, json.Unmarshal(raw, &decoded))
-	assert.Equal(t, float64(7), decoded["upvotes"])
-	assert.Equal(t, "1.2.0", decoded["version"])
-	assert.Equal(t, "extension", decoded["icon"])
-	assert.Equal(t, []any{"settings_read"}, decoded["permissions"])
-	assert.Equal(t, "2026-01-02T03:04:05Z", decoded["created_at"])
-	assert.Equal(t, "2026-02-03T04:05:06Z", decoded["updated_at"])
-}
+	exists, err := afero.DirExists(fs, filepath.Join(cacheDir, "dms", "registries"))
+	require.NoError(t, err)
+	assert.False(t, exists, "empty installed list must not touch registry cache")
 
-func TestApplyFeedbackOmitsMissingMetadata(t *testing.T) {
-	info := pluginInfoFromPlugin(coreplugins.Plugin{ID: "demo", Name: "Demo"})
-
-	applyFeedback(&info, coreplugins.Feedback{})
-
-	raw, err := json.Marshal(info)
-	assert.NoError(t, err)
-	assert.NotContains(t, string(raw), "created_at")
-	assert.NotContains(t, string(raw), "updated_at")
-	assert.NotContains(t, string(raw), "version")
+	exists, err = afero.Exists(fs, filepath.Join(configDir, "dms", "plugins.lock.json"))
+	require.NoError(t, err)
+	assert.True(t, exists, "empty installed list must still ensure lockfile exists")
 }

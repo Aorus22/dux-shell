@@ -16,10 +16,7 @@ Item {
         }
 
         function onSurfaceRecoveryPass() {
-            root.dockEnabled = false;
-            Qt.callLater(() => {
-                root.dockEnabled = true;
-            });
+            dockRecreateDebounce.restart();
         }
     }
 
@@ -27,7 +24,7 @@ Item {
 
     Timer {
         id: dockRecreateDebounce
-        interval: 500
+        interval: Timing.settleLong
         repeat: false
         onTriggered: {
             root.dockEnabled = false;
@@ -61,20 +58,14 @@ Item {
         id: dockContextMenuLoader
 
         active: false
-
-        DockContextMenu {
-            id: dockContextMenu
-        }
+        source: "Modules/Dock/DockContextMenu.qml"
     }
 
     LazyLoader {
         id: dockTrashContextMenuLoader
 
         active: false
-
-        DockTrashContextMenu {
-            id: dockTrashContextMenu
-        }
+        source: "Modules/Dock/DockTrashContextMenu.qml"
     }
 
     Binding {

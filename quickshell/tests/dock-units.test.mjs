@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
+import { loadScript } from "./qml-script.mjs";
 
-const config = vm.createContext({});
-vm.runInContext(readFileSync(new URL("../Common/settings/DockConfig.js", import.meta.url), "utf8").replace(/^\.pragma.*$/m, ""), config);
+const config = loadScript(new URL("../Common/settings/DockConfig.js", import.meta.url));
 const plain = value => JSON.parse(JSON.stringify(value));
 
-const widgets = [{ id: "clock", widgetId: "clock" }, { id: "apps", widgetId: "appsDock" }, { id: "hidden", widgetId: "cpuUsage", enabled: false }, { id: "launcher", widgetId: "dockLauncher" }, { id: "trash", widgetId: "dockTrash" }];
+const widgets = [{ id: "clock", widgetId: "clock" }, { id: "apps", widgetId: "appsDock" }, { id: "hidden", widgetId: "sysmon", enabled: false }, { id: "launcher", widgetId: "dockLauncher" }, { id: "trash", widgetId: "dockTrash" }];
 const apps = [
     { uniqueKey: "launcher_button", type: "launcher", appId: "__LAUNCHER__", isPinned: true },
     { uniqueKey: "pinned_a", type: "pinned", appId: "a", isPinned: true },
@@ -90,9 +90,9 @@ test("drop target follows the leading edge so a wide unit can pass a narrow one 
 
 test("a dock shown only in the overview resolves onto an edge no enabled dock holds", () => {
     const screen = { name: "eDP-1" };
-    const overviewOnly = { ...config.create("dock", "Dock"), openOnOverview: true };
+    const overviewOnly = { ...config.create("dock", "Dock"), enabled: false, openOnOverview: true };
     assert.equal(config.resolveEdge([overviewOnly], screen, [screen], "bottom"), overviewOnly);
-    assert.equal(config.resolveEdge([config.create("dock", "Dock")], screen, [screen], "bottom"), null);
+    assert.equal(config.resolveEdge([{ ...config.create("dock", "Dock"), enabled: false }], screen, [screen], "bottom"), null);
     const enabled = { ...config.create("second", "Second"), enabled: true };
     assert.equal(config.resolveEdge([overviewOnly, enabled], screen, [screen], "bottom"), enabled);
 });
@@ -114,4 +114,22 @@ test("settings reorder follows the saved dock order and pins travel with the wid
         assert.deepEqual(result.widgets.map(widget => widget.id), expected.filter(id => !id.startsWith("pin:")));
         assert.deepEqual(plain(config.widgetOrder(result.widgets, result.order)), result.widgets.map(widget => widget.id));
     }
+});
+
+test("a notch dock reserves no margin, and taskbar mode or a frame on the screen turns the notch off", () => {
+    const source = readFileSync(new URL("../Common/SettingsData.qml", import.meta.url), "utf8");
+    const code = source.slice(source.indexOf("    function dockUsesNotch("), source.indexOf("    function _screensCoveredBy("));
+    const settings = vm.createContext({ DockConfig: config, framed: [], dock: null });
+    settings.CompositorService = { supportsSmartDock: false, frameWindowVisibleForScreen: screen => settings.framed.includes(screen), usesConnectedFrameChromeForScreen: () => false };
+    settings.dockConfigForScreenEdge = (screen, side) => side === "bottom" ? settings.dock : null;
+    vm.runInContext(code, settings);
+    const reserved = (overrides, screen = "open") => {
+        settings.dock = Object.assign({ enabled: true, mode: "compact", notch: true, iconSize: 40, spacing: 8, margin: 12, bottomGap: 4 }, overrides);
+        return settings.dockReservationForEdge(screen, "bottom");
+    };
+    settings.framed = ["framed"];
+    assert.equal(reserved({}), 60);
+    assert.equal(reserved({ notch: false }), 72);
+    assert.equal(reserved({ mode: "taskbar" }), 56);
+    assert.equal(reserved({}, "framed"), 72);
 });

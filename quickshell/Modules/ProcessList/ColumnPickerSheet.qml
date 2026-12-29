@@ -18,7 +18,7 @@ Item {
     signal columnsEdited(var columns)
     signal dismissed
 
-    readonly property var entries: [["cpu"], ["memory"], ["gpu"], ["vram"], ["gpuVideo"], ["diskRead", "diskWrite"], ["connections", "netRx", "netTx"], ["status"], ["threads"], ["nice"], ["cpuTime"], ["pid"], ["user"]]
+    readonly property var entries: [["cpu"], ["memory"], ["gpu"], ["vram"], ["gpuVideo"], ["diskRead", "diskWrite"], ["netRx", "netTx"], ["status"], ["threads"], ["nice"], ["cpuTime"], ["pid"], ["user"]]
 
     function setEntry(ids, on) {
         const next = ProcessColumns.COLUMNS.map(c => c.id).filter(id => ids.includes(id) ? on : columns.includes(id));

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/duxlabs-dev/dux-shell/core/internal/log"
+	"github.com/duxlabs-dev/dux-shell/core/internal/server/pubsub"
 )
 
 func NewManager() (*Manager, error) {
@@ -16,8 +17,10 @@ func NewManager() (*Manager, error) {
 
 func NewManagerWithOptions(exponential bool) (*Manager, error) {
 	m := &Manager{
-		stopChan:    make(chan struct{}),
-		exponential: exponential,
+		stopChan:          make(chan struct{}),
+		exponential:       exponential,
+		subscribers:       pubsub.Broker[State]{BufSize: 16},
+		updateSubscribers: pubsub.Broker[DeviceUpdate]{BufSize: 16},
 	}
 
 	go m.initLogind()
@@ -118,6 +121,9 @@ func stateChanged(old, new State) bool {
 		if oldDev.Current != newDev.Current || oldDev.Max != newDev.Max {
 			return true
 		}
+		if newDev.Class == ClassDDC && oldDev.CurrentPercent != newDev.CurrentPercent {
+			return true
+		}
 	}
 
 	return false
@@ -204,7 +210,7 @@ func (m *Manager) SetBrightnessWithExponent(deviceID string, percent int, expone
 
 	newDevices := make([]Device, len(currentState.Devices))
 	copy(newDevices, currentState.Devices)
-	newDevices[deviceIndex].CurrentPercent = percent
+	newDevices[deviceIndex].CurrentPercent = min(percent, 100)
 	m.state = State{Devices: newDevices}
 	m.stateMutex.Unlock()
 
@@ -360,11 +366,5 @@ func (m *Manager) broadcastDeviceUpdate(deviceID string) {
 
 	log.Debugf("Broadcasting device update: %s at %d%%", deviceID, targetDevice.CurrentPercent)
 
-	m.updateSubscribers.Range(func(key string, ch chan DeviceUpdate) bool {
-		select {
-		case ch <- update:
-		default:
-		}
-		return true
-	})
+	m.updateSubscribers.Publish(update)
 }

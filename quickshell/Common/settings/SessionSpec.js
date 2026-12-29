@@ -1,6 +1,22 @@
 .pragma library
 .import "../../DCommon/Common/settings/SharedSessionSpec.js" as Shared
 .import "../../DCommon/Common/settings/SpecUtil.js" as Util
+.import "../WallpaperTransitions.js" as Transitions
+.import "../WallpaperPosition.js" as WallpaperPosition
+
+function coerceWallpaperFolders(value) {
+    if (!Array.isArray(value))
+        return [];
+    return value.filter(e => e !== null && typeof e === "object" && typeof e.path === "string" && e.path.startsWith("/")).map(e => Object.assign({}, e, {
+            recursive: e.recursive === true,
+            hidden: e.hidden === true,
+            appearance: e.appearance === "light" || e.appearance === "dark" ? e.appearance : ""
+        }));
+}
+
+function coerceStringList(value) {
+    return Array.isArray(value) ? value.filter(p => typeof p === "string") : [];
+}
 
 var LOCAL_SPEC = {
     doNotDisturb: {
@@ -13,6 +29,9 @@ var LOCAL_SPEC = {
         def: false
     },
     screenShareDndDismissed: {
+        def: false
+    },
+    notificationKeyHintsShown: {
         def: false
     },
     screenShareDismissedIds: {
@@ -51,8 +70,11 @@ var LOCAL_SPEC = {
     wallpaperTransition: {
         def: "fade"
     },
+    wallpaperTransitionDuration: {
+        def: 1000
+    },
     includedTransitions: {
-        def: ["fade", "wipe", "disc", "stripes", "iris bloom", "pixelate", "portal"]
+        def: Transitions.NAMES.filter(t => t !== "none")
     },
     wallpaperCyclingEnabled: {
         def: false
@@ -76,6 +98,17 @@ var LOCAL_SPEC = {
         def: ""
     },
     wallpaperCyclingVideoEnd: {
+        def: false
+    },
+    wallpaperFolders: {
+        def: [],
+        coerce: coerceWallpaperFolders
+    },
+    wallpaperFolderSelection: {
+        def: [],
+        coerce: coerceStringList
+    },
+    wallpaperHideMismatched: {
         def: false
     },
     monitorCyclingSettings: {
@@ -151,7 +184,9 @@ var LOCAL_SPEC = {
         def: true
     },
     dockPins: {
-        def: {}
+        def: {
+            dock: ["dms_notepad", "dms_sysmon", "dms_colorpicker", "dms_qr_generator", "dms_settings"]
+        }
     },
     barPinnedApps: {
         def: []
@@ -164,6 +199,10 @@ var LOCAL_SPEC = {
     },
     recentColors: {
         def: []
+    },
+    recentWallpapers: {
+        def: [],
+        coerce: coerceStringList
     },
     showThirdPartyPlugins: {
         def: false
@@ -204,6 +243,9 @@ var LOCAL_SPEC = {
     appOverrides: {
         def: {}
     },
+    launcherFolders: {
+        def: []
+    },
     searchAppActions: {
         def: true
     },
@@ -220,6 +262,9 @@ var LOCAL_SPEC = {
         def: ""
     },
     deviceMaxVolumes: {
+        def: {}
+    },
+    deviceBalances: {
         def: {}
     },
     hiddenOutputDeviceNames: {
@@ -243,6 +288,12 @@ var LOCAL_SPEC = {
     },
     hyprlandOutputSettings: {
         def: {}
+    },
+    activeConfigProfile: {
+        def: ""
+    },
+    configProfileOrder: {
+        def: []
     },
     activeDisplayProfile: {
         def: {}
@@ -271,6 +322,9 @@ var LOCAL_SPEC = {
     lastAppliedIconTheme: {
         def: ""
     },
+    iconFoldersPresent: {
+        def: false
+    },
     launcherLastMode: {
         def: "all"
     },
@@ -289,8 +343,15 @@ var LOCAL_SPEC = {
     niriOverviewLastMode: {
         def: "apps"
     },
+    umbrielOverviewLastMode: {
+        def: "apps"
+    },
     showConfigReloadToast: {
         def: true
+    },
+    wallpaperPositions: {
+        def: {},
+        coerce: WallpaperPosition.coerceMap
     }
 };
 

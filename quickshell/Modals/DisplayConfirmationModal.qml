@@ -22,7 +22,7 @@ DModal {
 
     Timer {
         id: countdownTimer
-        interval: 1000
+        interval: Timing.second
         repeat: true
         running: root.shouldBeVisible
         onTriggered: {
@@ -191,8 +191,9 @@ DModal {
 
                             Behavior on color {
                                 ColorAnimation {
-                                    duration: DesignSystem.material ? Theme.shortDuration : DesignSystem.animShort
-                                    easing.type: DesignSystem.standardEasing
+                                    duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastEffects : DesignSystem.animShort
+                                    easing.type: DesignSystem.material ? Easing.BezierSpline : DesignSystem.standardEasing
+                                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
                                 }
                             }
                         }

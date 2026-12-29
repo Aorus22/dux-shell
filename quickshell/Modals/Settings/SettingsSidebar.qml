@@ -16,12 +16,17 @@ Item {
     property string currentPage: ""
     property string activeCategoryId: ""
     property var parentModal: null
+    property real topInset: 0
+    property FloatingWindowControls windowDragControls: null
+    property bool windowDoubleClickMaximizes: true
 
     signal pageRequested(string pageId)
+    signal pageAnticipated(string pageId)
 
     property bool searchActive: searchField.text.length > 0
     property bool searchFocused: false
     property int searchSelectedIndex: 0
+    property bool searchStepped: false
     property string keyboardHighlightId: ""
     readonly property var categoryStructure: SettingsTabs.structure
     readonly property var navGroups: {
@@ -45,6 +50,7 @@ Item {
         searchField.forceActiveFocus();
     }
 
+    // Choosing a page keeps the keyboard in the list; only a search result picked by key lands in the page
     function focusAfterNavigation(keyboard) {
         if (keyboard || (parentModal?.isCompactMode && !parentModal.menuVisible)) {
             parentModal?.focusCurrentPage(keyboard);
@@ -128,11 +134,20 @@ Item {
             return;
         pageRequested(keyboardHighlightId);
         keyboardHighlightId = "";
-        root.focusAfterNavigation(true);
+        root.focusAfterNavigation(false);
     }
 
+    function _inList(item) {
+        for (let p = item; p; p = p.parent) {
+            if (p === sidebarFlickable.contentItem)
+                return true;
+        }
+        return false;
+    }
+
+    // The search field sits above the list; scrolling it "into view" would throw the list back to the top
     function ensureRowVisible(item) {
-        if (!item || sidebarFlickable.height <= 0)
+        if (!item || sidebarFlickable.height <= 0 || !_inList(item))
             return;
         const itemY = item.mapToItem(sidebarFlickable.contentItem, 0, 0).y;
         const viewH = sidebarFlickable.height;
@@ -157,13 +172,7 @@ Item {
         }
         if (!where)
             return;
-        SettingsUiState.selectedBarId = where.barId;
-        SettingsUiState.selectedWidgetSection = where.section;
-        SettingsUiState.selectedWidgetIndex = where.index;
-        SettingsUiState.selectedDockId = "";
-        SettingsUiState.selectedWidgetTitle = widget?.text ?? widgetId;
-        SettingsUiState.selectedWidgetDescription = widget?.description ?? "";
-        SettingsUiState.selectedWidgetIcon = widget?.icon ?? "widgets";
+        SettingsUiState.selectBarWidget(widgetId, where);
         pageRequested("dankbar_widgets");
         if (BarWidgetCatalog.hasOptions(widgetId))
             parentModal?.navigateTo("bar_widget");
@@ -178,11 +187,11 @@ Item {
             root.focusAfterNavigation(keyboard);
             return;
         }
-        const islandBar = SettingsSearchService.islandBarFor(result.conditionKey, SettingsUiState.selectedBarId);
-        if (islandBar)
-            SettingsUiState.selectedBarId = islandBar.id;
+        const conditionBar = SettingsSearchService.conditionBarFor(result.conditionKey, SettingsUiState.selectedBarId);
+        if (conditionBar)
+            SettingsUiState.selectedBarId = conditionBar.id;
         if (result.section)
-            SettingsSearchService.navigateToSection(result.section);
+            SettingsSearchService.navigateToSection(result.section, true);
         const page = result.page || SettingsTabs.pageForTabIndex(result.tabIndex);
         if (page)
             pageRequested(page);
@@ -193,6 +202,7 @@ Item {
     function navigateSearchResults(delta) {
         if (SettingsSearchService.results.length === 0)
             return;
+        searchStepped = true;
         searchSelectedIndex = Math.max(0, Math.min(searchSelectedIndex + delta, SettingsSearchService.results.length - 1));
         Qt.callLater(ensureSearchResultVisible);
     }
@@ -224,26 +234,40 @@ Item {
         border.color: SettingsMetrics.rowBorderColor
     }
 
+    // Without a title row the band around the search field moves the window
+    MouseArea {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: sidebarFlickable.top
+        enabled: root.windowDragControls !== null
+        onPressed: root.windowDragControls.tryStartMove()
+        onDoubleClicked: {
+            if (root.windowDoubleClickMaximizes)
+                root.windowDragControls.tryToggleMaximize();
+        }
+    }
+
+    // Rows scroll away behind the search field
+    DEdgeFade {
+        target: sidebarFlickable
+        anchors.left: sidebarFlickable.left
+        anchors.right: sidebarFlickable.right
+        anchors.leftMargin: SettingsMetrics.isMaterial ? 0 : SettingsMetrics.sidebarSearchInset
+        anchors.rightMargin: anchors.leftMargin
+        anchors.bottom: sidebarFlickable.top
+        height: SettingsMetrics.searchBarGap + (accountCard.shown ? 0 : searchField.height / 2)
+    }
+
     DSearchField {
         id: searchField
-
-        property real sideInset: !SettingsMetrics.isMaterial ? 12 : (root.searchActive ? Theme.spacingS : SettingsMetrics.paneMargin)
-
-        Behavior on sideInset {
-            enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
-            NumberAnimation {
-                duration: Theme.expressiveDurations.expressiveFastSpatial
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
-            }
-        }
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: SettingsMetrics.isTahoe ? 16 : ((SettingsMetrics.isAdwaita || SettingsMetrics.isPaper) ? 10 : 0)
-        anchors.leftMargin: sideInset
-        anchors.rightMargin: sideInset
+        anchors.topMargin: root.topInset + SettingsMetrics.sidebarSearchTop
+        anchors.leftMargin: SettingsMetrics.sidebarSearchInset
+        anchors.rightMargin: SettingsMetrics.sidebarSearchInset
         placeholderText: I18n.tr("Search settings", "settings search field placeholder")
         rightAccessoryWidth: avatarButton.visible ? avatarButton.width + Theme.spacingXS : 0
         onFocusStateChanged: hasFocus => {
@@ -254,6 +278,7 @@ Item {
         onTextChanged: {
             SettingsSearchService.search(text);
             root.searchSelectedIndex = 0;
+            root.searchStepped = false;
             sidebarFlickable.contentY = 0;
             Qt.callLater(root.ensureSearchResultVisible);
         }
@@ -317,10 +342,11 @@ Item {
                 if (root.searchActive) {
                     searchField.text = "";
                     SettingsSearchService.clear();
-                } else {
-                    root.keyboardHighlightId = "";
+                    return;
                 }
-                event.accepted = true;
+                // With nothing to clear, a window that closes on Escape gets it
+                event.accepted = root.keyboardHighlightId !== "" || !(root.parentModal?.closesOnEscape ?? false);
+                root.keyboardHighlightId = "";
             }
         }
 
@@ -348,6 +374,7 @@ Item {
                 ringWidth: Theme.avatarRingWidth
                 ringColor: Theme.avatarRingColor
                 imageSource: PortalService.profileImage
+                asynchronous: false
                 fallbackIcon: imageSource ? "material:person" : ""
                 fallbackText: (UserInfoService.fullName || I18n.tr("User")).charAt(0).toLocaleUpperCase()
             }
@@ -435,15 +462,15 @@ Item {
         anchors.bottom: parent.bottom
         anchors.topMargin: SettingsMetrics.searchBarGap
         clip: true
+        fadeEdges: false
         contentHeight: sidebarColumn.height
-        fadeSideInset: !SettingsMetrics.isMaterial ? 12 : SettingsMetrics.paneMargin
 
         Column {
             id: sidebarColumn
             width: parent.width
-            leftPadding: !SettingsMetrics.isMaterial ? (SettingsMetrics.isTahoe ? 14 : 10) : SettingsMetrics.paneMargin
-            rightPadding: leftPadding
-            bottomPadding: !SettingsMetrics.isMaterial ? (SettingsMetrics.isTahoe ? 16 : 12) : SettingsMetrics.paneMargin
+            leftPadding: SettingsMetrics.sidebarPaddingH
+            rightPadding: SettingsMetrics.sidebarPaddingH
+            bottomPadding: SettingsMetrics.sidebarPaddingBottom
             spacing: SettingsMetrics.sidebarGroupGap
 
             Item {
@@ -478,7 +505,8 @@ Item {
                             title: modelData.label
                             hint: modelData.category
                             accent: SettingsTabs.accentFor(modelData.page || SettingsTabs.pageForTabIndex(modelData.tabIndex))
-                            active: root.searchSelectedIndex === index
+                            highlighted: root.searchSelectedIndex === index
+                            highlightRing: root.searchStepped
                             onClicked: keyboard => {
                                 root.searchSelectedIndex = index;
                                 root.selectSearchResult(modelData, keyboard);
@@ -550,8 +578,14 @@ Item {
                                     }
                                     readonly property bool isHighlighted: root.keyboardHighlightId === modelData.id
                                     onIsHighlightedChanged: {
-                                        if (isHighlighted)
-                                            Qt.callLater(root.ensureRowVisible, categoryRow);
+                                        if (!isHighlighted)
+                                            return;
+                                        root.pageAnticipated(modelData.id);
+                                        Qt.callLater(root.ensureRowVisible, categoryRow);
+                                    }
+                                    onHoveredChanged: {
+                                        if (hovered)
+                                            root.pageAnticipated(modelData.id);
                                     }
 
                                     width: groupColumn.width
@@ -564,10 +598,11 @@ Item {
                                     accent: SettingsTabs.accentFor(modelData.id)
                                     active: root.activeCategoryId === modelData.id && !SettingsTabs.isPluginPage(root.currentPage)
                                     highlighted: isHighlighted
-                                    onClicked: keyboard => {
+                                    highlightRing: true
+                                    onClicked: {
                                         root.keyboardHighlightId = "";
                                         root.pageRequested(modelData.id);
-                                        root.focusAfterNavigation(keyboard);
+                                        root.focusAfterNavigation(false);
                                     }
                                 }
                             }

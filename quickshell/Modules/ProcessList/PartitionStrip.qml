@@ -6,7 +6,7 @@ import qs.Common
 import qs.Widgets
 import qs.DCommon.Widgets
 import "../../Common/Format.js" as Format
-import "Drives.js" as Drives
+import "../../Services/Drives.js" as Drives
 
 Item {
     id: stripRow
@@ -45,8 +45,8 @@ Item {
 
                 width: Math.max(0, stripRow.width - Theme.spacingXS * (stripRow.strip.length - 1)) * modelData.weight
                 height: stripRow.height
-                radius: SystemMonitorStyle.paper ? 0 : (SystemMonitorStyle.adwaita ? 8 : (SystemMonitorStyle.tahoe ? 8 : Theme.cornerRadiusS))
-                color: SystemMonitorStyle.cardAltBg
+                radius: SystemMonitorStyle.paper ? 0 : (SystemMonitorStyle.material ? Theme.cornerRadiusS : 8)
+                color: SystemMonitorStyle.material ? Theme.chipSurfaceNested : SystemMonitorStyle.cardAltBg
                 border.width: SystemMonitorStyle.paper ? 1 : 0
                 border.color: SystemMonitorStyle.borderColor
 

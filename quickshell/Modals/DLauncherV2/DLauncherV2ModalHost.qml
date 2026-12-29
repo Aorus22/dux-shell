@@ -67,6 +67,8 @@ Item {
     }
 
     property bool _fluidMotionActive: false
+    property var _dockMorphSnapshot: null
+    readonly property bool _dockMorphActive: _dockMorphSnapshot !== null && frameOwnsConnectedChrome && _dockBlocksEmergence
     readonly property bool connectedFluidMotion: _fluidMotionActive && frameOwnsConnectedChrome
     readonly property rect fluidTarget: Qt.rect(0, 0, alignedWidth, contentSurfaceHeight)
     readonly property string fluidSide: frameOwnsConnectedChrome ? resolvedConnectedBarSide : ""
@@ -75,18 +77,86 @@ Item {
 
     readonly property Item contentContainer: surfaceChrome.item?.contentContainer ?? null
     readonly property rect fluidTravelTarget: Qt.rect(0, 0, alignedWidth, contentSurfaceHeight)
-    readonly property rect fluidTravelCollapsedRect: Qt.rect(contentContainer?.collapsedMotionX ?? 0, contentContainer?.collapsedMotionY ?? 0, alignedWidth, contentSurfaceHeight)
-    readonly property real connectedFluidX: connectedFluidMotion ? fluidMotion.value.x : 0
-    readonly property real connectedFluidY: connectedFluidMotion ? fluidMotion.value.y : 0
+    readonly property rect _dockMorphLocalRect: _dockMorphSnapshot ? Qt.rect(_dockMorphSnapshot.x - _connectedChromeX, _dockMorphSnapshot.y - _connectedChromeY, _dockMorphSnapshot.width, _dockMorphSnapshot.height) : fluidTarget
+    readonly property rect fluidTravelCollapsedRect: _dockMorphActive ? _dockMorphLocalRect : Qt.rect(contentContainer?.collapsedMotionX ?? 0, contentContainer?.collapsedMotionY ?? 0, alignedWidth, contentSurfaceHeight)
+    readonly property real connectedFluidX: connectedFluidMotion && !_dockMorphActive ? fluidMotion.value.x : 0
+    readonly property real connectedFluidY: connectedFluidMotion && !_dockMorphActive ? fluidMotion.value.y : 0
+
+    readonly property real _dockMorphProgress: {
+        if (!_dockMorphActive)
+            return 1;
+        const dw = fluidTarget.width - _dockMorphLocalRect.width;
+        const dh = fluidTarget.height - _dockMorphLocalRect.height;
+        const span = Math.abs(dw) >= Math.abs(dh) ? dw : dh;
+        if (Math.abs(span) < 1)
+            return 1;
+        const cur = Math.abs(dw) >= Math.abs(dh) ? (fluidMotion.value.width - _dockMorphLocalRect.width) : (fluidMotion.value.height - _dockMorphLocalRect.height);
+        return Math.max(0, Math.min(1, cur / span));
+    }
+
+    readonly property real _dockMorphRadius: {
+        if (!_dockMorphActive)
+            return -1;
+        const fromR = _dockMorphSnapshot.radius >= 0 ? _dockMorphSnapshot.radius : Theme.connectedSurfaceRadius;
+        return fromR + (Theme.connectedSurfaceRadius - fromR) * _dockMorphProgress;
+    }
+
+    function _captureSameEdgeDock() {
+        if (!frameOwnsConnectedChrome || !resolvedConnectedBarSide || !_dockOccupiesSide(resolvedConnectedBarSide)) {
+            _dockMorphSnapshot = null;
+            return;
+        }
+        const screenName = _currentScreenName();
+        if (!screenName) {
+            _dockMorphSnapshot = null;
+            return;
+        }
+        const list = ConnectedModeState.surfaceDescriptorsOfKind(screenName, "dock");
+        const dock = list.find(d => d && d.visible && d.phase === "open" && d.barSide === resolvedConnectedBarSide && d.bodyRect && d.bodyRect.width > 0 && d.bodyRect.height > 0);
+        if (!dock) {
+            _dockMorphSnapshot = null;
+            return;
+        }
+        const rect = dock.bodyRect;
+        const off = dock.animationOffset;
+        _dockMorphSnapshot = {
+            "ownerId": dock.ownerId || "",
+            "x": rect.x + (off?.x ?? 0),
+            "y": rect.y + (off?.y ?? 0),
+            "width": rect.width,
+            "height": rect.height,
+            "radius": dock.surfaceRadius
+        };
+    }
+
+    function _activeModalBodyGeometry() {
+        const activeBody = root._dockMorphActive ? fluidMotion.value : fluidBody;
+        return {
+            "x": _connectedChromeX + activeBody.x,
+            "y": _connectedChromeY + activeBody.y,
+            "width": Math.max(0, activeBody.width),
+            "height": Math.max(0, activeBody.height),
+            "surfaceRadius": root._dockMorphActive ? root._dockMorphRadius : -1
+        };
+    }
+
+    on_DockBlocksEmergenceChanged: {
+        if (!_dockBlocksEmergence && !isClosing)
+            _dockMorphSnapshot = null;
+    }
 
     RectSpringMotion {
         id: fluidMotion
         enabled: root.connectedFluidMotion && root.animationsEnabled && contentWindow.visible
-        reducedMotion: root.launcherAnimationDuration <= 0 || SettingsData.reduceMotion
+        reducedMotion: root.launcherAnimationDuration <= 0 || Theme.reduceMotion
         positionEpsilon: 0.25 / root.dpr
         velocityEpsilon: positionEpsilon * damping / Math.max(0.001, 2 * mass)
-        stiffness: Theme.springPreset("default", root.launcherAnimationDuration).stiffness
-        damping: Theme.springPreset("default", root.launcherAnimationDuration).damping
+        stiffness: Theme.springPreset("defaultSpatial").stiffness
+        damping: Theme.springPreset("defaultSpatial").damping
+        onValueChanged: {
+            if (root._dockMorphActive)
+                root._syncModalBody();
+        }
         onRunningChanged: root._finishFluidClose()
     }
 
@@ -94,10 +164,13 @@ Item {
         id: morph
         enabled: root.spotlight ? root._fluidMotionActive : (root.animationsEnabled && !root.connectedFluidMotion)
         reducedMotion: root.launcherAnimationDuration <= 0
-        positionEpsilon: 0.001
-        velocityEpsilon: 0.001
-        stiffness: Theme.springPreset("default", root.launcherAnimationDuration).stiffness
-        damping: Theme.springPreset("default", root.launcherAnimationDuration).damping
+        positionEpsilon: {
+            const span = root.dpr * root._morphTravelPx;
+            return span > 0 && span < Infinity ? Math.max(0.001, 0.25 / span) : 0.001;
+        }
+        velocityEpsilon: positionEpsilon * damping / Math.max(0.001, 2 * mass)
+        stiffness: root._morphSpringParams.stiffness
+        damping: root._morphSpringParams.damping
 
         Component.onCompleted: snapTo(0)
     }
@@ -112,9 +185,8 @@ Item {
     readonly property string layerNamespace: spotlight ? "dms:spotlight" : "dms:launcher"
     property bool keyboardActive: false
     property bool contentVisible: false
-    property bool _surfaceFrameReady: false
     property bool _contentPrewarmed: false
-    readonly property bool floatingMotionVisible: contentVisible && _surfaceFrameReady
+    readonly property bool floatingMotionVisible: contentVisible && frameGate.ready
     readonly property bool launcherMotionVisible: frameOwnsConnectedChrome ? _motionActive : (Theme.isDirectionalEffect ? spotlightOpen : _motionActive)
     property var spotlightContent: launcherContentLoader.item
     property bool openedFromOverview: false
@@ -140,7 +212,6 @@ Item {
     readonly property real screenHeight: effectiveScreen?.height ?? Theme.mediumBreakpoint
     readonly property real dpr: effectiveScreen ? CompositorService.getScreenScale(effectiveScreen) : 1
     readonly property bool useBackgroundDarken: !connected && !FrameTransitionState.effectiveFrameEnabled && SettingsData.modalDarkenBackground
-    readonly property bool useSingleWindow: connected || CompositorService.isHyprland || useBackgroundDarken
     readonly property bool usesOverlayLayer: useBackgroundDarken || SettingsData.launcherUseOverlayLayer || triggerUsesOverlayLayer
     readonly property var effectiveLauncherLayer: LayerShell.fromEnv("DMS_MODAL_LAYER", root.usesOverlayLayer ? WlrLayer.Overlay : WlrLayer.Top, {
         "allow": ["top", "overlay"],
@@ -158,7 +229,7 @@ Item {
     readonly property int modalWidth: Math.min(spotlight ? (_dmenuSizeOverride ? LauncherMetrics.sizeWidth(_dmenuSizeOverride) : LauncherMetrics.spotlightWidth) : baseWidth, screenWidth - LauncherMetrics.screenMargin)
     readonly property int modalHeight: spotlight ? _contentImplicitH : Math.min(baseHeight, screenHeight - LauncherMetrics.screenMargin)
 
-    readonly property string preferredConnectedBarSide: SettingsData.frameLauncherEmergeSide
+    readonly property string preferredConnectedBarSide: SettingsData.launcherEmergeSide(effectiveScreen)
 
     readonly property bool frameConnectedMode: connected && FrameTransitionState.effectiveFrameEnabled && Theme.isConnectedEffect && !!effectiveScreen && SettingsData.isScreenInPreferences(effectiveScreen, SettingsData.frameScreenPreferences)
     readonly property bool frameConnected: CompositorService.usesConnectedFrameChromeForScreen(effectiveScreen)
@@ -236,8 +307,11 @@ Item {
 
     readonly property bool connectedSurfaceOverride: frameOwnsConnectedChrome
     readonly property int launcherAnimationDuration: frameOwnsConnectedChrome ? Theme.popoutAnimationDuration : Math.max(Theme.modalAnimationDuration, 210)
-    readonly property list<real> launcherEnterCurve: frameOwnsConnectedChrome ? Theme.variantPopoutEnterCurve : Theme.variantModalEnterCurve
-    readonly property list<real> launcherExitCurve: frameOwnsConnectedChrome ? Theme.variantPopoutExitCurve : Theme.variantModalExitCurve
+    readonly property var launcherAnimationCurve: frameOwnsConnectedChrome ? Theme.expressiveCurves.expressiveEffects : Theme.expressiveCurves.expressiveFastEffects
+    readonly property bool _standardMotion: !connected && !Theme.isDirectionalEffect && !Theme.isDepthEffect && !_fluidMotionActive
+    readonly property var _morphSpringParams: Theme.springPreset(_standardMotion ? "fastSpatial" : "defaultSpatial")
+    readonly property real _floatingScaleCollapsed: 0.94
+    readonly property real _morphTravelPx: Math.max(1, Math.abs(_frozenMotionX), Math.abs(_frozenMotionY), (1 - Math.min(_floatingScaleCollapsed, Theme.effectScaleCollapsed)) * Math.max(alignedWidth, alignedHeight), _fluidMotionActive ? Math.max(alignedWidth, alignedHeight) : 0)
     readonly property color backgroundColor: connectedSurfaceOverride ? Theme.connectedSurfaceColor : "transparent"
     readonly property real cornerRadius: connectedSurfaceOverride ? Theme.connectedSurfaceRadius : spotlight ? LauncherMetrics.spotlightRadius(modalWidth) : 0
     readonly property real frameBottomRadius: spotlight && !connectedSurfaceOverride ? LauncherMetrics.spotlightBottomRadius(modalWidth, _contentImplicitH) : cornerRadius
@@ -271,12 +345,6 @@ Item {
     readonly property real alignedX: Theme.snap(modalX, dpr)
     readonly property real alignedY: Theme.snap(modalY, dpr)
     readonly property real _animHeadroom: spotlight ? Theme.spacingL : 0
-    readonly property real windowX: Math.max(0, Theme.snap(alignedX - shadowPad, dpr))
-    readonly property real windowY: Math.max(0, Theme.snap(alignedY - shadowPad - _animHeadroom, dpr))
-    readonly property real contentX: Theme.snap(alignedX - windowX, dpr)
-    readonly property real contentY: Theme.snap(alignedY - windowY, dpr)
-    readonly property real windowWidth: alignedWidth + contentX + shadowPad
-    readonly property real windowHeight: alignedHeight + contentY + shadowPad + _animHeadroom
     readonly property real _connectedChromeX: alignedX
     readonly property real _connectedChromeY: {
         if (!launcherArcExtenderActive)
@@ -327,6 +395,8 @@ Item {
             active: root.spotlightOpen
             presented: root.spotlightOpen || contentWindow.visible
             dockBlocked: root._dockBlocksEmergence
+            dockMorphOwnerId: root._dockMorphSnapshot?.ownerId ?? ""
+            dockMorph: root._dockMorphActive
             dockSide: root.resolvedConnectedBarSide
             onRecoveryRequested: root._queueFullSync()
         }
@@ -338,15 +408,16 @@ Item {
             return false;
         const presented = spotlightOpen || contentWindow.visible;
         const phase = !presented ? "hidden" : (isClosing ? "closing" : (!contentWindow.visible ? "opening" : "open"));
+        const geom = root._activeModalBodyGeometry();
         const bodyRect = {
-            "x": _connectedChromeX + fluidBody.x,
-            "y": _connectedChromeY + fluidBody.y,
-            "width": fluidBody.width,
-            "height": fluidBody.height
+            "x": geom.x,
+            "y": geom.y,
+            "width": geom.width,
+            "height": geom.height
         };
         const animationOffset = {
-            "x": contentContainer ? contentContainer.animX : 0,
-            "y": contentContainer ? contentContainer.animY : 0
+            "x": root._dockMorphActive ? 0 : (contentContainer ? contentContainer.animX : 0),
+            "y": root._dockMorphActive ? 0 : (contentContainer ? contentContainer.animY : 0)
         };
         const state = {
             "kind": "launcher",
@@ -359,6 +430,7 @@ Item {
             "bodyRect": bodyRect,
             "animationOffset": animationOffset,
             "scale": 1,
+            "surfaceRadius": geom.surfaceRadius,
             "opacity": Theme.connectedSurfaceColor.a,
             "bodyX": bodyRect.x,
             "bodyY": bodyRect.y,
@@ -377,9 +449,6 @@ Item {
         _publishModalChromeState();
     }
 
-    property bool _animSyncQueued: false
-    property bool _bodySyncQueued: false
-
     function _queueFullSync() {
         if (!connected)
             return;
@@ -387,29 +456,11 @@ Item {
         if (!_syncTimer.running)
             _syncTimer.restart();
     }
-    function _queueAnimSync() {
-        _animSyncQueued = true;
-        if (!_syncTimer.running)
-            _syncTimer.restart();
-    }
-    function _queueBodySync() {
-        _bodySyncQueued = true;
-        if (!_syncTimer.running)
-            _syncTimer.restart();
-    }
     function _flushSync() {
-        const fullDirty = _fullSyncPending;
-        const animDirty = _animSyncQueued;
-        const bodyDirty = _bodySyncQueued;
+        if (!_fullSyncPending)
+            return;
         _fullSyncPending = false;
-        _animSyncQueued = false;
-        _bodySyncQueued = false;
-        if (fullDirty)
-            _syncModalChromeState();
-        if (animDirty)
-            _syncModalAnim();
-        if (bodyDirty)
-            _syncModalBody();
+        _syncModalChromeState();
     }
 
     function _syncModalAnim() {
@@ -423,7 +474,10 @@ Item {
     function _syncModalBody() {
         if (!frameOwnsConnectedChrome)
             return;
-        modalChrome.item?.updateBody(_connectedChromeX + fluidBody.x, _connectedChromeY + fluidBody.y, fluidBody.width, fluidBody.height);
+        const geom = root._activeModalBodyGeometry();
+        modalChrome.item?.updateBody(geom.x, geom.y, geom.width, geom.height, geom.surfaceRadius);
+        if (root._dockMorphActive)
+            modalChrome.item?.updateDockMorphProgress(root._dockMorphProgress);
     }
 
     function _releaseModalChrome() {
@@ -436,10 +490,10 @@ Item {
         _queueFullSync();
     }
 
-    function _queueBodySyncWhenConnected() {
+    function _syncModalBodyWhenConnected() {
         if (!connected)
             return;
-        _queueBodySync();
+        _syncModalBody();
     }
 
     onFrameOwnsConnectedChromeChanged: {
@@ -450,10 +504,10 @@ Item {
     onLauncherArcExtenderActiveChanged: _queueFullSyncWhenConnected()
     onResolvedConnectedBarSideChanged: _queueFullSyncWhenConnected()
     onSpotlightOpenChanged: _queueFullSyncWhenConnected()
-    onAlignedXChanged: _queueBodySyncWhenConnected()
-    onAlignedYChanged: _queueBodySyncWhenConnected()
-    onAlignedWidthChanged: _queueBodySyncWhenConnected()
-    onAlignedHeightChanged: _queueBodySyncWhenConnected()
+    onAlignedXChanged: _syncModalBodyWhenConnected()
+    onAlignedYChanged: _syncModalBodyWhenConnected()
+    onAlignedWidthChanged: _syncModalBodyWhenConnected()
+    onAlignedHeightChanged: _syncModalBodyWhenConnected()
     onFluidBodyChanged: {
         if (!connected)
             return;
@@ -572,6 +626,12 @@ Item {
 
         if (focusedScreen) {
             contentWindow.screen = focusedScreen;
+        }
+
+        if (!preserveFluid) {
+            _captureSameEdgeDock();
+            if (_dockMorphSnapshot !== null)
+                _fluidMotionActive = true;
         }
 
         if (!preserveFluid)
@@ -700,6 +760,7 @@ Item {
         // scene-graph + buffer allocation again (~200 ms on i915).
         // ModalManager closed above, input region is emptied separately.
         _fluidMotionActive = false;
+        _dockMorphSnapshot = null;
         _renderActive = false;
         if (unloadContentOnClose)
             launcherContentLoader.active = false;
@@ -725,7 +786,7 @@ Item {
 
     Timer {
         id: _edgeRetractGrace
-        interval: 150
+        interval: Timing.debounce
         repeat: false
         onTriggered: {
             if (root._edgeRetractEnabled && root._edgeArmed && !root._edgeBodyHover)
@@ -751,6 +812,12 @@ Item {
                 return;
             SessionData.setLauncherLastMode(mode);
         }
+    }
+
+    KeyboardFocusState {
+        id: keyboardFocusState
+        active: root.keyboardActive
+        windowItem: contentWindow.contentItem
     }
 
     HyprlandFocusGrab {
@@ -798,73 +865,14 @@ Item {
         contentWindow.screen = newScreen;
     }
 
-    Loader {
-        id: clickCatcher
-        active: !root.connected
-        sourceComponent: Item {
-            PanelWindow {
-                screen: contentWindow.screen
-                visible: (root.spotlightOpen || root.isClosing) && !root.useSingleWindow
-                color: "transparent"
-                updatesEnabled: false
-
-                WlrLayershell.namespace: "dms:spotlight:clickcatcher"
-                WlrLayershell.layer: root.effectiveLauncherLayer
-                WlrLayershell.exclusiveZone: -1
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-                anchors {
-                    top: true
-                    bottom: true
-                    left: true
-                    right: true
-                }
-
-                mask: Region {
-                    item: outsideClickMask
-
-                    Region {
-                        item: outsideClickHole
-                        intersection: Intersection.Subtract
-                    }
-                }
-
-                Item {
-                    id: outsideClickMask
-                    visible: false
-                    anchors.fill: parent
-                }
-
-                Rectangle {
-                    id: outsideClickHole
-                    visible: false
-                    color: "transparent"
-                    x: root.windowX
-                    y: root.windowY
-                    width: root.windowWidth
-                    height: root.windowHeight
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: root.spotlightOpen
-                    onClicked: root.attemptUserCancel()
-                }
-            }
-        }
-    }
-
     PanelWindow {
         id: contentWindow
         visible: false
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         onVisibleChanged: {
-            if (!visible) {
-                root._surfaceFrameReady = false;
-                if (!root.spotlight && !root.connected)
-                    prewarmSurfaceTimer.restart();
-            }
+            if (!visible && !root.spotlight && !root.connected)
+                prewarmSurfaceTimer.restart();
             if (!root.connected)
                 return;
             if (visible)
@@ -889,34 +897,20 @@ Item {
         WlrLayershell.namespace: "dms:spotlight"
         WlrLayershell.layer: root.effectiveLauncherLayer
         WlrLayershell.exclusiveZone: -1
-        WlrLayershell.keyboardFocus: KeyboardFocus.keyboardFocus(root.keyboardActive, null)
+        WlrLayershell.keyboardFocus: keyboardFocusState.focus
 
         anchors {
             left: true
             top: true
-            right: root.useSingleWindow
-            bottom: root.useSingleWindow || root.spotlight
+            right: true
+            bottom: true
         }
-
-        WlrLayershell.margins {
-            left: root.useSingleWindow ? 0 : root.windowX
-            top: root.useSingleWindow ? 0 : root.windowY
-            right: 0
-            bottom: 0
-        }
-
-        implicitWidth: root.useSingleWindow ? 0 : root.windowWidth
-        implicitHeight: root.useSingleWindow || root.spotlight ? 0 : root.windowHeight
 
         mask: surfaceChrome.item ? surfaceChrome.item.inputRegion : null
 
-        Connections {
-            target: surfaceChrome.Window.window
-            enabled: contentWindow.visible && !root._surfaceFrameReady
-
-            function onFrameSwapped() {
-                root._surfaceFrameReady = true;
-            }
+        SurfaceFrameGate {
+            id: frameGate
+            surfaceVisible: contentWindow.visible
         }
 
         Loader {
@@ -1132,9 +1126,9 @@ Item {
                 readonly property real scaleValue: root._fluidMotionActive ? 1 : Theme.effectScaleCollapsed + (1.0 - Theme.effectScaleCollapsed) * morph.value
 
                 onAnimXChanged: if (root.frameOwnsConnectedChrome)
-                    root._queueAnimSync()
+                    root._syncModalAnim()
                 onAnimYChanged: if (root.frameOwnsConnectedChrome)
-                    root._queueAnimSync()
+                    root._syncModalAnim()
 
                 Item {
                     id: directionalClipMask
@@ -1200,7 +1194,7 @@ Item {
 
                             readonly property real publishedOpacity: opacity
 
-                            opacity: root.connectedFluidMotion ? 1 : (root._fluidMotionActive ? FluidGeometry.chromeOpacity(morph.value) : ((Theme.isDirectionalEffect && !Theme.isConnectedEffect) ? 1 : (root.launcherMotionVisible ? 1 : 0)))
+                            opacity: root._dockMorphActive ? FluidGeometry.expandedOpacity(root._dockMorphProgress) : (root.connectedFluidMotion ? 1 : (root._fluidMotionActive ? FluidGeometry.chromeOpacity(morph.value) : ((Theme.isDirectionalEffect && !Theme.isConnectedEffect) ? 1 : (root.launcherMotionVisible ? 1 : 0))))
                             visible: root._renderActive
                             scale: contentContainer.scaleValue
                             x: Theme.snap(contentContainer.animX + (parent.width - width) * (1 - contentContainer.scaleValue) * 0.5, root.dpr)
@@ -1210,8 +1204,8 @@ Item {
                                 enabled: root.animationsEnabled && !root._fluidMotionActive && (!Theme.isDirectionalEffect || Theme.isConnectedEffect)
                                 NumberAnimation {
                                     easing.type: Easing.BezierSpline
-                                    duration: Math.round(Theme.variantDuration(root.launcherAnimationDuration, root.launcherMotionVisible) * Theme.variantOpacityDurationScale)
-                                    easing.bezierCurve: root.launcherMotionVisible ? root.launcherEnterCurve : root.launcherExitCurve
+                                    duration: root.launcherAnimationDuration
+                                    easing.bezierCurve: root.launcherAnimationCurve
                                     onRunningChanged: if (!running && !root.launcherMotionVisible)
                                         root._renderActive = false
                                 }
@@ -1254,35 +1248,6 @@ Item {
             // [patch lokal] animasi buka launcher
             readonly property int openDuration: root.spotlight ? root._openDuration : Math.max(Theme.modalAnimationDuration, 210)
             readonly property int closeDuration: root.spotlight ? root._closeDuration : Math.max(Theme.modalAnimationDuration, 170)
-            readonly property list<real> enterCurve: root.spotlight ? [0.0, 0.0, 0.2, 1.0, 1.0, 1.0] : [0.25, 0.72, 0.35, 1.0, 1.0, 1.0]
-            readonly property list<real> exitCurve: root.spotlight ? [0.4, 0.0, 1.0, 1.0, 1.0, 1.0] : Theme.expressiveCurves.emphasized
-
-            function kickBlurCommit() {
-                if (typeof contentWindow.update === "function")
-                    contentWindow.update();
-            }
-
-            readonly property real rootAlignedX: root.alignedX
-            readonly property real rootAlignedY: root.alignedY
-            readonly property real rootAlignedWidth: root.alignedWidth
-            readonly property real rootAlignedHeight: root.alignedHeight
-            readonly property bool rootContentVisible: root.contentVisible
-
-            function kickBlurCommitUnlessSpotlight() {
-                if (root.spotlight)
-                    return;
-                // In fullscreen mode, keep the blur region at full size to avoid
-                // recomputing the SDF blur every frame during open/close animations.
-                if (root.modalWidth >= root.screenWidth)
-                    return;
-                kickBlurCommit();
-            }
-
-            onRootAlignedXChanged: kickBlurCommitUnlessSpotlight()
-            onRootAlignedYChanged: kickBlurCommitUnlessSpotlight()
-            onRootAlignedWidthChanged: kickBlurCommitUnlessSpotlight()
-            onRootAlignedHeightChanged: kickBlurCommitUnlessSpotlight()
-            onRootContentVisibleChanged: if (!root.spotlight) kickBlurCommit()
 
             WindowBlur {
                 targetWindow: contentWindow
@@ -1305,19 +1270,15 @@ Item {
                 item: (root.spotlightOpen || root.isClosing || root.contentVisible) ? launcherInputMask : null
             }
 
-            Rectangle {
+            Item {
                 id: launcherInputMask
                 visible: false
-                color: "transparent"
-                x: root.useSingleWindow ? 0 : modalContainer.x
-                y: root.useSingleWindow ? 0 : modalContainer.y + modalContainer.slideOffset
-                width: root.useSingleWindow ? contentWindow.width : modalContainer.width
-                height: root.useSingleWindow ? contentWindow.height : (root.spotlight ? root._contentImplicitH : modalContainer.height)
+                anchors.fill: parent
             }
 
             MouseArea {
                 anchors.fill: parent
-                enabled: root.useSingleWindow && root.spotlightOpen
+                enabled: root.spotlightOpen
                 z: -2
                 onClicked: root.attemptUserCancel()
             }
@@ -1334,21 +1295,19 @@ Item {
                     NumberAnimation {
                         easing.type: Easing.BezierSpline
                         duration: root.contentVisible ? chrome.openDuration : chrome.closeDuration
-                        easing.bezierCurve: root.contentVisible ? chrome.enterCurve : chrome.exitCurve
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
                     }
                 }
             }
 
             Item {
                 id: modalContainer
-                x: root.useSingleWindow ? root.alignedX : root.contentX
-                y: root.useSingleWindow ? root.alignedY : root.contentY
+                x: root.alignedX
+                y: root.alignedY
                 width: root.alignedWidth
                 height: root.alignedHeight
                 visible: root._renderActive
                 z: 0
-                onOpacityChanged: chrome.kickBlurCommitUnlessSpotlight()
-                onPublishedScaleChanged: chrome.kickBlurCommitUnlessSpotlight()
 
                 MouseArea {
                     anchors.fill: parent
@@ -1405,7 +1364,7 @@ Item {
                 }
 
                 property real slideOffset: root._fluidMotionActive ? 0 : (root.floatingMotionVisible ? 0 : -root._animHeadroom)
-                property real publishedScale: root._fluidMotionActive || root.spotlight ? 1 : 0.94 + 0.06 * morph.value
+                property real publishedScale: root._fluidMotionActive || root.spotlight ? 1 : root._floatingScaleCollapsed + (1 - root._floatingScaleCollapsed) * morph.value
                 scale: publishedScale
                 opacity: root._fluidMotionActive ? FluidGeometry.chromeOpacity(morph.value) : (root.floatingMotionVisible ? 1 : 0)
 
@@ -1416,7 +1375,7 @@ Item {
                     NumberAnimation {
                         easing.type: Easing.BezierSpline
                         duration: root.contentVisible ? chrome.openDuration : chrome.closeDuration
-                        easing.bezierCurve: root.contentVisible ? chrome.enterCurve : chrome.exitCurve
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
                         onRunningChanged: if (!running && !root.contentVisible)
                             root._renderActive = false
                     }
@@ -1427,7 +1386,7 @@ Item {
                     NumberAnimation {
                         duration: root._motionDuration
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: root.contentVisible ? [0.2, 0.0, 0.0, 1.0, 1.0, 1.0] : [0.4, 0.0, 1.0, 1.0, 1.0, 1.0]
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
                     }
                 }
 

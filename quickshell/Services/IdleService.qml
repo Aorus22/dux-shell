@@ -53,6 +53,7 @@ Singleton {
     }
 
     signal lockRequested
+    signal interactiveLockRequested
     signal fadeToLockRequested
     signal cancelFadeToLock
     signal dismissFadeToLock
@@ -64,10 +65,21 @@ Singleton {
 
     property var lockComponent: null
     property bool monitorsOff: false
+    // A restarted shell inherits outputs its previous instance powered off.
+    property bool monitorPowerUnconfirmed: true
     property bool isShellLocked: false
     property bool isSessionLockSecure: false
     property bool lockPowerOffRequested: false
     property bool sleepBlocked: false
+    property var _knownScreens: []
+    property bool _hotplugPowerOffSent: false
+    property int _hotplugBounces: 0
+    readonly property int maxHotplugBounces: 2
+
+    onMonitorsOffChanged: {
+        _hotplugPowerOffSent = false;
+        _hotplugBounces = 0;
+    }
 
     function _updateSleepBlocked(blockInhibited) {
         if (typeof blockInhibited === "string")
@@ -77,6 +89,27 @@ Singleton {
     function reapplyDpmsIfNeeded() {
         if (monitorsOff)
             CompositorService.powerOffMonitors();
+    }
+
+    // A dock can drop its outputs again on every power off, so the resend stops after a few such bounces (#4685).
+    function _powerOffReconnectedOutputs() {
+        const screens = ShellLayout.realScreens;
+        const connected = screens.some(screen => !_knownScreens.includes(screen));
+        const disconnected = _knownScreens.some(screen => !screens.includes(screen));
+        _knownScreens = screens;
+        if (!monitorsOff)
+            return;
+        if (disconnected && _hotplugPowerOffSent) {
+            _hotplugPowerOffSent = false;
+            _hotplugBounces++;
+            if (_hotplugBounces === maxHotplugBounces)
+                log.warn("Outputs keep disconnecting after power off, leaving reconnected outputs on");
+        }
+        if (!connected || _hotplugBounces >= maxHotplugBounces)
+            return;
+        _hotplugPowerOffSent = true;
+        log.info("Output connected while monitors are off, powering off again");
+        CompositorService.powerOffMonitors();
     }
 
     IdleMonitor {
@@ -159,12 +192,11 @@ Singleton {
         id: wakeMonitor
         timeout: 1
         respectInhibitors: false
-        enabled: root.enabled && root.monitorsOff
+        enabled: root.enabled && (root.monitorsOff || root.monitorPowerUnconfirmed)
         onIsIdleChanged: {
-            if (!enabled)
+            if (!enabled || isIdle)
                 return;
-            if (!isIdle && root.monitorsOff)
-                root.requestMonitorOn();
+            root.requestMonitorOn();
         }
     }
 
@@ -173,6 +205,14 @@ Singleton {
 
         function onIdleInhibitedChanged() {
             root._rearmIdleMonitors();
+        }
+    }
+
+    Connections {
+        target: ShellLayout
+
+        function onRealScreensChanged() {
+            root._powerOffReconnectedOutputs();
         }
     }
 
@@ -200,6 +240,7 @@ Singleton {
         }
 
         function onRequestMonitorOn() {
+            monitorPowerUnconfirmed = false;
             monitorsOff = false;
             CompositorService.powerOnMonitors();
         }
@@ -227,5 +268,8 @@ Singleton {
         requestSuspend();
     }
 
-    Component.onCompleted: _applyMonitorEnableds()
+    Component.onCompleted: {
+        _knownScreens = ShellLayout.realScreens;
+        _applyMonitorEnableds();
+    }
 }

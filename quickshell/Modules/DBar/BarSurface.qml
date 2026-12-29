@@ -12,6 +12,10 @@ Item {
     required property var barWindow
     required property var axis
     required property var barConfig
+    property bool paintedElsewhere: false
+    property bool wingsPaintedElsewhere: false
+    // How far a connected popout has emerged; the chrome casts the joined shadow instead.
+    property real shadowFade: 0
 
     readonly property bool frameShapesBar: FrameTransitionState.effectiveFrameEnabled && barWindow.usesFrameBarChrome
     readonly property bool gothEnabled: (barConfig?.gothCornersEnabled ?? false) && !(barWindow.flattenForMaximizedWindow && barWindow.hasMaximizedToplevel)
@@ -40,7 +44,7 @@ Item {
     readonly property real crossWing: alongWings ? 0 : wing
     readonly property real rt: {
         if (frameShapesBar)
-            return SettingsData.frameRounding;
+            return Theme.frameRadius;
         if (barConfig?.squareCorners ?? false)
             return 0;
         if (barWindow.flattenForMaximizedWindow && barWindow.hasMaximizedToplevel)
@@ -48,8 +52,13 @@ Item {
         return DesignSystem.material ? Theme.windowRadius : DesignSystem.windowRadius;
     }
     readonly property bool motionRunning: motion.running
+    readonly property rect chromeRect: Qt.rect(x + body.x, y + body.y, body.width, body.height)
+    readonly property real nearRadius: isBottom || isRight ? body.bottomRightRadius : body.topLeftRadius
+    readonly property real farRadius: isBottom || isRight ? body.topLeftRadius : body.bottomRightRadius
     readonly property alias leadingWing: leadingWing
     readonly property alias trailingWing: trailingWing
+    readonly property real borderWidth: border.active ? border.thickness : 0
+    readonly property color borderColor: border.effectiveStrokeColor
 
     readonly property bool hasPerBarOverride: (barConfig?.shadowIntensity ?? 0) > 0
     readonly property var elevLevel: BarMetrics.elevationLevel
@@ -147,7 +156,8 @@ Item {
     }
 
     function applyTarget() {
-        if (width <= 0 || height <= 0 || !visible) {
+        // The window is sized by the compositor after it maps: its first real size has nothing to grow from.
+        if (width <= 0 || height <= 0 || !visible || motion.currentWidth <= 0 || motion.currentHeight <= 0) {
             motion.snapTo(shapeTarget);
             return;
         }
@@ -160,8 +170,8 @@ Item {
     VectorSpringMotion {
         id: motion
 
-        readonly property var preset: Theme.springPreset("default", Theme.shortDuration)
-        reducedMotion: Theme.springMotionDisabled || SettingsData.reduceMotion
+        readonly property var preset: Theme.springPreset("fastSpatial")
+        reducedMotion: Theme.reduceMotion
         stiffness: preset.stiffness
         damping: preset.damping
         mass: preset.mass
@@ -195,6 +205,7 @@ Item {
 
     ElevationShadow {
         visible: root.shadowEnabled && root.width > 0 && root.height > 0
+        opacity: 1 - root.shadowFade
         x: body.x
         y: body.y
         width: body.width
@@ -220,6 +231,7 @@ Item {
         x: Math.max(0, root.axis.isVertical ? motion.currentOffsetCross : (root.alongWings ? motion.currentOffsetAlong : 0))
         y: Math.max(0, root.axis.isVertical ? (root.alongWings ? motion.currentOffsetAlong : 0) : motion.currentOffsetCross)
         color: root.barWindow._bgColor
+        visible: !root.paintedElsewhere
     }
 
     GothCorner {
@@ -228,7 +240,8 @@ Item {
         radiusX: root.axis.isVertical ? root.wingCross : radius
         radiusY: root.axis.isVertical ? radius : root.wingCross
         color: root.barWindow._bgColor
-        visible: root.gothEnabled && radius > 0 && root.startCover <= 0
+        readonly property bool shaped: root.gothEnabled && radius > 0 && root.startCover <= 0
+        visible: shaped && !root.wingsPaintedElsewhere
         x: root.alongWings ? (root.axis.isVertical && root.isRight ? root.width - width : 0) : (root.isLeft ? body.width : 0)
         y: root.alongWings ? (!root.axis.isVertical && root.isBottom ? root.height - height : 0) : (root.isTop ? body.height : 0)
         corner: root.alongWings ? root.alongWingCorner(true) : root.isTop ? "bottomRight" : root.isBottom ? "topRight" : root.isLeft ? "bottomRight" : "bottomLeft"
@@ -240,7 +253,8 @@ Item {
         radiusX: root.axis.isVertical ? root.wingCross : radius
         radiusY: root.axis.isVertical ? radius : root.wingCross
         color: root.barWindow._bgColor
-        visible: root.gothEnabled && radius > 0 && root.endCover <= 0
+        readonly property bool shaped: root.gothEnabled && radius > 0 && root.endCover <= 0
+        visible: shaped && !root.wingsPaintedElsewhere
         x: root.axis.isVertical ? (root.alongWings ? (root.isRight ? root.width - width : 0) : (root.isLeft ? body.width : 0)) : root.width - width
         y: root.axis.isVertical ? root.height - height : (root.alongWings ? (root.isBottom ? root.height - height : 0) : (root.isTop ? body.height : 0))
         corner: root.alongWings ? root.alongWingCorner(false) : root.isTop ? "bottomLeft" : root.isBottom ? "topLeft" : root.isLeft ? "topRight" : "topLeft"
@@ -285,13 +299,14 @@ Item {
         })
         z: 100
         anchors.fill: parent
+        visible: !root.paintedElsewhere
         active: userBorder || styleBorder
         sourceComponent: Shape {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 fillColor: "transparent"
-                strokeColor: border.effectiveStrokeColor
+                strokeColor: root.borderColor
                 strokeWidth: border.thickness
                 joinStyle: ShapePath.RoundJoin
                 capStyle: ShapePath.FlatCap

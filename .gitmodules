@@ -2,3 +2,7 @@
 	path = dux-qml-common
 	url = https://github.com/Aorus22/dux-qml-common.git
 	branch = my-fork
+[submodule "dux-qt-runtime"]
+	path = dux-qt-runtime
+	url = https://github.com/duxlabs-dev/dux-qt-runtime.git
+	branch = master

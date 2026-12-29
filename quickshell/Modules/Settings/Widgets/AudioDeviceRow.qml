@@ -32,6 +32,12 @@ SettingsRow {
         return I18n.tr("Virtual", "audio device type, a software device such as a loopback");
     }
 
+    function formatBalance(value) {
+        if (value === 0)
+            return I18n.tr("Center");
+        return (value < 0 ? I18n.tr("Left") : I18n.tr("Right")) + " " + Math.abs(value) + "%";
+    }
+
     signal selectRequested
     signal detailsRequested
     signal renameRequested
@@ -119,6 +125,36 @@ SettingsRow {
                     volume: SessionData.deviceMaxVolumes[root.nodeName] ?? 100
                     accessibleName: I18n.tr("Max volume")
                     onVolumeMoved: newValue => SessionData.setDeviceMaxVolume(root.nodeName, newValue)
+                }
+            }
+
+            Item {
+                visible: !root.isInput && AudioService.supportsBalance(root.deviceNode)
+                width: parent.width
+                height: balance.height
+
+                StyledText {
+                    anchors.left: parent.left
+                    anchors.right: balance.left
+                    anchors.rightMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Balance", "Audio settings: channel balance slider")
+                    font.pixelSize: Theme.fontSizeMedium
+                    color: SettingsMetrics.contentTextColor
+                    horizontalAlignment: Text.AlignLeft
+                }
+
+                InlineVolumeSlider {
+                    id: balance
+                    anchors.right: parent.right
+                    sliderWidth: maxVolume.sliderWidth
+                    minimum: -100
+                    maximum: 100
+                    step: 5
+                    volume: SessionData.deviceBalances[root.nodeName] ?? 0
+                    valueText: root.formatBalance(shownValue)
+                    accessibleName: I18n.tr("Balance", "Audio settings: channel balance slider")
+                    onVolumeMoved: newValue => AudioService.setDeviceBalance(root.deviceNode, newValue)
                 }
             }
 

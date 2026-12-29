@@ -193,8 +193,7 @@ Singleton {
             data.configurations = (data.configurations || []).concat(migrated);
             writeMonitorsJson(data, success => {
                 if (success) {
-                    SettingsData.displayProfiles = {};
-                    SettingsData.saveSettings();
+                    SettingsData.set("displayProfiles", {});
                     log.info("Migrated", migrated.length, "of", tasks.length, "legacy profiles");
                 } else {
                     log.warn("Failed to write migrated monitors.json");
@@ -495,6 +494,12 @@ Singleton {
         readMonitorsJson(data => {
             const validated = {};
             let dirty = false;
+            const noEdid = CompositorService.isNiri && SettingsData.displayNameMode === "model" ? OutputModel.soleOutputWithoutEdid(outputs) : "";
+            const niriSettings = Object.assign({}, SessionData.niriOutputSettings);
+            if (OutputModel.migrateNoEdidKey(niriSettings, noEdid)) {
+                SessionData.niriOutputSettings = niriSettings;
+                SessionData.saveSettings();
+            }
             for (const entry of (data.configurations || [])) {
                 const fp = configFingerprint(entry);
                 if (!fp)
@@ -504,6 +509,8 @@ Singleton {
                     dirty = true;
                 }
                 if (CompositorService.isHyprland && OutputModel.migrateHyprlandProfileKeys(entry, outputs, SettingsData.displayNameMode))
+                    dirty = true;
+                if (OutputModel.migrateNoEdidKey(entry.outputs, noEdid))
                     dirty = true;
                 if (ensureEnabledOutput(entry))
                     dirty = true;
@@ -634,13 +641,13 @@ Singleton {
 
     Timer {
         id: manualActivationTimer
-        interval: 2000
+        interval: Timing.hold
         onTriggered: root.manualActivation = false
     }
 
     Timer {
         id: autoSelectDebounceTimer
-        interval: 400
+        interval: Timing.debounceSlow
         onTriggered: {
             if (root.hasPendingChanges)
                 return;
@@ -809,8 +816,8 @@ Singleton {
         if (hasPendingChanges)
             clearPendingChanges();
         currentOutputSet = newOutputSet;
-        // startup validates before the socket delivers outputs, so legacy hyprland keys can only migrate here
-        if (profilesReady && CompositorService.isHyprland)
+        // startup validates before the socket delivers outputs, so legacy keys can only migrate here
+        if (profilesReady && (CompositorService.isHyprland || (CompositorService.isNiri && OutputModel.soleOutputWithoutEdid(outputs))))
             validateProfiles();
         autoSelectDebounceTimer.restart();
     }
@@ -835,6 +842,9 @@ Singleton {
     Connections {
         target: CompositorService
         function onCompositorChanged() {
+            // niri keys some outputs differently, and detection can finish after they arrived
+            if (CompositorService.isNiri)
+                root.outputs = root.buildOutputsMap();
             root.include.check();
             root.publishActiveProfileModes();
         }
@@ -887,6 +897,7 @@ Singleton {
                 syncNiriVrrFromConfig(parsed);
                 syncNiriDisabledFromConfig(parsed);
                 syncNiriMaxBpcFromConfig(parsed);
+                syncNiriDrmLeaseFromConfig(parsed);
             }
         });
     }
@@ -943,6 +954,15 @@ Singleton {
         }
     }
 
+    function syncNiriDrmLeaseFromConfig(parsedOutputs) {
+        for (const outputName in parsedOutputs) {
+            const fromConfig = parsedOutputs[outputName].drm_lease ?? false;
+            if (SessionData.getNiriOutputSetting(outputName, "drmLease", false) === fromConfig)
+                continue;
+            SessionData.setNiriOutputSetting(outputName, "drmLease", fromConfig || undefined);
+        }
+    }
+
     function syncHyprlandDisabledFromConfig(parsedOutputs) {
         const current = JSON.parse(JSON.stringify(SessionData.hyprlandOutputSettings));
         let changed = false;
@@ -978,7 +998,7 @@ Singleton {
     }
 
     function filterDisconnectedOnly(parsedOutputs) {
-        return OutputModel.filterDisconnectedOnly(parsedOutputs, outputs, SettingsData.displayNameMode, CompositorService.compositor);
+        return OutputModel.filterDisconnectedOnly(parsedOutputs, outputs, CompositorService.compositor);
     }
 
     function parseOutputsConfig(content) {
@@ -1036,7 +1056,7 @@ Singleton {
                 "hardware": OutputModel.hyprlandHardware(live.lastIpcObject)
             };
         }
-        return OutputModel.outputsFromWlr(wlrOutputs, liveMonitors);
+        return OutputModel.outputsFromWlr(wlrOutputs, liveMonitors, CompositorService.compositor);
     }
 
     function backendFetchOutputs() {
@@ -1319,6 +1339,11 @@ Singleton {
         return SessionData.getNiriOutputSetting(identifier, key, defaultValue);
     }
 
+    // niri 26.04 never gets drm-lease written, so the output stays a normal display
+    function isNiriOutputLeased(output, outputName) {
+        return NiriService.supports("output-drm-lease") && getNiriSetting(output, outputName, "drmLease", false);
+    }
+
     function setNiriSetting(output, outputName, key, value) {
         if (!CompositorService.isNiri)
             return;
@@ -1440,6 +1465,17 @@ Singleton {
         return pending !== undefined ? pending : originalValue;
     }
 
+    // niri keeps non-desktop heads (VR headsets) off on its own; only a head DMS turned off comes back when re-enabled
+    function niriOutputShowsDesktop(name) {
+        const output = outputs[name];
+        if (getNiriSetting(output, name, "disabled", false) || isNiriOutputLeased(output, name))
+            return false;
+        if (output.enabled !== false)
+            return true;
+        const id = getNiriOutputIdentifier(output, name);
+        return SessionData.getNiriOutputSetting(id, "disabled", false) || (NiriService.supports("output-drm-lease") && SessionData.getNiriOutputSetting(id, "drmLease", false));
+    }
+
     // Prevents disabling all outputs and prevents disabling the only output
     // in a single-display configuration.
     function canDisableOutput() {
@@ -1450,7 +1486,8 @@ Singleton {
             return false;
         let enabledCount = 0;
         for (const name in outputs) {
-            if (!isOutputDisabled(name))
+            const disabled = CompositorService.isNiri ? !niriOutputShowsDesktop(name) : isOutputDisabled(name);
+            if (!disabled)
                 enabledCount++;
         }
         return enabledCount >= 2;
@@ -1469,8 +1506,7 @@ Singleton {
     function restoreDisplayNameMode() {
         if (originalDisplayNameMode === "")
             return;
-        SettingsData.displayNameMode = originalDisplayNameMode;
-        SettingsData.saveSettings();
+        SettingsData.set("displayNameMode", originalDisplayNameMode);
     }
 
     function discardChanges() {
@@ -1517,6 +1553,8 @@ Singleton {
                 changeDescriptions.push(outputId + ": " + I18n.tr("VRR On-Demand") + " → " + (changes.vrrOnDemand ? I18n.tr("Enabled") : I18n.tr("Disabled")));
             if (changes.focusAtStartup !== undefined)
                 changeDescriptions.push(outputId + ": " + I18n.tr("Focus at startup") + " → " + (changes.focusAtStartup ? I18n.tr("Yes") : I18n.tr("No")));
+            if (changes.drmLease !== undefined)
+                changeDescriptions.push(outputId + ": " + I18n.tr("VR headset (DRM lease)", "niri output toggle, offer the connector for DRM leasing") + " → " + (changes.drmLease ? I18n.tr("Yes") : I18n.tr("No")));
             if (changes.hotCorners !== undefined)
                 changeDescriptions.push(outputId + ": " + I18n.tr("Hot corners") + " → " + I18n.tr("Modified"));
             if (changes.layout !== undefined)
@@ -1804,7 +1842,7 @@ Singleton {
         if (CompositorService.isHyprland)
             return getHyprlandSetting(outputs[outputName], outputName, "disabled", false);
         if (CompositorService.isNiri)
-            return getNiriSetting(outputs[outputName], outputName, "disabled", false);
+            return getNiriSetting(outputs[outputName], outputName, "disabled", false) || isNiriOutputLeased(outputs[outputName], outputName);
         const pendingDisabled = getPendingValue(outputName, "disabled");
         if (pendingDisabled !== undefined)
             return pendingDisabled;

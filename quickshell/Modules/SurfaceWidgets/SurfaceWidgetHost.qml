@@ -1,6 +1,5 @@
 import "../DBar/WidgetModel.js" as WidgetModel
 import QtQuick
-import QtQml.Models
 import qs.Services
 import qs.Common
 
@@ -12,6 +11,7 @@ Loader {
     property var overflowSurface: null
     property bool live: true
     property real allottedPrimarySize: 0
+    property real drawnPrimarySize: 0
     property string instanceId: widgetData?.id ?? widgetId
     readonly property string registrationId: (surfaceContext?.kind ?? "bar") + ":" + (surfaceContext?.configId ?? barConfig?.id ?? "") + ":" + section + ":" + instanceId
     property int occurrenceOrder: 0
@@ -60,11 +60,13 @@ Loader {
 
     readonly property bool orientationMatches: (axis?.isVertical ?? false) === isInColumn
 
-    readonly property bool widgetEnabled: widgetData?.enabled !== false
+    property bool revealDisabled: false
+    property bool editingBar: false
+    readonly property bool widgetEnabled: revealDisabled || widgetData?.enabled !== false
     readonly property bool loadedOnDemand: BarWidgetService.onDemandWidgetIds.includes(widgetId)
     readonly property string componentKey: widgetId === "music" && SettingsData.widgetOption("music", widgetData, "mediaStyle") === "activity" ? "music:activity" : widgetId
 
-    active: (widgetEnabled || loadedOnDemand) && orientationMatches && getWidgetVisible(widgetId) && (widgetId !== "music" || MprisController.activePlayer !== null)
+    active: (widgetEnabled || loadedOnDemand) && orientationMatches && getWidgetVisible(widgetId) && (componentKey !== "music:activity" || MprisController.activePlayer !== null || editingBar)
     sourceComponent: getWidgetComponent(componentKey, components)
 
     signal contentItemReady(var item)
@@ -79,22 +81,44 @@ Loader {
 
     Binding {
         target: root.item
-        when: root.item && !root.widgetEnabled
+        when: root.item && (!root.widgetEnabled || root.dropsItem)
         property: "visible"
         value: false
+        // Most hidden widgets have no visible binding, only the default true, to restore.
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
+    // A widget sets surfaceHidden to leave its surface. The bar slides it out (SectionEntry); other hosts drop it at once.
+    property bool animatesHidden: false
+    readonly property bool dropsItem: !animatesHidden && root.item?.surfaceHidden === true
+
+    Binding {
+        target: root.item
+        when: root.dropsItem
+        property: "width"
+        value: 0
         restoreMode: Binding.RestoreBinding
     }
 
-    Instantiator {
-        model: ["parentScreen", "section", "widgetThickness", "barThickness", "barSpacing", "barConfig", "blurBarWindow", "axis", "widgetData", "isFirst", "isLast", "sectionSpacing", "sectionAvailablePrimarySize", "isLeftBarEdge", "isRightBarEdge", "isTopBarEdge", "isBottomBarEdge", "crossEdgeExtension", "segmentRole", "surfaceContext", "hostContext", "allottedPrimarySize"]
-        delegate: Binding {
-            required property string modelData
-            target: root.item
-            when: root.item && modelData in root.item
-            property: modelData
-            value: root[modelData]
-            restoreMode: Binding.RestoreNone
-        }
+    Binding {
+        target: root.item
+        when: root.dropsItem
+        property: "height"
+        value: 0
+        restoreMode: Binding.RestoreBinding
+    }
+
+    readonly property var forwardedProperties: ["parentScreen", "section", "widgetThickness", "barThickness", "barSpacing", "barConfig", "blurBarWindow", "axis", "widgetData", "isFirst", "isLast", "sectionSpacing", "sectionAvailablePrimarySize", "isLeftBarEdge", "isRightBarEdge", "isTopBarEdge", "isBottomBarEdge", "crossEdgeExtension", "segmentRole", "surfaceContext", "hostContext", "allottedPrimarySize", "drawnPrimarySize", "editingBar"]
+
+    function forwardProperty(name) {
+        if (!item || !(name in item))
+            return;
+        item[name] = root[name];
+    }
+
+    function forwardProperties() {
+        for (const name of forwardedProperties)
+            forwardProperty(name);
     }
 
     Binding {
@@ -149,11 +173,42 @@ Loader {
         unregisterWidget();
     }
 
-    onParentScreenChanged: registerWidgetIfEligible()
+    onParentScreenChanged: {
+        forwardProperty("parentScreen");
+        registerWidgetIfEligible();
+    }
+    onSectionChanged: forwardProperty("section")
+    onWidgetThicknessChanged: forwardProperty("widgetThickness")
+    onBarThicknessChanged: forwardProperty("barThickness")
+    onBarSpacingChanged: forwardProperty("barSpacing")
+    onBarConfigChanged: forwardProperty("barConfig")
+    onBlurBarWindowChanged: forwardProperty("blurBarWindow")
+    onAxisChanged: forwardProperty("axis")
+    onWidgetDataChanged: forwardProperty("widgetData")
+    onIsFirstChanged: forwardProperty("isFirst")
+    onIsLastChanged: forwardProperty("isLast")
+    onSectionSpacingChanged: forwardProperty("sectionSpacing")
+    onSectionAvailablePrimarySizeChanged: forwardProperty("sectionAvailablePrimarySize")
+    onIsLeftBarEdgeChanged: forwardProperty("isLeftBarEdge")
+    onIsRightBarEdgeChanged: forwardProperty("isRightBarEdge")
+    onIsTopBarEdgeChanged: forwardProperty("isTopBarEdge")
+    onIsBottomBarEdgeChanged: forwardProperty("isBottomBarEdge")
+    onCrossEdgeExtensionChanged: forwardProperty("crossEdgeExtension")
+    onSegmentRoleChanged: forwardProperty("segmentRole")
+    onSurfaceContextChanged: {
+        forwardProperty("surfaceContext");
+        registerWidgetIfEligible();
+    }
+    onHostContextChanged: forwardProperty("hostContext")
+    onAllottedPrimarySizeChanged: forwardProperty("allottedPrimarySize")
+    onDrawnPrimarySizeChanged: forwardProperty("drawnPrimarySize")
+    onEditingBarChanged: forwardProperty("editingBar")
     onRegistrationIdChanged: registerWidgetIfEligible()
-    onSurfaceContextChanged: registerWidgetIfEligible()
     onWidgetIdChanged: registerWidgetIfEligible()
-    onItemChanged: registerWidgetIfEligible()
+    onItemChanged: {
+        forwardProperties();
+        registerWidgetIfEligible();
+    }
 
     function registerWidgetIfEligible() {
         unregisterWidget();

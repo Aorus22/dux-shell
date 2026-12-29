@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Common
+import qs.DCommon.Design
 import qs.Services
 import "../Common/BlurStrength.js" as BlurStrength
 
@@ -45,6 +46,9 @@ Singleton {
         }
     }
     readonly property int borderWidth: (SettingsData.blurBorderEnabled ?? false) ? 1 : 0
+    // A floating surface with no cards inside is its own card, so it takes the layer outline when the surface border is off.
+    readonly property color standaloneBorderColor: borderWidth > 0 ? borderColor : Theme.outlineMedium
+    readonly property int standaloneBorderWidth: borderWidth > 0 ? borderWidth : (DesignSystem.material ? Theme.layerOutlineWidth : 0)
 
     function hoverColor(baseColor, hoverAlpha) {
         if (!enabled)

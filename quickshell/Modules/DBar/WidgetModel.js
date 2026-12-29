@@ -29,11 +29,7 @@ var componentNames = {
     "systemTray": "systemTrayComponent",
     "privacyIndicator": "privacyIndicatorComponent",
     "clipboard": "clipboardComponent",
-    "cpuUsage": "cpuUsageComponent",
-    "memUsage": "memUsageComponent",
-    "diskUsage": "diskUsageComponent",
-    "cpuTemp": "cpuTempComponent",
-    "gpuTemp": "gpuTempComponent",
+    "sysmon": "sysmonComponent",
     "notificationButton": "notificationButtonComponent",
     "battery": "batteryComponent",
     "controlCenterButton": "controlCenterButtonComponent",
@@ -41,8 +37,8 @@ var componentNames = {
     "idleInhibitor": "idleInhibitorComponent",
     "spacer": "spacerComponent",
     "separator": "separatorComponent",
-    "network_speed_monitor": "networkComponent",
     "keyboard_layout_name": "keyboardLayoutNameComponent",
+    "input_method_name": "inputMethodNameComponent",
     "vpn": "vpnComponent",
     "notepadButton": "notepadButtonComponent",
     "colorPicker": "colorPickerComponent",
@@ -63,5 +59,5 @@ function builtinComponents(components) {
 }
 
 function needsSystemMonitor(id) {
-    return id === "cpuUsage" || id === "memUsage" || id === "cpuTemp" || id === "gpuTemp" || id === "network_speed_monitor";
+    return id === "sysmon";
 }

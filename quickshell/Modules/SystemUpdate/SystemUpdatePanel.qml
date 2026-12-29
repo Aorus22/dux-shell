@@ -68,6 +68,7 @@ FocusScope {
         }
         const opts = {
             includeFlatpak: SettingsData.updaterIncludeFlatpak,
+            includeHomebrew: SettingsData.updaterIncludeHomebrew,
             includeAUR: SettingsData.updaterAllowAUR,
             terminal: SessionData.terminalOverride
         };
@@ -133,7 +134,7 @@ FocusScope {
                     text: {
                         const kinds = [];
                         for (const backend of SystemUpdateService.backends || []) {
-                            const label = backend.repo === "flatpak" ? "Flatpak" : I18n.tr("System");
+                            const label = backend.repo === "flatpak" ? "Flatpak" : backend.repo === "homebrew" ? "Homebrew" : I18n.tr("System");
                             if (!kinds.includes(label))
                                 kinds.push(label);
                         }
@@ -154,7 +155,7 @@ FocusScope {
                 buttonSize: Theme.buttonHeightXS
                 iconSize: Theme.iconSizeSmall
                 iconColor: DesignSystem.material ? Theme.surfaceText : DesignSystem.textColor
-                backgroundColor: DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.controlFill)
+                backgroundColor: DesignSystem.material ? Theme.foregroundColor(Theme.hostChipSurface) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.controlFill)
                 busy: SystemUpdateService.isChecking
                 enabled: !busy && !SystemUpdateService.isUpgrading
                 onClicked: SystemUpdateService.checkForUpdates()
@@ -342,12 +343,24 @@ FocusScope {
             }
         }
 
+        StyledText {
+            Layout.fillWidth: true
+            visible: updaterPanel.showPackages && text !== ""
+            text: SystemUpdateService.removalNotice
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.warning
+            horizontalAlignment: Text.AlignLeft
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 4
+            elide: Text.ElideRight
+        }
+
         DButton {
             Layout.fillWidth: true
             visible: updaterPanel.showIgnored
             text: I18n.tr("Ignored (%1)").arg(updaterPanel.ignoredNames.length)
             iconName: updaterPanel.ignoredExpanded ? "expand_less" : "expand_more"
-            backgroundColor: DesignSystem.material ? Theme.foregroundColor(Theme.chipSurface) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.controlFill)
+            backgroundColor: DesignSystem.material ? Theme.foregroundColor(Theme.hostChipSurface) : (DesignSystem.tahoe ? Theme.macGlassControlFill : DesignSystem.controlFill)
             textColor: DesignSystem.material ? Theme.onSurface : DesignSystem.textColor
             maximumWidth: parent.width
             wrapText: true

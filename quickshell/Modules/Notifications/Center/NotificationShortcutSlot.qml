@@ -13,26 +13,15 @@ DIconButton {
 
     required property string settingKey
     required property string shortcut
-    property bool live: false
-    property bool squeezed: false
     property bool historyActive: false
     property bool hintsActive: false
     property color restColor: DesignSystem.material ? Theme.cardSurface : DesignSystem.cardBg
 
     readonly property bool empty: shortcut === ""
-    readonly property real targetScale: {
-        if (!Theme.shapeMorph)
-            return 1;
-        if (pressed)
-            return 1 + Theme.buttonGroupExpandRatio;
-        return squeezed ? 1 - Theme.buttonGroupExpandRatio : 1;
-    }
-    readonly property var pressSpring: Theme.springPreset("fast", Theme.expressiveDurations.expressiveFastSpatial)
 
     signal editRequested
 
-    buttonSize: Theme.iconButtonSize
-    width: buttonSize * widthSpring.value
+    buttonSize: NotificationMetrics.footerHeight
     iconSize: Theme.iconSizeMedium
     variant: empty ? "standard" : "tonal"
     checkable: shortcut === "dnd" || shortcut === "history" || shortcut === "hints"
@@ -67,10 +56,10 @@ DIconButton {
 
     onPressAndHold: editRequested()
     Keys.onMenuPressed: editRequested()
-    onTargetScaleChanged: widthSpring.retarget(targetScale)
 
     TapHandler {
         acceptedButtons: Qt.RightButton
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onTapped: root.editRequested()
     }
 
@@ -96,13 +85,5 @@ DIconButton {
                 }
             }
         }
-    }
-
-    SpringMotion {
-        id: widthSpring
-        enabled: root.live && root.visible && !Theme.springMotionDisabled
-        stiffness: root.pressSpring.stiffness
-        damping: root.pressSpring.damping
-        Component.onCompleted: snapTo(root.targetScale)
     }
 }

@@ -91,9 +91,17 @@ Item {
     }
 
     readonly property bool connectedFrameModeActive: SettingsData.connectedFrameModeActive && !(config?.useOverlayLayer ?? false)
-    readonly property bool connectedPersistentDock: connectedFrameModeActive && (config?.enabled ?? false) && !(config?.autoHide ?? false) && !(config?.smartAutoHide ?? false)
+    readonly property var assignedScreens: config ? ShellLayout.assignedScreens(config) : []
+    readonly property var notchScreens: assignedScreens.filter(screen => SettingsData.dockUsesNotch(screen, Object.assign({}, config, {
+            notch: true
+        })))
+    readonly property bool notchSelectable: notchScreens.length > 0
+    readonly property bool notch: notchSelectable && config.notch && notchScreens.length === assignedScreens.length
+    readonly property bool paintsOwnSurface: !!config && (!connectedFrameModeActive || ShellLayout.assignedScreens(config).some(screen => !CompositorService.usesConnectedFrameChromeForScreen(screen)))
+    readonly property bool smartAutoHideActive: (config?.smartAutoHide ?? false) && CompositorService.supportsSmartDock
+    readonly property bool connectedPersistentDock: connectedFrameModeActive && (config?.enabled ?? false) && !(config?.autoHide ?? false) && !smartAutoHideActive
     // An auto-hiding dock never reserves screen space, so its exclusive zone has nothing to offset.
-    readonly property bool reservesSpace: !!config && !config.autoHide && !config.smartAutoHide && (!connectedFrameModeActive || connectedPersistentDock)
+    readonly property bool reservesSpace: !!config && !config.autoHide && !smartAutoHideActive && (!connectedFrameModeActive || connectedPersistentDock)
 
     // Whatever holds this dock's edge right now, which is why it may be configured but invisible.
     readonly property string currentEdgeBlockedBy: {

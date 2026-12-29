@@ -13,19 +13,35 @@ BarSection {
     property real contentStart: 0
     property real contentSize: 0
     readonly property var bounds: barContent?.centerBounds ?? null
+    readonly property real gapStart: isVertical ? NaN : (barContent?.centerGapStart ?? NaN)
+    readonly property real gapEnd: isVertical ? NaN : (barContent?.centerGapEnd ?? NaN)
+    property real splitEnd: NaN
+    property bool layingOut: false
     entryRepeater: centerRepeater
     onLayoutRequested: layoutTimer.restart()
+    onPlaceRequested: updateLayout()
 
     onBoundsChanged: layoutTimer.restart()
+    onGapStartChanged: layoutTimer.restart()
+    onGapEndChanged: layoutTimer.restart()
 
     function requestLayout() {
         layoutTimer.restart();
     }
 
     function updateLayout() {
-        positionWidgets();
-        updateContentExtent();
-        refreshBlur();
+        if (layingOut) {
+            layoutTimer.restart();
+            return;
+        }
+        layingOut = true;
+        try {
+            positionWidgets();
+            updateContentExtent();
+            refreshBlur();
+        } finally {
+            layingOut = false;
+        }
     }
 
     function updateContentExtent() {
@@ -42,6 +58,8 @@ BarSection {
             start = Math.min(start, pos);
             end = Math.max(end, pos + size);
         }
+        if (!isNaN(splitEnd))
+            end = Math.max(end, splitEnd);
         contentStart = start;
         contentSize = end - start;
     }
@@ -61,10 +79,15 @@ BarSection {
             entries.push(wrapper?.itemData ?? null);
             participating.push(participation(wrapper, widget !== null, wrapper?.item));
         }
-        applyRoles(entries, participating);
-
         const inline = inlineLayout();
-        const layout = CenterLayout.resolve(inline.sizes, length, widgetSpacing, SettingsData.centeringMode, bounds, inline.anchor);
+        const gap = isNaN(gapStart) ? null : {
+            start: gapStart,
+            end: gapEnd
+        };
+        const layout = CenterLayout.resolve(inline.sizes, length, widgetSpacing, SettingsData.centeringMode, bounds, inline.anchor, gap, inline.presences);
+        applyRoles(entries, participating, layout.split ?? -1);
+        splitEnd = layout.split === undefined ? NaN : gap.end;
+        assignHiddenRoom(inline.indices, layout.positions, inline.sizes);
         for (let index = 0; index < inline.indices.length; index++) {
             if (inline.indices[index] === -1) {
                 overflowButtonPosition = layout.positions[index];
@@ -133,8 +156,6 @@ BarSection {
             sectionContext: root
             itemData: modelData
             occurrenceOrder: index
-            onParticipatesChanged: root.requestLayout()
-            onItemWidthChanged: root.requestLayout()
             onItemHeightChanged: root.requestLayout()
             onActiveChanged: layoutTimer.restart()
         }

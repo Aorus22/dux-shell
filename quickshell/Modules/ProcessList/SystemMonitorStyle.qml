@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.Modules.Settings.Widgets
 
 Singleton {
     id: root
@@ -77,7 +78,7 @@ Singleton {
             return isLight ? Theme.surfaceContainerLowest : Theme.blend(Theme.surfaceContainerLow, Theme.surfaceText, 0.06);
         if (tahoe)
             return Theme.withAlpha(Theme.surfaceText, isLight ? 0.035 : 0.04);
-        return Theme.surfaceContainer;
+        return SettingsMetrics.rowColor;
     }
 
     readonly property color cardAltBg: {
@@ -87,7 +88,17 @@ Singleton {
             return isLight ? Theme.surfaceContainerLow : Theme.surfaceContainer;
         if (tahoe)
             return Theme.withAlpha(Theme.surfaceText, isLight ? 0.06 : 0.07);
-        return Theme.surfaceContainerHigh;
+        return Theme.foregroundColor(Theme.chipSurfaceNested, true);
+    }
+
+    // Cards inside a drive card, which only Material fills with a tone of its own.
+    readonly property color nestedCardBg: material ? cardAltBg : cardBg
+
+    // Track behind a usage bar.
+    readonly property color trackColor: {
+        if (tahoe)
+            return Theme.withAlpha(Theme.surfaceText, isLight ? 0.10 : 0.12);
+        return material ? Theme.chipSurfaceNested : cardAltBg;
     }
 
     readonly property color rowZebraBg: {
@@ -107,7 +118,7 @@ Singleton {
             return isLight ? Theme.surfaceContainerLowest : Theme.surfaceContainerLow;
         if (tahoe)
             return "transparent";
-        return Theme.surfaceContainerHigh;
+        return cardBg;
     }
 
     readonly property color toolbarBg: {

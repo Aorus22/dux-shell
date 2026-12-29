@@ -28,7 +28,7 @@ Rectangle {
     bottomRightRadius: endRadius
 
     Behavior on pressProgress {
-        enabled: DesignSystem.motionEnabled && !Theme.springMotionDisabled
+        enabled: !Theme.reduceMotion
         NumberAnimation {
             duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
             easing.type: Easing.BezierSpline
@@ -37,7 +37,7 @@ Rectangle {
     }
 
     Behavior on joinedStartProgress {
-        enabled: DesignSystem.motionEnabled && !Theme.springMotionDisabled
+        enabled: !Theme.reduceMotion
         NumberAnimation {
             duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
             easing.type: Easing.BezierSpline
@@ -46,7 +46,7 @@ Rectangle {
     }
 
     Behavior on joinedEndProgress {
-        enabled: DesignSystem.motionEnabled && !Theme.springMotionDisabled
+        enabled: !Theme.reduceMotion
         NumberAnimation {
             duration: DesignSystem.material ? Theme.expressiveDurations.expressiveFastSpatial : DesignSystem.animShort
             easing.type: Easing.BezierSpline

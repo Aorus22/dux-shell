@@ -17,67 +17,65 @@ BasePill {
     property bool showCameraIcon: SettingsData.widgetOption("privacyIndicator", widgetData, "privacyShowCameraIcon")
     property bool showScreenSharingIcon: SettingsData.widgetOption("privacyIndicator", widgetData, "privacyShowScreenShareIcon")
 
-    readonly property bool hasActivePrivacy: showMicIcon || showCameraIcon || showScreenSharingIcon || PrivacyService.anyPrivacyActive
-    readonly property int activeCount: (showMicIcon ? 1 : PrivacyService.microphoneActive) + (showCameraIcon ? 1 : PrivacyService.cameraActive) + (showScreenSharingIcon ? 1 : PrivacyService.screensharingActive)
-    readonly property real contentWidth: hasActivePrivacy ? (activeCount * 18 + (activeCount - 1) * Theme.spacingXS) : 0
-    readonly property real contentHeight: hasActivePrivacy ? (activeCount * 18 + (activeCount - 1) * Theme.spacingXS) : 0
+    property bool editingBar: false
 
-    opacity: hasActivePrivacy ? 1 : 0
+    readonly property bool hasActivePrivacy: showMicIcon || showCameraIcon || showScreenSharingIcon || PrivacyService.anyPrivacyActive
+    readonly property bool editingPlaceholder: editingBar && !hasActivePrivacy
+    readonly property bool surfaceHidden: !editingBar && !hasActivePrivacy
+    function slotSpan(count) {
+        return count > 0 ? count * BarMetrics.iconSlot + (count - 1) * Theme.spacingXS : 0;
+    }
+
+    // With nothing in use the pill shows the idle microphone, as with Always show, rather than going blank as the bar
+    // slides it out.
+    readonly property bool micShown: showMicIcon || PrivacyService.microphoneActive || !hasActivePrivacy
+    readonly property int activeCount: (micShown ? 1 : 0) + (showCameraIcon ? 1 : PrivacyService.cameraActive) + (showScreenSharingIcon ? 1 : PrivacyService.screensharingActive)
+    readonly property int shownSlots: editingPlaceholder ? 2 : activeCount
+    readonly property real contentWidth: slotSpan(editingPlaceholder && isVerticalOrientation ? 1 : shownSlots)
+    readonly property real contentHeight: slotSpan(editingPlaceholder && !isVerticalOrientation ? 1 : shownSlots)
 
     Ref {
         service: PrivacyService
     }
 
-    states: [
-        State {
-            name: "hidden_horizontal"
-            when: !hasActivePrivacy && !isVerticalOrientation
-            PropertyChanges {
-                target: root
-                width: 0
-            }
-        },
-        State {
-            name: "hidden_vertical"
-            when: !hasActivePrivacy && isVerticalOrientation
-            PropertyChanges {
-                target: root
-                height: 0
-            }
-        }
-    ]
-
-    transitions: [
-        Transition {
-            NumberAnimation {
-                properties: "width,height"
-                duration: Theme.shortDuration
-                easing.type: Theme.standardEasing
-            }
-        }
-    ]
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: Theme.shortDuration
-            easing.type: Theme.standardEasing
-        }
-    }
-
     content: Component {
         Item {
-            implicitWidth: root.hasActivePrivacy ? root.contentWidth : 0
-            implicitHeight: root.hasActivePrivacy ? root.contentHeight : 0
+            implicitWidth: root.contentWidth
+            implicitHeight: root.contentHeight
+
+            Grid {
+                anchors.centerIn: parent
+                visible: root.editingPlaceholder
+                columns: root.isVerticalOrientation ? 1 : 2
+                spacing: Theme.spacingXS
+
+                Repeater {
+                    model: ["mic", "camera_video"]
+
+                    Item {
+                        required property string modelData
+                        width: BarMetrics.iconSlot
+                        height: BarMetrics.iconSlot
+
+                        DIcon {
+                            anchors.centerIn: parent
+                            name: modelData
+                            size: Theme.iconSizeSmall
+                            color: Theme.widgetIconColor
+                        }
+                    }
+                }
+            }
 
             Column {
                 anchors.centerIn: parent
                 spacing: Theme.spacingXS
-                visible: root.isVerticalOrientation && root.hasActivePrivacy
+                visible: root.isVerticalOrientation && !root.editingPlaceholder
 
                 Item {
                     width: BarMetrics.iconSlot
                     height: BarMetrics.iconSlot
-                    visible: root.showMicIcon || PrivacyService.microphoneActive
+                    visible: root.micShown
                     anchors.horizontalCenter: parent.horizontalCenter
 
                     DIcon {
@@ -89,7 +87,7 @@ BasePill {
                             return "mic";
                         }
                         size: Theme.iconSizeSmall
-                        color: PrivacyService.microphoneActive ? Theme.error : Theme.surfaceText
+                        color: PrivacyService.microphoneActive ? Theme.error : Theme.widgetIconColor
                         filled: PrivacyService.microphoneActive
                         anchors.centerIn: parent
                     }
@@ -104,7 +102,7 @@ BasePill {
                     DIcon {
                         name: "camera_video"
                         size: Theme.iconSizeSmall
-                        color: PrivacyService.cameraActive ? Theme.error : Theme.surfaceText
+                        color: PrivacyService.cameraActive ? Theme.error : Theme.widgetIconColor
                         filled: PrivacyService.cameraActive
                         anchors.centerIn: parent
                     }
@@ -131,7 +129,7 @@ BasePill {
                     DIcon {
                         name: "screen_share"
                         size: Theme.iconSizeSmall
-                        color: PrivacyService.screensharingActive ? Theme.warning : Theme.surfaceText
+                        color: PrivacyService.screensharingActive ? Theme.warning : Theme.widgetIconColor
                         filled: PrivacyService.screensharingActive
                         anchors.centerIn: parent
                     }
@@ -141,12 +139,12 @@ BasePill {
             Row {
                 anchors.centerIn: parent
                 spacing: Theme.spacingXS
-                visible: !root.isVerticalOrientation && root.hasActivePrivacy
+                visible: !root.isVerticalOrientation && !root.editingPlaceholder
 
                 Item {
                     width: BarMetrics.iconSlot
                     height: BarMetrics.iconSlot
-                    visible: root.showMicIcon || PrivacyService.microphoneActive
+                    visible: root.micShown
                     anchors.verticalCenter: parent.verticalCenter
 
                     DIcon {
@@ -158,7 +156,7 @@ BasePill {
                             return "mic";
                         }
                         size: Theme.iconSizeSmall
-                        color: PrivacyService.microphoneActive ? Theme.error : Theme.surfaceText
+                        color: PrivacyService.microphoneActive ? Theme.error : Theme.widgetIconColor
                         filled: PrivacyService.microphoneActive
                         anchors.centerIn: parent
                     }
@@ -173,7 +171,7 @@ BasePill {
                     DIcon {
                         name: "camera_video"
                         size: Theme.iconSizeSmall
-                        color: PrivacyService.cameraActive ? Theme.error : Theme.surfaceText
+                        color: PrivacyService.cameraActive ? Theme.error : Theme.widgetIconColor
                         filled: PrivacyService.cameraActive
                         anchors.centerIn: parent
                     }
@@ -200,7 +198,7 @@ BasePill {
                     DIcon {
                         name: "screen_share"
                         size: Theme.iconSizeSmall
-                        color: PrivacyService.screensharingActive ? Theme.warning : Theme.surfaceText
+                        color: PrivacyService.screensharingActive ? Theme.warning : Theme.widgetIconColor
                         filled: PrivacyService.screensharingActive
                         anchors.centerIn: parent
                     }
@@ -247,8 +245,9 @@ BasePill {
             enabled: hasActivePrivacy && root.visible
 
             NumberAnimation {
-                duration: Theme.shortDuration
-                easing.type: Theme.standardEasing
+                duration: Theme.expressiveDurations.expressiveFastEffects
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
             }
         }
     }

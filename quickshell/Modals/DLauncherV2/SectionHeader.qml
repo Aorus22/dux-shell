@@ -36,6 +36,11 @@ Item {
             label: I18n.tr("Grid", "noun, grid view mode and layout option")
         },
         {
+            mode: "icons",
+            icon: "apps",
+            label: I18n.tr("Icons")
+        },
+        {
             mode: "tile",
             icon: "view_module",
             label: I18n.tr("Tile")
@@ -43,6 +48,7 @@ Item {
     ]
 
     signal viewModeToggled
+    signal rightClicked(real sceneX, real sceneY)
 
     width: parent?.width ?? Theme.fieldDefaultWidth
     height: LauncherMetrics.sectionHeight
@@ -191,5 +197,11 @@ Item {
                 return;
             root.controller.toggleSection(root.section.id);
         }
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onTapped: eventPoint => root.rightClicked(eventPoint.scenePosition.x, eventPoint.scenePosition.y)
     }
 }

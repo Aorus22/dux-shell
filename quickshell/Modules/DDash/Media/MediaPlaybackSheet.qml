@@ -5,6 +5,7 @@ import qs.Common
 import qs.Services
 import qs.DCommon.Design
 import qs.DCommon.Widgets
+import qs.Widgets
 import qs.Modules.DDash
 import qs.Modules.Settings.Widgets
 import "../../../DCommon/Common/FocusNavigation.js" as FocusNavigation
@@ -19,11 +20,11 @@ FocusScope {
     property string shownPanel: ""
     property bool closedByKey: false
 
-    readonly property var panels: ["players", "devices", "volume"]
+    readonly property var panels: ["players", "devices", "volume", "lyrics"]
     readonly property string requestedPanel: root.player.panel
     readonly property bool opened: root.player.live && panels.includes(requestedPanel)
     readonly property bool shown: opened || progress > 0
-    readonly property bool animationsEnabled: !SettingsData.reduceMotion && Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
+    readonly property bool animationsEnabled: !Theme.reduceMotion
     // Material's shared axis: the controls slide out and fade first, then the sheet slides in from the
     // other side and fades in, so the two never show at once. Closing plays it backwards.
     readonly property real progress: motion.value
@@ -32,21 +33,49 @@ FocusScope {
     readonly property real controlsShift: -slideDistance * progress
     readonly property real pageOpacity: Math.max(0, Math.min(1, (progress - DashMetrics.mediaSheetFadeThreshold) / (1 - DashMetrics.mediaSheetFadeThreshold)))
     readonly property real pageShift: slideDistance * (1 - progress)
-    readonly property var spring: Theme.springPreset("default", Theme.expressiveDurations.expressiveDefaultSpatial)
+    readonly property var spring: Theme.springPreset("defaultSpatial")
     readonly property var sinks: shown && shownPanel === "devices" ? AudioService.getAvailableSinks() : []
     readonly property var players: shown && shownPanel === "players" ? root.player.selectablePlayers() : []
+    readonly property var lyrics: LyricsService.controller
+    readonly property bool listsLyrics: opened && shownPanel === "lyrics"
+    // The closing spring can pass zero and come back, so the list loads on open only and
+    // stays until the sheet is hidden.
+    readonly property bool keepsLyrics: shown && shownPanel === "lyrics"
+    readonly property var lyricsChoices: keepsLyrics && lyrics.choices?.length > 0 ? [
+        {
+            "source": ""
+        }
+    ].concat(lyrics.choices) : []
+    readonly property string lyricsChosen: lyricsChoices.some(choice => choice.source === lyrics.chosen) ? lyrics.chosen : ""
+    readonly property string emptyText: {
+        switch (shownPanel) {
+        case "devices":
+            return sinks.length === 0 ? I18n.tr("No output devices found") : "";
+        case "players":
+            return players.length === 0 ? I18n.tr("No Active Players") : "";
+        case "lyrics":
+            if (!lyrics.choices)
+                return I18n.tr("Loading...");
+            return lyrics.choices.length === 0 ? I18n.tr("No results") : "";
+        }
+        return "";
+    }
     readonly property var focusTargets: {
         const targets = [backButton];
         if (shownPanel === "volume")
             return targets.concat(volumeSlider);
-        const repeater = shownPanel === "devices" ? deviceRows : playerRows;
+        const repeater = {
+            "devices": deviceRows,
+            "lyrics": lyricsRows
+        }[shownPanel] ?? playerRows;
         for (let i = 0; i < repeater.count; i++)
             targets.push(...(repeater.itemAt(i)?.focusTargets ?? []));
         return targets;
     }
     readonly property Item focusTarget: focusTargets[0] ?? null
     // The list's edge fade reads this to blend into the sheet instead of a darker ancestor.
-    readonly property color surfaceColor: DesignSystem.tahoe ? "transparent" : (DesignSystem.material ? Theme.surfaceContainer : DesignSystem.popupBg)
+    readonly property color surfaceColor: DesignSystem.tahoe ? "transparent" : (DesignSystem.material ? Theme.cardSurface : DesignSystem.popupBg)
+    readonly property color groupSlotColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.chipSurface : DesignSystem.cardBg)
 
     visible: shown
     enabled: opened
@@ -61,6 +90,16 @@ FocusScope {
         shownPanel = requestedPanel;
         flickable.contentY = 0;
     }
+
+    onListsLyricsChanged: {
+        if (listsLyrics)
+            lyrics.listChoices();
+    }
+    onKeepsLyricsChanged: {
+        if (!keepsLyrics)
+            lyrics.dropChoices();
+    }
+    Component.onDestruction: lyrics.dropChoices()
 
     onOpenedChanged: {
         motion.retarget(opened ? 1 : 0);
@@ -84,6 +123,58 @@ FocusScope {
 
     function close() {
         root.player.panel = "";
+    }
+
+    function lyricsTitle(choice) {
+        switch (choice.source) {
+        case "":
+            return I18n.tr("Auto");
+        case "sidecar":
+            return I18n.tr("Local");
+        }
+        return MediaOptions.lyricsProviderCatalog.find(provider => provider.id === choice.source)?.text ?? choice.attribution?.name ?? choice.source;
+    }
+
+    function lyricsPrecision(choice) {
+        if (choice.instrumental)
+            return I18n.tr("Instrumental", "Track has no lyrics because it is instrumental");
+        switch (choice.sync) {
+        case "word":
+            return I18n.tr("Word synced", "Lyrics are timed per word");
+        case "line":
+            return I18n.tr("Line synced", "Lyrics are timed per line");
+        }
+        return I18n.tr("Unsynced", "Lyrics have no timestamps");
+    }
+
+    // Why Auto ranks a source below the others.
+    function lyricsProblem(choice) {
+        switch (choice.problem) {
+        case "length":
+            return I18n.tr("Different length", "Lyrics were timed for a recording of another length than the playing track");
+        case "overrun":
+            return I18n.tr("Runs past the end", "Lyrics have lines timed after the playing track ends");
+        }
+        return "";
+    }
+
+    function lyricsSubtitle(choice) {
+        if (choice.source !== "")
+            return lyricsPrecision(choice);
+        if (lyricsChosen !== "")
+            return "";
+        const shown = (lyrics.choices ?? []).find(listed => listed.source === lyrics.source);
+        return shown ? lyricsTitle(shown) + " · " + lyricsPrecision(shown) : lyrics.attributionName;
+    }
+
+    function lyricsIcon(choice) {
+        switch (choice.source) {
+        case "":
+            return "auto_awesome";
+        case "sidecar":
+            return "description";
+        }
+        return "lyrics";
     }
 
     function cycleFocus(backwards) {
@@ -127,7 +218,6 @@ FocusScope {
 
     SpringMotion {
         id: motion
-        enabled: !Theme.springMotionDisabled
         reducedMotion: !root.animationsEnabled
         stiffness: root.spring.stiffness
         damping: root.spring.damping
@@ -155,7 +245,7 @@ FocusScope {
             variant: "tonal"
             round: false
             iconName: I18n.isRtl ? "arrow_forward" : "arrow_back"
-            containerColor: Theme.surfaceContainerHighest
+            containerColor: Theme.chipSurfaceNested
             contentColor: Theme.onSurfaceVariant
             tooltipText: I18n.tr("Back")
             Keys.onTabPressed: root.cycleFocus(false)
@@ -174,6 +264,8 @@ FocusScope {
                     return I18n.tr("Play on", "Audio output selection sheet title");
                 case "volume":
                     return root.player.usePlayerVolume ? I18n.tr("Media volume") : I18n.tr("Volume");
+                case "lyrics":
+                    return I18n.tr("Lyrics providers", "Lyrics source priority settings");
                 }
                 return I18n.tr("Players", "Media player selection");
             }
@@ -201,7 +293,7 @@ FocusScope {
             SettingsGroup {
                 width: parent.width
                 visible: root.shownPanel === "players" && root.players.length > 0
-                slotColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.cardBg)
+                slotColor: root.groupSlotColor
                 customPaddingH: Theme.spacingL
                 customPaddingV: Theme.spacingM
 
@@ -212,10 +304,12 @@ FocusScope {
 
                     ListRow {
                         id: playerRow
-                        required property var modelData
-                        readonly property bool isLocked: MprisController.isPinned(modelData)
 
-                        iconName: modelData?.isPlaying ? "graphic_eq" : "music_note"
+                        required property var modelData
+                        readonly property bool isPinned: MprisController.isPinned(modelData)
+                        readonly property string dbusAppId: modelData?.dbusName ? String(modelData.dbusName).replace(/^org\.mpris\.MediaPlayer2\./, "").replace(/\.instance.*$/, "") : ""
+                        readonly property string appId: modelData?.desktopEntry || dbusAppId || modelData?.identity || ""
+
                         title: modelData?.identity ?? ""
                         subtitle: [modelData?.trackTitle, modelData?.trackArtist].filter(Boolean).join(" · ") || (modelData?.isPlaying ? I18n.tr("Playing") : I18n.tr("Paused"))
                         active: modelData === root.player.activePlayer
@@ -226,21 +320,38 @@ FocusScope {
                         Keys.onTabPressed: root.cycleFocus(false)
                         Keys.onBacktabPressed: root.cycleFocus(true)
 
+                        leading: AppIcon {
+                            appId: playerRow.appId
+                            iconSize: Theme.iconSize
+                            fallbackIconName: playerRow.modelData?.isPlaying ? "graphic_eq" : "music_note"
+                            fallbackIconColor: playerRow.iconColor
+                        }
+
+                        focusTargets: (clickable ? [playerRow] : []).concat(pinButton)
+
                         DActionButton {
+                            id: pinButton
+
                             buttonSize: 32
                             circular: true
-                            iconName: playerRow.isLocked ? "lock" : "lock_open"
+                            iconName: playerRow.isPinned ? "lock" : "lock_open"
                             iconSize: Theme.iconSizeSmall
-                            iconColor: playerRow.isLocked
-                                ? (MediaAccentService.artAccent ? MediaAccentService.onAccent : Theme.primaryText)
-                                : (playerRow.active ? playerRow.titleColor : Theme.surfaceVariantText)
-                            backgroundColor: playerRow.isLocked
-                                ? (MediaAccentService.artAccent ? MediaAccentService.accent : Theme.primary)
-                                : "transparent"
-                            tooltipText: playerRow.isLocked
-                                ? I18n.tr("Unlock media player")
-                                : I18n.tr("Lock to %1").arg(modelData?.identity ?? "")
-                            onClicked: MprisController.togglePinned(modelData)
+                            iconColor: {
+                                if (playerRow.isPinned)
+                                    return MediaAccentService.artAccent ? MediaAccentService.onAccent : Theme.primaryText;
+                                return playerRow.active ? playerRow.titleColor : Theme.surfaceVariantText;
+                            }
+                            backgroundColor: {
+                                if (!playerRow.isPinned)
+                                    return "transparent";
+                                return MediaAccentService.artAccent ? MediaAccentService.accent : Theme.primary;
+                            }
+                            focusRingColor: MediaAccentService.focusRing
+                            tooltipText: playerRow.isPinned ? I18n.tr("Unlock media player") : I18n.tr("Lock to %1").arg(playerRow.modelData?.identity ?? "")
+                            Accessible.name: tooltipText
+                            Keys.onTabPressed: root.cycleFocus(false)
+                            Keys.onBacktabPressed: root.cycleFocus(true)
+                            onClicked: MprisController.togglePinned(playerRow.modelData)
                         }
                     }
                 }
@@ -249,7 +360,7 @@ FocusScope {
             SettingsGroup {
                 width: parent.width
                 visible: root.shownPanel === "devices" && root.sinks.length > 0
-                slotColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.cardBg)
+                slotColor: root.groupSlotColor
                 customPaddingH: Theme.spacingL
                 customPaddingV: Theme.spacingM
 
@@ -286,9 +397,37 @@ FocusScope {
                                 label: deviceRow.title
                                 contentColor: deviceRow.titleColor
                                 rowColor: deviceRow.rowColor
-                                insetColor: Theme.surfaceContainerHighest
+                                insetColor: Theme.chipSurfaceNested
                             }
                         }
+                    }
+                }
+            }
+
+            SettingsGroup {
+                width: parent.width
+                visible: root.lyricsChoices.length > 0
+                slotColor: root.groupSlotColor
+                customPaddingH: Theme.spacingL
+                customPaddingV: Theme.spacingM
+
+                Repeater {
+                    id: lyricsRows
+
+                    model: root.lyricsChoices
+
+                    ListRow {
+                        required property var modelData
+
+                        iconName: root.lyricsIcon(modelData)
+                        title: root.lyricsTitle(modelData)
+                        subtitle: root.lyricsSubtitle(modelData)
+                        trailingBadge: root.lyricsProblem(modelData)
+                        trailingBadgeColor: active ? supportingContentColor : Theme.warning
+                        active: modelData.source === root.lyricsChosen
+                        onClicked: root.lyrics.choose(modelData.source)
+                        Keys.onTabPressed: root.cycleFocus(false)
+                        Keys.onBacktabPressed: root.cycleFocus(true)
                     }
                 }
             }
@@ -322,8 +461,8 @@ FocusScope {
 
             StyledText {
                 width: parent.width
-                visible: root.shownPanel === "devices" ? root.sinks.length === 0 : root.shownPanel === "players" && root.players.length === 0
-                text: root.shownPanel === "devices" ? I18n.tr("No output devices found") : I18n.tr("No Active Players")
+                visible: text !== ""
+                text: root.emptyText
                 color: Theme.onSurfaceVariant
                 wrapMode: Text.Wrap
             }
@@ -338,7 +477,7 @@ FocusScope {
 
         paddingH: Theme.spacingL
         paddingV: Theme.spacingM
-        rowColor: DesignSystem.tahoe ? Theme.macGlassControlFill : (DesignSystem.material ? Theme.surfaceContainerHigh : DesignSystem.cardBg)
+        rowColor: root.groupSlotColor
         selectedRowColor: DesignSystem.tahoe ? Theme.macGlassControlFillStrong : (DesignSystem.material ? (MediaAccentService.artAccent ? MediaAccentService.accentContainer : Theme.selectedContainer) : DesignSystem.selectedFill)
         selectedContentColor: DesignSystem.tahoe ? DesignSystem.textColor : (DesignSystem.material ? (MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.onSelectedContainer) : DesignSystem.textColor)
         iconColor: active ? (MediaAccentService.artAccent ? MediaAccentService.onAccentContainer : Theme.accentOnSelectedContainer) : MediaAccentService.accent

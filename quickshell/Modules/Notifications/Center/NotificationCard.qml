@@ -17,6 +17,7 @@ Item {
     property bool isGroupSelected: false
     property int selectedNotificationIndex: -1
     property bool keyboardNavigationActive: false
+    property bool implicitTarget: false
     property var transientSurfaceTracker: null
     property bool firstInList: true
     property bool lastInList: true
@@ -27,8 +28,11 @@ Item {
     property real swipeBleed: 0
     readonly property color cardSurfaceColor: DesignSystem.material ? Theme.foregroundColor(nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root)) : (nested ? DesignSystem.controlFill : DesignSystem.cardBg)
     readonly property color cardChipColor: DesignSystem.material ? (nested ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerFocus) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))) : DesignSystem.controlFill
+    readonly property Item expandedContent: expandedLoader.item
     readonly property real expandedTargetHeight: {
-        let total = groupHeader.height;
+        if (!expandedContent)
+            return collapsedCard.targetHeight;
+        let total = expandedContent.headerHeight;
         for (const child of expandedContent.children) {
             if (child.targetHeight === undefined)
                 continue;
@@ -37,11 +41,20 @@ Item {
         return total;
     }
     readonly property real targetHeight: expanded ? expandedTargetHeight : collapsedCard.targetHeight
-    readonly property bool isAnimating: heightAnimation.running
+    readonly property bool isAnimating: heightMotion.running
+    readonly property int groupCount: notificationGroup?.count ?? 0
+    property bool _laidOut: false
+    property bool ready: false
+    property bool resizing: false
 
     width: parent ? parent.width : NotificationMetrics.popupWidth
-    height: targetHeight
+    height: heightMotion.value
     clip: isAnimating
+
+    function forceLayout() {
+        collapsedCard.forceLayout();
+        expandedContent?.layoutRows();
+    }
 
     function toggleGroup() {
         NotificationService.toggleGroupExpansion(notificationGroup?.key || "");
@@ -56,10 +69,40 @@ Item {
 
     function openContextMenu(item, notification) {
         contextActions.notification = notification;
-        notificationCardContextMenu.popupAnchorItem = item;
-        notificationCardContextMenu.showDropdownMenu();
+        contextMenuLoader.active = true;
+        contextMenuLoader.item.popupAnchorItem = item;
+        contextMenuLoader.item.showDropdownMenu();
     }
 
+    // positioners size on polish, so lay out once the width is known or the card is measured at its minimum height
+    function settleLayout() {
+        if (_laidOut || width <= 0)
+            return;
+        forceLayout();
+        _laidOut = true;
+    }
+
+    // height follows layout while a card is built and presented; only a change the user or the model made animates
+    function animateResize() {
+        if (ready)
+            resizing = true;
+    }
+
+    onExpandedChanged: animateResize()
+    onGroupCountChanged: animateResize()
+    onTargetHeightChanged: {
+        if (resizing && animateExpansion) {
+            heightMotion.retarget(targetHeight);
+            return;
+        }
+        heightMotion.snapTo(targetHeight);
+    }
+    onWidthChanged: Qt.callLater(settleLayout)
+    Component.onCompleted: {
+        settleLayout();
+        heightMotion.snapTo(targetHeight);
+        ready = true;
+    }
     Component.onDestruction: transientSurfaceTracker?.unregister(root)
 
     NotificationSwipeGroup {
@@ -70,17 +113,15 @@ Item {
         target: root.transientSurfaceTracker
         ignoreUnknownSignals: true
         function onCloseRequested() {
-            notificationCardContextMenu.closeDropdownMenu();
+            contextMenuLoader.item?.closeDropdownMenu();
         }
     }
 
-    Behavior on height {
-        enabled: root.animateExpansion && NotificationMetrics.animationsEnabled
-        NumberAnimation {
-            id: heightAnimation
-            duration: root.expanded ? Theme.notificationExpandDuration : Theme.notificationCollapseDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: NotificationMetrics.expandCurve
+    NotificationHeightMotion {
+        id: heightMotion
+        onRunningChanged: {
+            if (!running)
+                root.resizing = false;
         }
     }
 
@@ -99,8 +140,9 @@ Item {
         bottomRoundness: root.bottomRoundness
         contentOpacity: root.contentOpacity
         keyboardSelected: root.keyboardNavigationActive && root.isGroupSelected
-        keyboardHints: keyboardSelected
+        keyboardHints: keyboardSelected || root.implicitTarget
         animateHeight: false
+        onDescriptionExpandedChanged: root.animateResize()
         onExpandRequested: NotificationService.toggleMessageExpansion((notificationData?.notification?.id || "") + "_desc")
         onGroupToggleRequested: root.toggleGroup()
         onDismissRequested: NotificationService.dismissGroup(root.notificationGroup?.key || "")
@@ -115,124 +157,138 @@ Item {
         onContextMenuRequested: (x, y) => root.openContextMenu(collapsedCard, collapsedCard.notificationData)
     }
 
-    Column {
-        id: expandedContent
-        objectName: "expandedContent"
+    Loader {
+        id: expandedLoader
         width: parent.width
-        visible: root.expanded
-        opacity: root.contentOpacity
-        spacing: NotificationMetrics.cardGap
+        active: root.expanded
 
-        Rectangle {
-            id: groupHeader
-            width: parent.width
-            height: NotificationMetrics.cardPadding * 2 + NotificationMetrics.controlSize
-            radius: NotificationMetrics.cardOuterRadius
-            color: "transparent"
-            border.width: root.keyboardNavigationActive && root.isGroupSelected ? DesignSystem.focusedBorderWidth : 0
-            border.color: DesignSystem.material ? Theme.focusRingColor : DesignSystem.focusedBorderColor
-            StyledText {
-                anchors.left: parent.left
-                anchors.leftMargin: NotificationMetrics.cardPadding
-                anchors.right: groupControls.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.notificationGroup?.appName || ""
-                font.pixelSize: Theme.fontSizeMedium
-                font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
-                color: DesignSystem.accentColor
-                elide: Text.ElideRight
+        sourceComponent: Column {
+            id: expandedColumn
+
+            readonly property real headerHeight: groupHeader.height
+
+            function layoutRows() {
+                for (let i = 0; i < notificationRepeater.count; i++)
+                    notificationRepeater.itemAt(i)?.forceLayout();
+                forceLayout();
             }
-            Row {
-                id: groupControls
-                anchors.right: parent.right
-                anchors.rightMargin: NotificationMetrics.cardPadding
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.spacingXS
-                DButton {
+
+            objectName: "expandedContent"
+            opacity: root.contentOpacity
+            spacing: NotificationMetrics.cardGap
+
+            Rectangle {
+                id: groupHeader
+                width: parent.width
+                height: NotificationMetrics.cardPadding * 2 + NotificationMetrics.controlSize
+                radius: NotificationMetrics.cardOuterRadius
+                color: "transparent"
+                border.width: root.keyboardNavigationActive && root.isGroupSelected ? DesignSystem.focusedBorderWidth : 0
+                border.color: DesignSystem.material ? Theme.focusRingColor : DesignSystem.focusedBorderColor
+                StyledText {
+                    anchors.left: parent.left
+                    anchors.leftMargin: NotificationMetrics.cardPadding
+                    anchors.right: groupControls.left
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.tr("Dismiss")
-                    buttonHeight: NotificationMetrics.controlSize
-                    horizontalPadding: NotificationMetrics.actionPadding
-                    variant: "text"
-                    onClicked: NotificationService.dismissGroup(root.notificationGroup?.key || "")
+                    text: root.notificationGroup?.appName || ""
+                    font.pixelSize: Theme.fontSizeMedium
+                    font.weight: DesignSystem.material ? Theme.fontWeightMedium : DesignSystem.headerFontWeight
+                    color: DesignSystem.accentColor
+                    elide: Text.ElideRight
                 }
-                DButton {
+                Row {
+                    id: groupControls
+                    anchors.right: parent.right
+                    anchors.rightMargin: NotificationMetrics.cardPadding
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (root.notificationGroup?.count || 0).toString()
-                    iconName: "expand_less"
-                    buttonHeight: NotificationMetrics.controlSize
-                    horizontalPadding: Theme.spacingS
-                    backgroundColor: root.cardChipColor
-                    textColor: Theme.onSurfaceVariant
-                    Accessible.name: I18n.tr("Collapse")
-                    onClicked: root.toggleGroup()
+                    spacing: Theme.spacingXS
+                    DButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("Dismiss")
+                        buttonHeight: NotificationMetrics.controlSize
+                        horizontalPadding: NotificationMetrics.actionPadding
+                        variant: "text"
+                        onClicked: NotificationService.dismissGroup(root.notificationGroup?.key || "")
+                    }
+                    DButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: (root.notificationGroup?.count || 0).toString()
+                        iconName: "expand_less"
+                        buttonHeight: NotificationMetrics.controlSize
+                        horizontalPadding: Theme.spacingS
+                        backgroundColor: root.cardChipColor
+                        textColor: Theme.onSurfaceVariant
+                        Accessible.name: I18n.tr("Collapse")
+                        onClicked: root.toggleGroup()
+                    }
                 }
             }
-        }
 
-        Repeater {
-            id: notificationRepeater
-            objectName: "notificationRepeater"
-            model: ScriptModel {
-                values: root.expanded ? (root.notificationGroup?.notifications?.slice(0, NotificationMetrics.expandedLimit) || []) : []
-            }
-
-            NotificationSwipeRow {
-                id: row
-                required property var modelData
-                property bool collapsing: false
-                property var notificationToDismiss: null
-                readonly property real targetHeight: collapsing ? 0 : message.targetHeight
-                group: rowSwipe
-                bleed: root.swipeBleed
-                width: expandedContent.width
-                height: message.height
-                clip: collapsing
-                onDismissed: {
-                    notificationToDismiss = modelData;
-                    collapseAnimation.start();
+            Repeater {
+                id: notificationRepeater
+                objectName: "notificationRepeater"
+                model: ScriptModel {
+                    values: root.expanded ? (root.notificationGroup?.notifications?.slice(0, NotificationMetrics.expandedLimit) || []) : []
                 }
 
-                Notifications.NotificationCard {
-                    id: message
-                    surfaceColor: root.cardSurfaceColor
-                    chipColor: root.cardChipColor
-                    x: row.offset
-                    width: parent.width
-                    notificationData: row.modelData
-                    firstInGroup: row.index === 0
-                    lastInGroup: row.index === notificationRepeater.count - 1
-                    topRoundness: row.topRoundness
-                    bottomRoundness: row.bottomRoundness
-                    contentOpacity: row.contentOpacity
-                    keyboardSelected: root.keyboardNavigationActive && root.selectedNotificationIndex === row.index
-                    keyboardHints: keyboardSelected
-                    descriptionExpanded: NotificationService.expandedMessages[(notificationData?.notification?.id || "") + "_desc"] || false
-                    onExpandRequested: NotificationService.toggleMessageExpansion((notificationData?.notification?.id || "") + "_desc")
-                    onDismissRequested: NotificationService.dismissNotification(row.modelData)
-                    onActionRequested: action => root.invokeAction(action)
-                    onBodyClicked: root.invokeAction(contextActions.defaultAction(notificationData))
-                    onContextMenuRequested: (x, y) => root.openContextMenu(message, row.modelData)
-                }
+                NotificationSwipeRow {
+                    id: row
+                    required property var modelData
+                    property bool collapsing: false
+                    property var notificationToDismiss: null
+                    readonly property real targetHeight: collapsing ? 0 : message.targetHeight
 
-                SequentialAnimation {
-                    id: collapseAnimation
+                    function forceLayout() {
+                        message.forceLayout();
+                    }
 
-                    PropertyAction {
-                        target: row
-                        property: "collapsing"
-                        value: true
+                    function collapse() {
+                        root.animateResize();
+                        notificationToDismiss = modelData;
+                        collapseMotion.snapTo(height);
+                        collapsing = true;
+                        collapseMotion.retarget(0);
+                        if (!collapseMotion.running)
+                            NotificationService.dismissNotification(notificationToDismiss);
                     }
-                    NumberAnimation {
-                        target: row
-                        property: "height"
-                        to: 0
-                        duration: NotificationMetrics.animationsEnabled ? Theme.notificationExpandDuration : 0
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: NotificationMetrics.expandCurve
+
+                    group: rowSwipe
+                    bleed: root.swipeBleed
+                    width: expandedColumn.width
+                    height: collapsing ? collapseMotion.value : message.height
+                    clip: collapsing
+                    onDismissed: collapse()
+
+                    Notifications.NotificationCard {
+                        id: message
+                        animateHeight: root.resizing
+                        surfaceColor: root.cardSurfaceColor
+                        chipColor: root.cardChipColor
+                        x: row.offset
+                        width: parent.width
+                        notificationData: row.modelData
+                        firstInGroup: row.index === 0
+                        lastInGroup: row.index === notificationRepeater.count - 1
+                        topRoundness: row.topRoundness
+                        bottomRoundness: row.bottomRoundness
+                        contentOpacity: row.contentOpacity
+                        keyboardSelected: root.keyboardNavigationActive && root.selectedNotificationIndex === row.index
+                        keyboardHints: keyboardSelected || (root.implicitTarget && row.index === 0)
+                        descriptionExpanded: NotificationService.expandedMessages[(notificationData?.notification?.id || "") + "_desc"] || false
+                        onDescriptionExpandedChanged: root.animateResize()
+                        onExpandRequested: NotificationService.toggleMessageExpansion((notificationData?.notification?.id || "") + "_desc")
+                        onDismissRequested: NotificationService.dismissNotification(row.modelData)
+                        onActionRequested: action => root.invokeAction(action)
+                        onBodyClicked: root.invokeAction(contextActions.defaultAction(notificationData))
+                        onContextMenuRequested: (x, y) => root.openContextMenu(message, row.modelData)
                     }
-                    ScriptAction {
-                        script: NotificationService.dismissNotification(row.notificationToDismiss)
+
+                    NotificationHeightMotion {
+                        id: collapseMotion
+                        onRunningChanged: {
+                            if (!running && row.collapsing)
+                                NotificationService.dismissNotification(row.notificationToDismiss);
+                        }
                     }
                 }
             }
@@ -241,22 +297,24 @@ Item {
 
     NotificationActions {
         id: contextActions
-        appName: root.notificationGroup?.appName || ""
-        desktopEntry: root.notificationGroup?.latestNotification?.desktopEntry || ""
         onDismissRequested: NotificationService.dismissGroup(root.notificationGroup?.key || "")
         onAppMuted: NotificationService.dismissGroup(root.notificationGroup?.key || "")
     }
 
-    DDropdown {
-        id: notificationCardContextMenu
-        showTrigger: false
-        popupWidth: NotificationMetrics.menuWidth
-        transientSurfaceTracker: root.transientSurfaceTracker
-        options: contextActions.items.map(item => item.label)
-        onValueChanged: value => {
-            const item = contextActions.items.find(item => item.label === value);
-            if (item)
-                contextActions.trigger(item.action);
+    Loader {
+        id: contextMenuLoader
+        active: false
+
+        sourceComponent: DDropdown {
+            showTrigger: false
+            popupWidth: NotificationMetrics.menuWidth
+            transientSurfaceTracker: root.transientSurfaceTracker
+            options: contextActions.items.map(item => item.label)
+            onValueChanged: value => {
+                const item = contextActions.items.find(item => item.label === value);
+                if (item)
+                    contextActions.trigger(item.action);
+            }
         }
     }
 }

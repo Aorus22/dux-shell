@@ -115,7 +115,7 @@ Column {
             root.saved();
         };
         if (eventData && eventData.id)
-            CalendarService.updateEvent(eventData.id, fields, cb);
+            CalendarService.updateEvent(eventData.id, fields, cb, eventData.occurrenceStart);
         else
             CalendarService.createEvent(fields, cb);
     }
@@ -179,7 +179,7 @@ Column {
         SettingsTimeRow {
             visible: !root.fAllDay
             is24Hour: SettingsData.use24HourClock
-            startTitle: I18n.tr("Start")
+            startTitle: I18n.tr("Start", "noun, start time of a schedule or event", true)
             startHour: root.fStartHour
             startMinute: root.fStartMinute
             endTitle: I18n.tr("End")

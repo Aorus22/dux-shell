@@ -3,10 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/duxlabs-dev/dux-shell/core/internal/config"
 	"github.com/duxlabs-dev/dux-shell/core/internal/log"
 	"github.com/duxlabs-dev/dux-shell/core/internal/luaconfig"
 	"github.com/duxlabs-dev/dux-shell/core/internal/mangoconf"
@@ -27,9 +29,9 @@ var resolveIncludeCmd = &cobra.Command{
 	ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		switch len(args) {
 		case 0:
-			return []string{"hyprland", "niri", "mangowc"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"hyprland", "niri", "mangowc", "umbriel"}, cobra.ShellCompDirectiveNoFileComp
 		case 1:
-			return []string{
+			names := []string{
 				"binds.lua",
 				"binds-user.lua",
 				"colors.lua",
@@ -38,6 +40,8 @@ var resolveIncludeCmd = &cobra.Command{
 				"cursor.lua",
 				"input.lua",
 				"windowrules.lua",
+				"animations.lua",
+				"animations.kdl",
 				"cursor.kdl",
 				"layout.kdl",
 				"outputs.kdl",
@@ -48,7 +52,12 @@ var resolveIncludeCmd = &cobra.Command{
 				"layout.conf",
 				"outputs.conf",
 				"binds.conf",
-			}, cobra.ShellCompDirectiveNoFileComp
+				"animations.conf",
+			}
+			if strings.EqualFold(args[0], "umbriel") {
+				names = append(names, "layout.toml", "cursor.toml", "windowrules.toml")
+			}
+			return names, cobra.ShellCompDirectiveNoFileComp
 		}
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	},
@@ -67,8 +76,27 @@ var mangoMonitorRulesCmd = &cobra.Command{
 	},
 }
 
+// A root command: `dms config <unknown>` exits 0 in older builds, which a newer shell would read as a finished write.
+var niriWriteConfigCmd = &cobra.Command{
+	Use:    "niri-write-config <path>",
+	Short:  "Replace a niri config file with stdin once niri validates it",
+	Hidden: true,
+	Args:   cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		content, err := io.ReadAll(os.Stdin)
+		if err == nil {
+			err = config.WriteNiriConfig(args[0], content)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	},
+}
+
 func init() {
 	configCmd.AddCommand(resolveIncludeCmd, mangoMonitorRulesCmd)
+	rootCmd.AddCommand(niriWriteConfigCmd)
 }
 
 // mangoMonitorRules lets the shell carry fields it does not model when it rewrites dms/outputs.conf.
@@ -101,6 +129,8 @@ func runResolveInclude(cmd *cobra.Command, args []string) {
 		result, err = checkNiriInclude(filename)
 	case "mangowc", "mango":
 		result, err = checkMangoWCInclude(filename)
+	case "umbriel":
+		result, err = checkUmbrielInclude(filename)
 	default:
 		log.Fatalf("Unknown compositor: %s", compositor)
 	}

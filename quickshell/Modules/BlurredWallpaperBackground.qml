@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import qs.Common
 import qs.Widgets
 import qs.Services
+import "../Common/WallpaperPosition.js" as WallpaperPosition
 
 Variants {
     readonly property var log: Log.scoped("BlurredWallpaperBackground")
@@ -28,8 +29,6 @@ Variants {
         color: "transparent"
 
         visible: root.contentReady && !root.surfaceBounce
-
-        updatesEnabled: root.renderActive || root._settleFrames > 0
 
         mask: Region {
             item: Item {}
@@ -66,18 +65,45 @@ Variants {
             property string _frozenSource: ""
             property bool loadFailed: false
             property int _freezeWaitFrames: 0
+            property bool _initialized: false
+
+            readonly property var wallpaperPos: {
+                SessionData.wallpaperPositions;
+                SessionData.perMonitorWallpaper;
+                return SessionData.getWallpaperPosition(modelData.name, root.source);
+            }
+            readonly property real wallpaperPosX: wallpaperPos.x
+            readonly property real wallpaperPosY: wallpaperPos.y
+            readonly property real wallpaperPosScale: wallpaperPos.scale
+
+            Timer {
+                id: positionRegenTimer
+                interval: Timing.debounceSlow
+                repeat: false
+                onTriggered: root.regenerate()
+            }
+
+            function handlePositionChanged() {
+                if (!_initialized || !displaySource)
+                    return;
+                if (!WallpaperPosition.supportsPosition(SessionData.getMonitorWallpaperFillMode(modelData.name)))
+                    return;
+                positionRegenTimer.restart();
+            }
+
+            onWallpaperPosXChanged: handlePositionChanged()
+            onWallpaperPosYChanged: handlePositionChanged()
+            onWallpaperPosScaleChanged: handlePositionChanged()
 
             readonly property var backingWindow: Window.window
             readonly property bool showsBackdrop: !source || isColorSource || loadFailed
-            readonly property bool backdropBusy: showsBackdrop && !(backdropLoader.item?.ready ?? false)
-            readonly property bool renderActive: backdropBusy || liveActive || _freezeWaitFrames > 0
-            property int _settleFrames: 3
 
             readonly property int maxTextureSize: 8192
             readonly property int textureWidth: Math.min(modelData.width, maxTextureSize)
             readonly property int textureHeight: Math.min(modelData.height, maxTextureSize)
 
             Component.onCompleted: {
+                _initialized = true;
                 if (!displaySource) {
                     contentReady = true;
                     return;
@@ -125,12 +151,12 @@ Variants {
                     return;
                 frozenLayer.scheduleUpdate();
                 _freezeWaitFrames = 3;
-                _settleFrames = 3;
-                // No wedge watchdog: an occluded surface may never produce frames, the freeze just waits
                 backingWindow?.update();
             }
 
             function completeFreeze() {
+                if (positionRegenTimer.running)
+                    return;
                 const live = liveLoader.item;
                 if (!live || !live.stable)
                     return;
@@ -145,52 +171,21 @@ Variants {
             onTextureHeightChanged: regenerate()
 
             function invalidate() {
-                _settleFrames = 3;
                 backingWindow?.update();
-                if (!_wedgeBounced)
-                    wedgeWatchdog.restart();
             }
 
-            onRenderActiveChanged: invalidate()
             onBackingWindowChanged: invalidate()
-
-            // Same wedge recovery as WallpaperBackground
-            property bool _wedgeBounced: false
-
-            Timer {
-                id: wedgeWatchdog
-                interval: 3000
-                repeat: false
-                onTriggered: {
-                    if (!root.backingWindow || !blurWallpaperWindow.visible || IdleService.isShellLocked)
-                        return;
-                    log.warn("no frame swapped on", modelData.name, "since last invalidate, re-attaching surface");
-                    root._wedgeBounced = true;
-                    surfaceReattach.restart();
-                }
-            }
-
-            Timer {
-                id: surfaceReattach
-                interval: 0
-                repeat: false
-                onTriggered: {
-                    root.surfaceBounce = true;
-                    Qt.callLater(() => {
-                        root.surfaceBounce = false;
-                    });
-                }
-            }
 
             Connections {
                 target: root.backingWindow
                 function onFrameSwapped() {
-                    if (root._settleFrames > 0)
-                        root._settleFrames--;
-                    root._wedgeBounced = false;
-                    wedgeWatchdog.stop();
-                    if (root._freezeWaitFrames > 0 && --root._freezeWaitFrames === 0)
+                    if (root._freezeWaitFrames <= 0)
+                        return;
+                    if (--root._freezeWaitFrames === 0) {
                         root.completeFreeze();
+                        return;
+                    }
+                    root.invalidate();
                 }
                 function onVisibleChanged() {
                     root.invalidate();

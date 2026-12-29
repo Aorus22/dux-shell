@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import qs.Common
 import qs.Modules.ControlCenter
 import qs.Services
 import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
+import "../../../Common/IconFolders.js" as IconFolders
+import "../../../DCommon/Widgets/MaterialShapes.js" as Shapes
 
 Item {
     id: root
@@ -27,6 +30,33 @@ Item {
     readonly property real badgeSide: Math.round(Math.max(Theme.iconSizeSmall - Theme.spacingXXS, Math.min(Theme.iconSizeSmall + Theme.spacingXS, side * 0.38)))
     readonly property real badgeOverhang: CcMetrics.isTahoe || CcMetrics.isAdwaita ? 0.08 : 0.14
     readonly property real fallbackGlyphSize: Math.round(side * (CcMetrics.isTahoe ? 0.48 : 0.50))
+    readonly property string maskShape: useShapeMask ? shape : "circle"
+    // Names outside the Material catalog are dux-icons tile outlines.
+    readonly property string outline: maskShape in Shapes.catalog ? "" : IconFolders.outlinePath(maskShape)
+    readonly property real shapeFit: outline !== "" ? IconFolders.circleFit(maskShape) : Math.min(1, Shapes.rotationScale(maskShape))
+
+    component AvatarShape: Shape {
+        id: avatarShape
+
+        property color color: Theme.primary
+
+        anchors.centerIn: parent
+        width: Math.round(parent.width * root.shapeFit)
+        height: width
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            // Both path sources share the 64-unit outline canvas.
+            scale: Qt.size(avatarShape.width / 64, avatarShape.height / 64)
+            fillColor: avatarShape.color
+            strokeColor: "transparent"
+            strokeWidth: -1
+
+            PathSvg {
+                path: root.outline !== "" ? root.outline : Shapes.buildPath(root.maskShape, 64, 64, false)
+            }
+        }
+    }
 
     PaperCutout {
         anchors.fill: parent
@@ -37,9 +67,7 @@ Item {
         seed: root.seed
     }
 
-    DMaterialShape {
-        anchors.fill: parent
-        shape: root.useShapeMask ? root.shape : "circle"
+    AvatarShape {
         color: root.badgeBg
         visible: !root.hasImage && !root.usePaperFrame
     }
@@ -60,10 +88,7 @@ Item {
         layer.enabled: root.hasImage
         visible: false
 
-        DMaterialShape {
-            anchors.fill: parent
-            shape: root.useShapeMask ? root.shape : "circle"
-        }
+        AvatarShape {}
     }
 
     Image {

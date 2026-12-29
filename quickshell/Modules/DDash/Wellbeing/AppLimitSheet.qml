@@ -5,6 +5,7 @@ import qs.DCommon.Design
 import qs.Modules.Settings.Widgets
 import qs.Modules.ControlCenter.Widgets
 import qs.Modules.DDash
+import qs.Widgets
 
 CcSheetDialog {
     id: root
@@ -18,9 +19,13 @@ CcSheetDialog {
     }
 
     panelWidth: DashMetrics.optionSheetWidth
-    iconName: "timer"
+    iconComponent: Component {
+        AppIcon {
+            appId: root.appId
+            iconSize: Theme.iconSizeLarge
+        }
+    }
     title: WellbeingService.appName(appId)
-    subtitle: I18n.tr("Daily limit", "screen time limit per day, total or for one app")
     showScrollBar: false
 
     SettingsGroup {
@@ -29,7 +34,6 @@ CcSheetDialog {
 
         SettingsRow {
             title: I18n.tr("Daily limit", "screen time limit per day, total or for one app")
-            subtitle: root.minutes > 0 ? I18n.tr("Notifies when today's use of this app passes the limit", "per-app daily screen time limit description") : I18n.tr("Off")
 
             DurationSteppers {
                 anchors.verticalCenter: parent.verticalCenter

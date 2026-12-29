@@ -16,18 +16,24 @@ Rectangle {
     property var secondaryValues: []
     property real maximum: 0
     property string maximumText: ""
+    readonly property string maximumLabel: I18n.tr("Max %1", "chart axis maximum, %1 is a value like 12 MB/s").arg(maximumText)
     property int historyLength: 0
+    // Shows only the newest part of the history; 0 shows all of it.
+    property int rangeSeconds: 0
+    property bool legendVisible: true
+    property bool grid: true
     property real chartHeight: Theme.listItemHeight * 2
-    property color cardColor: SystemMonitorStyle.cardBg
+    property color cardColor: ProcessListMetrics.cardColor
     property bool compact: false
     readonly property real padding: compact ? 0 : (SystemMonitorStyle.tahoe ? 14 : Theme.spacingL)
 
     readonly property bool hasSecondary: secondaryLabel !== ""
-    readonly property int spanSeconds: Math.round((historyLength > 0 ? historyLength : DgopService.historySize) * DgopService.updateInterval / 1000)
+    readonly property int rangePoints: rangeSeconds > 0 ? Math.max(1, Math.round(rangeSeconds * 1000 / DgopService.updateInterval)) : 0
+    readonly property int spanSeconds: rangeSeconds > 0 ? rangeSeconds : Math.round((historyLength > 0 ? historyLength : DgopService.historySize) * DgopService.updateInterval / 1000)
 
     implicitHeight: content.implicitHeight + padding * 2
     radius: SystemMonitorStyle.cardRadius
-    color: SystemMonitorStyle.paper ? SystemMonitorStyle.paperCard : (SystemMonitorStyle.tahoe ? SystemMonitorStyle.cardBg : (SystemMonitorStyle.adwaita ? SystemMonitorStyle.cardBg : cardColor))
+    color: cardColor
     border.width: !compact && (SystemMonitorStyle.adwaita || SystemMonitorStyle.tahoe || SystemMonitorStyle.paper) ? 1 : 0
     border.color: SystemMonitorStyle.borderColor
 
@@ -41,18 +47,19 @@ Rectangle {
         Item {
             width: parent.width
             height: legendRow.implicitHeight
+            visible: root.legendVisible
 
             Row {
                 id: legendRow
                 spacing: Theme.spacingL
 
-                LegendItem {
+                ChartLegendItem {
                     text: SystemMonitorStyle.paper ? root.label.toUpperCase() : root.label
                     value: root.compact ? "" : root.valueText
                     swatchColor: SystemMonitorStyle.accent
                 }
 
-                LegendItem {
+                ChartLegendItem {
                     visible: root.hasSecondary
                     text: SystemMonitorStyle.paper ? root.secondaryLabel.toUpperCase() : root.secondaryLabel
                     value: root.compact ? "" : root.secondaryValueText
@@ -65,7 +72,7 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.verticalCenter: legendRow.verticalCenter
                 visible: !root.compact && root.maximumText !== ""
-                text: I18n.tr("Max %1", "chart axis maximum, %1 is a value like 12 MB/s").arg(root.maximumText)
+                text: root.maximumLabel
                 font.family: SystemMonitorStyle.dataFontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.features: {
@@ -78,10 +85,11 @@ Rectangle {
         MetricChart {
             width: parent.width
             height: root.chartHeight
-            values: root.values
-            secondaryValues: root.hasSecondary ? root.secondaryValues : []
+            values: root.rangePoints > 0 ? root.values.slice(-root.rangePoints) : root.values
+            secondaryValues: !root.hasSecondary ? [] : root.rangePoints > 0 ? root.secondaryValues.slice(-root.rangePoints) : root.secondaryValues
             maximum: root.maximum
-            historyLength: root.historyLength
+            historyLength: root.rangePoints > 0 ? root.rangePoints : root.historyLength
+            grid: root.grid
         }
 
         Item {
@@ -104,49 +112,6 @@ Rectangle {
                 font.pixelSize: Theme.fontSizeSmall
                 color: SystemMonitorStyle.textSecondary
             }
-        }
-    }
-
-    component LegendItem: Row {
-        id: legendItem
-
-        property string text: ""
-        property string value: ""
-        property color swatchColor: SystemMonitorStyle.accent
-        property bool dashed: false
-
-        spacing: Theme.spacingXS
-
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.spacingXXS
-
-            Repeater {
-                model: legendItem.dashed ? 2 : 1
-
-                Rectangle {
-                    width: legendItem.dashed ? Theme.spacingS : Theme.spacingL
-                    height: Theme.outlineWidthFocused
-                    radius: SystemMonitorStyle.paper ? 0 : height / 2
-                    color: legendItem.swatchColor
-                }
-            }
-        }
-
-        StyledText {
-            text: legendItem.text
-            font.family: SystemMonitorStyle.dataFontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: SystemMonitorStyle.textSecondary
-        }
-
-        NumericText {
-            visible: text !== ""
-            text: legendItem.value
-            font.family: SystemMonitorStyle.dataFontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.weight: SystemMonitorStyle.paper ? Font.Bold : Theme.fontWeightMedium
-            color: SystemMonitorStyle.textPrimary
         }
     }
 }

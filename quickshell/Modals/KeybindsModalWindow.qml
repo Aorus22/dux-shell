@@ -28,9 +28,9 @@ DFloatingWindow {
     objectName: "keybindsModalWindow"
     surfaceColor: DesignSystem.material ? Theme.floatingWindowSurface : DesignSystem.windowBg
     title: I18n.tr("Keybinds")
-    minimumSize: Qt.size(Math.min(560, Screen.width), Math.min(400, Screen.height))
-    implicitWidth: 1000
-    implicitHeight: heightWithin(820, 100)
+    minimumSize: fittedMinimumSize(560, 400)
+    implicitWidth: fittedWidth(1000)
+    implicitHeight: fittedHeight(820)
     visible: false
 
     onVisibleChanged: {
@@ -60,9 +60,9 @@ DFloatingWindow {
 
             DActionButton {
                 iconName: "close_fullscreen"
-                buttonSize: Theme.buttonHeightXXS
+                buttonSize: Theme.buttonHeightXS
                 iconSize: Theme.iconSizeSmall
-                iconColor: DesignSystem.textColor
+                iconColor: DesignSystem.material ? Theme.onSurfaceVariant : DesignSystem.textColor
                 tooltipText: I18n.tr("Dock window")
                 onClicked: win.floatingToggleRequested()
             }

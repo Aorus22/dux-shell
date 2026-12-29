@@ -43,14 +43,25 @@ Item {
     readonly property bool isMaterial: CcMetrics.isMaterial
     readonly property bool isPaper: CcMetrics.isPaper
     readonly property bool tall: height >= CcMetrics.gridRowUnit * 2
+    readonly property bool expressive: isMaterial && widgetData?.sliderStyle === "expressive"
     readonly property bool vertical: tall && width < height
     readonly property bool useEmbeddedIcon: isTahoe
-    readonly property bool showLeadingAction: !useEmbeddedIcon
+    readonly property bool useInsetIcon: useEmbeddedIcon || expressive
+    readonly property bool showLeadingAction: !useInsetIcon
     readonly property bool showTrailingDetail: isAdwaita && showDetailAction
     readonly property bool showPaperReadout: (SliderStyle.showPaperReadout(isPaper, tall, width, CcMetrics.columnWidth * 3.5) || (showInlineValue && !tall && !useEmbeddedIcon && !showTrailingDetail)) && !vertical
     readonly property bool showLabel: tall && !vertical && width >= CcMetrics.expandedTileMinWidth
     readonly property bool showNumber: tall && (!vertical || height >= CcMetrics.gridRowUnit * 3)
-    readonly property real bodyRadius: CcMetrics.cardRadius
+    readonly property real bodyRadius: isMaterial && !tall ? Theme.cornerRadiusM : CcMetrics.cardRadius
+    // The outermost handle stays inside the rounded end, like the round action button.
+    readonly property real endInset: {
+        if (tall)
+            return 0;
+        const half = (height - bodyInset * 2) / 2;
+        const radius = Math.min(small ? CcMetrics.pillRadius(width, half * 2) : bodyRadius, half);
+        const over = slider.handleHeight / 2 - (half - radius);
+        return (over > 0 ? radius - Math.sqrt(Math.max(0, radius * radius - over * over)) : 0) + Theme.spacingXS;
+    }
     readonly property real contentPadding: tall ? (vertical ? Theme.spacingS : CcMetrics.tallTilePadding) : 0
     readonly property real actionSize: {
         const base = isMaterial ? (compact ? CcMetrics.touchTarget : Math.max(CcMetrics.touchTarget, CcMetrics.iconBoxSize)) : tall ? Math.max(CcMetrics.touchTarget, CcMetrics.tileBadgeSize) : CcMetrics.tileBadgeSize;
@@ -199,11 +210,11 @@ Item {
 
         Column {
             id: labels
-            anchors.left: (root.vertical || root.useEmbeddedIcon) ? parent.left : action.right
-            anchors.leftMargin: (root.vertical || root.useEmbeddedIcon) ? 0 : Theme.spacingM
+            anchors.left: (root.vertical || root.useInsetIcon) ? parent.left : action.right
+            anchors.leftMargin: (root.vertical || root.useInsetIcon) ? 0 : Theme.spacingM
             anchors.right: root.showTrailingDetail && !root.vertical ? detailAction.left : parent.right
             anchors.rightMargin: root.showTrailingDetail && !root.vertical ? Theme.spacingXS : 0
-            y: root.vertical ? (root.showTrailingDetail ? detailAction.height + Theme.spacingXS : 0) : (root.useEmbeddedIcon ? 0 : (action.height - height) / 2)
+            y: root.vertical ? (root.showTrailingDetail ? detailAction.height + Theme.spacingXS : 0) : (root.useInsetIcon ? 0 : (action.height - height) / 2)
             spacing: Theme.spacingXXS
             visible: root.tall
 
@@ -232,7 +243,7 @@ Item {
             visible: root.tall && root.isPaper && !root.vertical
             anchors.left: parent.left
             anchors.right: parent.right
-            y: (root.useEmbeddedIcon ? labels.height : Math.max(action.height, labels.height)) + Math.round(Theme.spacingM / 2)
+            y: (root.useInsetIcon ? labels.height : Math.max(action.height, labels.height)) + Math.round(Theme.spacingM / 2)
             height: DesignSystem.dividerWidth
             color: CcMetrics.rowDividerColor
         }
@@ -245,13 +256,13 @@ Item {
                     return (root.showTrailingDetail ? detailAction.height + Theme.spacingXS : 0) + (root.showNumber ? labels.height + Theme.spacingS : 0);
                 if (!root.tall)
                     return 0;
-                return (root.useEmbeddedIcon ? labels.height : Math.max(action.height, labels.height)) + Theme.spacingM;
+                return (root.useInsetIcon ? labels.height : Math.max(action.height, labels.height)) + Theme.spacingM;
             }
             readonly property real bottomEdge: (root.vertical && root.showLeadingAction) ? action.y - Theme.spacingS : parent.height
             anchors.left: parent.left
-            anchors.leftMargin: (root.tall || root.useEmbeddedIcon) ? 0 : action.width + Theme.spacingS
+            anchors.leftMargin: (root.tall || root.useEmbeddedIcon) ? 0 : root.expressive ? root.endInset : action.width + Theme.spacingS
             anchors.right: parent.right
-            anchors.rightMargin: (root.tall || root.useEmbeddedIcon) ? 0 : ((root.showTrailingDetail ? detailAction.width + Theme.spacingXS : 0) + (root.showPaperReadout ? paperValueReadout.width + Theme.spacingS : 0))
+            anchors.rightMargin: (root.tall || root.useEmbeddedIcon) ? 0 : ((root.isMaterial ? root.endInset : 0) + (root.showTrailingDetail ? detailAction.width + Theme.spacingXS : 0) + (root.showPaperReadout ? paperValueReadout.width + Theme.spacingS : 0))
             y: topEdge
             height: Math.max(0, bottomEdge - topEdge)
 
@@ -272,13 +283,12 @@ Item {
                 trackTextColor: root.isMaterial ? Theme.onSecondaryContainer : root.resolvedTrackTextColor
                 handleColor: root.isTahoe ? root.tahoeThumbColor : "transparent"
                 handleBorderColor: root.isTahoe ? root.tahoeThumbBorderColor : "transparent"
-                insetIcon: root.useEmbeddedIcon ? root.iconName : ""
+                insetIcon: root.useInsetIcon ? root.iconName : ""
                 insetIconRotation: root.vertical ? 90 : 0
                 insetIconPosition: "start"
-                insetIconClickable: root.useEmbeddedIcon
+                insetIconClickable: root.useInsetIcon
                 insetIconLabel: root.iconLabel
                 insetIconTooltip: root.iconTooltip || root.iconLabel
-                insetIconSize: SliderStyle.tahoeIconSize(root.tahoeTrackHeight, Theme.iconSizeSmall, Theme.iconSizeMedium)
                 insetIconOnFillColor: root.resolvedFillTextColor
                 insetIconOnThumbColor: root.resolvedThumbTextColor
                 insetIconOnTrackColor: root.resolvedTrackTextColor
@@ -325,6 +335,12 @@ Item {
                     restoreMode: Binding.RestoreBinding
                 }
 
+                Binding on insetIconSize {
+                    when: root.isTahoe
+                    value: SliderStyle.tahoeIconSize(root.tahoeTrackHeight, Theme.iconSizeSmall, Theme.iconSizeMedium)
+                    restoreMode: Binding.RestoreBinding
+                }
+
                 Binding on trackHeight {
                     when: root.isPaper
                     value: root.paperTrackExtent
@@ -334,6 +350,12 @@ Item {
                 Binding on handleHeight {
                     when: root.isPaper
                     value: root.paperHandleExtent
+                    restoreMode: Binding.RestoreBinding
+                }
+
+                Binding on insetIconSize {
+                    when: !root.tall && !root.small && root.isMaterial
+                    value: Math.min(CcMetrics.iconBoxIconSize, CcMetrics.stripTrackHeight - Theme.spacingXS * 2)
                     restoreMode: Binding.RestoreBinding
                 }
             }

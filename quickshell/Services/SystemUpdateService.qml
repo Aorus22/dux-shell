@@ -67,6 +67,10 @@ Singleton {
     property string migrateCommand: "dms migrate dux"
 
     readonly property int updateCount: availableUpdates.length
+    readonly property string removalNotice: {
+        const names = useCustomCommand ? [] : _rawUpdates.filter(p => p.uninstall).map(p => p.name);
+        return names.length > 0 ? I18n.tr("%1 will be removed from your system.", "modal confirmation text for uninstalling an app").arg(names.join(", ")) : "";
+    }
     readonly property var systemUpdates: availableUpdates.filter(p => !shellUpdate || p.name !== shellUpdate.name)
     // The feed never flips this: DMS only updates through the package manager.
     readonly property bool shellUpdateAvailable: shellUpdate !== null
@@ -86,14 +90,14 @@ Singleton {
     readonly property bool helperAvailable: sysupdateAvailable && backends.length > 0
     readonly property bool useCustomCommand: SettingsData.updaterUseCustomCommand && (SettingsData.updaterCustomCommand || "").trim().length > 0
 
-    // Arch repository packages must upgrade together.
-    readonly property bool systemHoldsAllowed: !["pacman", "paru", "yay", "shelly"].includes(pkgManager)
+    // Arch and moss repository packages must upgrade together.
+    readonly property bool systemHoldsAllowed: !["pacman", "paru", "yay", "shelly", "moss"].includes(pkgManager)
 
     function canIgnorePackage(pkg) {
         if (!pkg)
             return false;
         if (pkgManager === "shelly")
-            return pkg.repo === "flatpak";
+            return pkg.repo === "flatpak" || pkg.repo === "homebrew";
         return systemHoldsAllowed || pkg.repo !== "system";
     }
 
@@ -144,11 +148,19 @@ Singleton {
         }
         function onUpdaterIncludeFlatpakChanged() {
             root._refilter();
+            root._syncExcluded(SettingsData.updaterIncludeFlatpak);
+        }
+        function onUpdaterIncludeHomebrewChanged() {
+            root._refilter();
+            root._syncExcluded(SettingsData.updaterIncludeHomebrew);
         }
         function onUpdaterIgnoredPackagesChanged() {
             root._refilter();
         }
         function on_HasLoadedChanged() {
+            root._syncExcluded(false);
+            if (root.pollWanted && root.sysupdateAvailable)
+                root.setInterval(SettingsData.updaterIntervalSeconds);
             Qt.callLater(() => root._maybeStartupCheck());
         }
     }
@@ -169,6 +181,7 @@ Singleton {
         const has = DMSService.capabilities.includes("sysupdate");
         if (has && !sysupdateAvailable) {
             sysupdateAvailable = true;
+            _syncExcluded(false);
             requestRepoStatus();
             if (pollWanted) {
                 requestState();
@@ -328,14 +341,38 @@ Singleton {
 
     function _filterUpdates(pkgs) {
         return (pkgs || []).filter(p => {
+            if (p.uninstall)
+                return false;
             if (!SettingsData.updaterAllowAUR && p.repo === "aur")
                 return false;
             if (!SettingsData.updaterIncludeFlatpak && p.repo === "flatpak")
+                return false;
+            if (!SettingsData.updaterIncludeHomebrew && p.repo === "homebrew")
                 return false;
             if (!canIgnorePackage(p))
                 return true;
             return !_isIgnored(p);
         });
+    }
+
+    function excludedRepos() {
+        const repos = [];
+        if (!SettingsData.updaterIncludeFlatpak)
+            repos.push("flatpak");
+        if (!SettingsData.updaterIncludeHomebrew)
+            repos.push("homebrew");
+        return repos;
+    }
+
+    // Settings load asynchronously; their defaults must not reach the daemon.
+    function _syncExcluded(recheck) {
+        if (!DMSService.isConnected || !sysupdateAvailable || !SettingsData._hasLoaded)
+            return;
+        if (recheck && pollWanted) {
+            DMSService.sysupdateRefresh(true, null, true, excludedRepos());
+            return;
+        }
+        DMSService.sysupdateSetExcluded(excludedRepos(), null);
     }
 
     function _refilter() {
@@ -399,7 +436,7 @@ Singleton {
     }
 
     function checkForUpdates() {
-        DMSService.sysupdateRefresh(false, null);
+        DMSService.sysupdateRefresh(false, null, false, excludedRepos());
         if (releasesRefCount > 0)
             loadReleases(true);
     }
@@ -446,14 +483,14 @@ Singleton {
             _startupCheckDone = false;
             return;
         }
-        if (!SettingsData.updaterCheckOnStart)
+        if (!SettingsData._hasLoaded || !SettingsData.updaterCheckOnStart)
             return;
         if (_startupCheckDone)
             return;
         if (!DMSService.isConnected || !sysupdateAvailable)
             return;
         _startupCheckDone = true;
-        Qt.callLater(() => DMSService.sysupdateRefresh(false, null, true));
+        Qt.callLater(() => DMSService.sysupdateRefresh(false, null, true, root.excludedRepos()));
     }
 
     onPollWantedChanged: {

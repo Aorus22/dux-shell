@@ -22,9 +22,11 @@ Singleton {
 
     readonly property var _pinKeys: ["brightnessDevicePins", "wifiNetworkPins", "bluetoothDevicePins", "audioInputDevicePins", "audioOutputDevicePins"]
     readonly property var _historyKeys: ["browserUsageHistory", "filePickerUsageHistory"]
-    readonly property var _dataKeys: ["fileBrowserSettings", "processFilterTypes", "pluginViewSort", "pluginViewFilter", "dashFocusCardId", "controlCenterCollapsedCategories", "mediaLyricsOpen", "matugenPreviews", "matugenSeedPreviews", "matugenAppliedKey", "lockScreenPlacementSamples", "systemSoundVolume"].concat(_pinKeys, _historyKeys)
+    readonly property var _dataKeys: ["fileBrowserSettings", "processFilterTypes", "pluginViewSort", "pluginViewFilter", "disabledPluginsSnapshot", "disabledDesktopWidgetsSnapshot", "dashFocusCardId", "controlCenterCollapsedCategories", "mediaLyricsOpen", "matugenPreviews", "matugenSeedPreviews", "matugenAppliedKey", "lockScreenPlacementSamples", "sidebarWidths", "screenModels", "systemSoundVolume"].concat(_pinKeys, _historyKeys)
 
-    property string pluginViewFilter: "enabled"
+    property string pluginViewFilter: "all"
+    property var disabledPluginsSnapshot: []
+    property var disabledDesktopWidgetsSnapshot: []
     property string dashFocusCardId: ""
     property var controlCenterCollapsedCategories: []
     property bool mediaLyricsOpen: false
@@ -50,6 +52,8 @@ Singleton {
     property var audioOutputDevicePins: ({})
 
     property var fileBrowserSettings: ({})
+    property var sidebarWidths: ({})
+    property var screenModels: ({})
 
     Component.onCompleted: {
         loadCache();
@@ -72,6 +76,23 @@ Singleton {
         }
         root[key] = value;
         saveCache();
+    }
+
+    function updateScreenModels(outputs) {
+        if (!_hasLoaded)
+            loadCache();
+        const models = Object.assign({}, screenModels || {});
+        let changed = false;
+        for (const output of outputs || []) {
+            const name = output?.name;
+            const model = typeof output?.model === "string" ? output.model.trim() : "";
+            if (!name || !model || model.toLowerCase() === "unknown" || models[name] === model)
+                continue;
+            models[name] = model;
+            changed = true;
+        }
+        if (changed)
+            set("screenModels", models);
     }
 
     function migratePins(pins) {
@@ -129,7 +150,9 @@ Singleton {
                 const cache = JSON.parse(content);
                 _loadedCacheVersion = cache.configVersion || 0;
 
-                pluginViewFilter = ["all", "enabled", "disabled", "updates"].includes(cache.pluginViewFilter) ? cache.pluginViewFilter : "enabled";
+                pluginViewFilter = ["all", "enabled", "disabled", "updates"].includes(cache.pluginViewFilter) ? cache.pluginViewFilter : "all";
+                disabledPluginsSnapshot = Array.isArray(cache.disabledPluginsSnapshot) ? cache.disabledPluginsSnapshot.filter(id => typeof id === "string" && id.length > 0) : [];
+                disabledDesktopWidgetsSnapshot = Array.isArray(cache.disabledDesktopWidgetsSnapshot) ? cache.disabledDesktopWidgetsSnapshot.filter(id => typeof id === "string" && id.length > 0) : [];
                 dashFocusCardId = typeof cache.dashFocusCardId === "string" ? cache.dashFocusCardId : "";
                 controlCenterCollapsedCategories = Array.isArray(cache.controlCenterCollapsedCategories) ? cache.controlCenterCollapsedCategories.filter(id => typeof id === "string") : [];
                 mediaLyricsOpen = cache.mediaLyricsOpen === true;
@@ -175,6 +198,15 @@ Singleton {
                     };
                 }
                 fileBrowserSettings = withLegacyLastPaths(fileBrowserSettings, cache);
+                sidebarWidths = cache.sidebarWidths && typeof cache.sidebarWidths === "object" && !Array.isArray(cache.sidebarWidths) ? cache.sidebarWidths : {};
+                const cachedModels = {};
+                if (cache.screenModels && typeof cache.screenModels === "object" && !Array.isArray(cache.screenModels)) {
+                    for (const [name, model] of Object.entries(cache.screenModels)) {
+                        if (typeof name === "string" && name && typeof model === "string" && model)
+                            cachedModels[name] = model;
+                    }
+                }
+                screenModels = cachedModels;
 
                 for (const key of _pinKeys.concat(_historyKeys)) {
                     root[key] = cache[key] !== undefined ? cache[key] : {};
@@ -212,6 +244,8 @@ Singleton {
             "processFilterTypes": processFilterTypes,
             "pluginViewSort": pluginViewSort,
             "pluginViewFilter": pluginViewFilter,
+            "disabledPluginsSnapshot": disabledPluginsSnapshot,
+            "disabledDesktopWidgetsSnapshot": disabledDesktopWidgetsSnapshot,
             "dashFocusCardId": dashFocusCardId,
             "controlCenterCollapsedCategories": controlCenterCollapsedCategories,
             "mediaLyricsOpen": mediaLyricsOpen,
@@ -220,6 +254,8 @@ Singleton {
             "matugenAppliedKey": matugenAppliedKey,
             "lockScreenPlacementSamples": lockScreenPlacementSamples,
             "fileBrowserSettings": fileBrowserSettings,
+            "sidebarWidths": sidebarWidths,
+            "screenModels": screenModels,
             "configVersion": cacheConfigVersion
         };
         for (const key of _pinKeys.concat(_historyKeys)) {

@@ -8,7 +8,7 @@ import qs.Widgets
 DFloatingWindow {
     id: root
 
-    readonly property int modalWidth: 720
+    readonly property int modalWidth: widthWithin(720, 80)
     readonly property int modalHeight: heightWithin(760, 80)
 
     signal changelogDismissed
@@ -130,7 +130,7 @@ DFloatingWindow {
 
             DFab {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Let's go"
+                text: I18n.tr("Close")
                 iconName: "check"
                 colorRole: "primary"
                 onClicked: root.dismiss()

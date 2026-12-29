@@ -1,11 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import qs.Common
-import qs.Modules.DBar
-import qs.DCommon.Design
 import qs.DCommon.Widgets
 import qs.Widgets
 
@@ -16,11 +13,15 @@ Item {
     property var menuHandle: trayItem?.menu ?? null
     property var anchorWindow: null
     property var bar: null
+    // The menu's own background, which a disabled entry's icon fades into.
+    property color surfaceColor: PopoutMetrics.solidSurfaceColor
+    property real containerRadius: PopoutMetrics.clipRadius
+    property real inset: PopoutMetrics.menuPadding
 
-    signal closeRequested()
-    signal actionTriggered()
+    signal closeRequested
+    signal actionTriggered
 
-    implicitWidth: Math.max(Theme.fieldDefaultWidth, menuColumn.implicitWidth)
+    implicitWidth: Math.max(Theme.fieldDefaultWidth, menuColumn.rowsWidth)
     implicitHeight: menuColumn.implicitHeight
     width: implicitWidth
     height: implicitHeight
@@ -56,6 +57,18 @@ Item {
         }
     }
 
+    function toggleIcon(entry) {
+        const checked = entry?.checkState === Qt.Checked;
+        switch (entry?.buttonType) {
+        case QsMenuButtonType.CheckBox:
+            return checked ? "check_box" : "check_box_outline_blank";
+        case QsMenuButtonType.RadioButton:
+            return checked ? "radio_button_checked" : "radio_button_unchecked";
+        default:
+            return "";
+        }
+    }
+
     function goBack() {
         if (!entryStack.count)
             return;
@@ -87,248 +100,87 @@ Item {
             root.closeRequested();
     }
 
-    Column {
+    DMenuRows {
         id: menuColumn
         width: root.width > 0 ? root.width : Theme.fieldDefaultWidth
         spacing: PopoutMetrics.menuItemSpacing
+        outerRadius: Math.max(0, root.containerRadius - root.inset)
+        innerRadius: Math.min(PopoutMetrics.menuItemRadius, outerRadius)
 
-        Rectangle {
+        DMenuItem {
+            readonly property bool autoOverflow: root.bar?.isAutoOverflowTrayItem(root.trayItem) ?? false
+            readonly property string itemKey: TrayMenuManager.getTrayItemKey(root.trayItem)
+            readonly property bool manuallyHidden: root.bar ? root.bar.isManualHiddenTrayItem(root.trayItem) : SessionData.isHiddenTrayId(itemKey)
+
             visible: entryStack.count === 0
-            width: parent.width
-            height: BarMetrics.menuRowHeight
-            radius: PopoutMetrics.menuItemRadius
-            color: visibilityToggleArea.pressed ? PopoutMetrics.menuPressedFill : visibilityToggleArea.containsMouse ? PopoutMetrics.menuHoverFill : "transparent"
-
-            StyledText {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                text: {
-                    const itemTitle = root.trayItem?.tooltipTitle || root.trayItem?.id || I18n.tr("Unknown");
-                    if (root.bar && root.bar.isAutoOverflowTrayItem(root.trayItem))
-                        return itemTitle + " · " + I18n.tr("Keep in Bar");
-                    return itemTitle;
-                }
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: PopoutMetrics.menuFontWeight
-                color: (PopoutMetrics.isTahoe && visibilityToggleArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.surfaceTextMedium : DesignSystem.textMuted)
-                elide: Text.ElideMiddle
-                wrapMode: Text.NoWrap
-                maximumLineCount: 1
-                width: parent.width - Theme.spacingS * 2 - (Theme.iconSizeSmall + Theme.spacingS)
+            text: {
+                const itemTitle = root.trayItem?.tooltipTitle || root.trayItem?.id || I18n.tr("Unknown");
+                return autoOverflow ? itemTitle + " · " + I18n.tr("Keep in Bar") : itemTitle;
             }
-
-            DIcon {
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                name: {
-                    if (root.bar && root.bar.isAutoOverflowTrayItem(root.trayItem))
-                        return "push_pin";
-                    const itemKey = TrayMenuManager.getTrayItemKey(root.trayItem);
-                    const isHidden = root.bar ? root.bar.isManualHiddenTrayItem(root.trayItem) : SessionData.isHiddenTrayId(itemKey);
-                    return isHidden ? "visibility" : "visibility_off";
-                }
-                size: Theme.iconSizeSmall
-                color: (PopoutMetrics.isTahoe && visibilityToggleArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.widgetTextColor : DesignSystem.textColor)
-            }
-
-            MouseArea {
-                id: visibilityToggleArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    const itemKey = TrayMenuManager.getTrayItemKey(root.trayItem);
-                    if (!itemKey)
-                        return;
-                    if (root.bar && root.bar.isAutoOverflowTrayItem(root.trayItem)) {
-                        root.bar.promoteTrayItemToBar(root.trayItem);
-                    } else {
-                        const isHidden = root.bar ? root.bar.isManualHiddenTrayItem(root.trayItem) : SessionData.isHiddenTrayId(itemKey);
-                        if (isHidden)
-                            SessionData.showTrayId(itemKey);
-                        else
-                            SessionData.hideTrayId(itemKey);
-                    }
-                    root.closeRequested();
-                }
+            trailingIconName: autoOverflow ? "push_pin" : manuallyHidden ? "visibility" : "visibility_off"
+            onClicked: {
+                if (!itemKey)
+                    return;
+                if (autoOverflow)
+                    root.bar.promoteTrayItemToBar(root.trayItem);
+                else if (manuallyHidden)
+                    SessionData.showTrayId(itemKey);
+                else
+                    SessionData.hideTrayId(itemKey);
+                root.closeRequested();
             }
         }
 
-        Rectangle {
-            visible: entryStack.count === 0
-            width: parent.width
-            height: Theme.dividerWidth
-            color: PopoutMetrics.menuSeparatorColor
-        }
-
-        Rectangle {
+        DMenuItem {
             visible: entryStack.count > 0
-            width: parent.width
-            height: BarMetrics.menuRowHeight
-            radius: PopoutMetrics.menuItemRadius
-            color: backArea.pressed ? PopoutMetrics.menuPressedFill : backArea.containsMouse ? PopoutMetrics.menuHoverFill : "transparent"
-
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.spacingXS
-
-                DIcon {
-                    name: "arrow_back"
-                    size: Theme.iconSizeSmall
-                    color: (PopoutMetrics.isTahoe && backArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.widgetTextColor : DesignSystem.textColor)
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                StyledText {
-                    text: I18n.tr("Back")
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.weight: PopoutMetrics.menuFontWeight
-                    color: (PopoutMetrics.isTahoe && backArea.containsMouse) ? PopoutMetrics.menuSelectedTextColor : (DesignSystem.material ? Theme.widgetTextColor : DesignSystem.textColor)
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-
-            MouseArea {
-                id: backArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.goBack()
-            }
+            iconName: "arrow_back"
+            text: I18n.tr("Back")
+            onClicked: root.goBack()
         }
 
-        Rectangle {
-            visible: entryStack.count > 0
-            width: parent.width
-            height: Theme.dividerWidth
-            color: PopoutMetrics.menuSeparatorColor
-        }
+        DMenuDivider {}
 
         Repeater {
             model: entryStack.count ? (subOpener.children ? subOpener.children : (topEntry()?.children || [])) : rootOpener.children
 
-            Rectangle {
+            Item {
                 id: menuEntryDelegate
                 required property var modelData
                 readonly property var menuEntry: modelData
-                readonly property bool rowHovered: !menuEntry?.isSeparator && (menuEntry?.enabled !== false) && entryItemArea.containsMouse
-                readonly property color rowInk: (PopoutMetrics.isTahoe && rowHovered) ? PopoutMetrics.menuSelectedTextColor : ((menuEntry?.enabled !== false) ? DesignSystem.textColor : DesignSystem.textMuted)
+                readonly property bool isSeparator: menuEntry?.isSeparator ?? false
 
                 width: menuColumn.width
-                height: menuEntry?.isSeparator ? Theme.dividerWidth : BarMetrics.menuRowHeight
-                radius: menuEntry?.isSeparator ? 0 : PopoutMetrics.menuItemRadius
-                color: {
-                    if (menuEntry?.isSeparator)
-                        return PopoutMetrics.menuSeparatorColor;
-                    if (menuEntry?.enabled === false)
-                        return "transparent";
-                    return entryItemArea.pressed ? PopoutMetrics.menuPressedFill : entryItemArea.containsMouse ? PopoutMetrics.menuHoverFill : "transparent";
+                height: isSeparator ? entryDivider.height : entryItem.implicitHeight
+
+                DMenuDivider {
+                    id: entryDivider
+                    visible: menuEntryDelegate.isSeparator
                 }
 
-                MouseArea {
-                    id: entryItemArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: !menuEntry?.isSeparator && (menuEntry?.enabled !== false)
-                    cursorShape: Qt.PointingHandCursor
-
+                DMenuItem {
+                    id: entryItem
+                    readonly property string toggleIcon: root.toggleIcon(menuEntryDelegate.menuEntry)
+                    readonly property color appIconColor: Theme.blend(root.surfaceColor, iconColor, iconColor.a)
+                    visible: !menuEntryDelegate.isSeparator
+                    enabled: menuEntryDelegate.menuEntry?.enabled !== false
+                    appIcon: menuEntryDelegate.menuEntry?.icon ? "image:" + TrayMenuManager.coloredIcon(menuEntryDelegate.menuEntry.icon, appIconColor) : ""
+                    text: menuEntryDelegate.menuEntry?.text || ""
+                    submenu: menuEntryDelegate.menuEntry?.hasChildren ?? false
+                    iconName: toggleIcon
+                    trailingIconName: appIcon !== "" && !submenu ? toggleIcon : ""
                     onClicked: {
-                        if (!menuEntry || menuEntry.isSeparator)
+                        const entry = menuEntryDelegate.menuEntry;
+                        if (!entry)
                             return;
-                        if (menuEntry.hasChildren) {
-                            root.showSubMenu(menuEntry);
+                        if (entry.hasChildren) {
+                            root.showSubMenu(entry);
                             return;
                         }
-                        if (typeof menuEntry.activate === "function") {
-                            menuEntry.activate();
-                        } else if (typeof menuEntry.triggered === "function") {
-                            menuEntry.triggered();
-                        }
+                        if (typeof entry.activate === "function")
+                            entry.activate();
+                        else if (typeof entry.triggered === "function")
+                            entry.triggered();
                         root.actionTriggered();
-                    }
-                }
-
-                RowLayout {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.spacingS
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.spacingXS
-                    visible: !menuEntry?.isSeparator
-
-                    Rectangle {
-                        Layout.preferredWidth: Theme.iconSizeSmall
-                        Layout.preferredHeight: Theme.iconSizeSmall
-                        Layout.alignment: Qt.AlignVCenter
-                        visible: menuEntry?.buttonType !== undefined && menuEntry.buttonType !== 0
-                        radius: menuEntry?.buttonType === 2 ? Theme.cornerRadiusFull : (DesignSystem.material ? Theme.cornerRadiusXXS : Math.min(DesignSystem.badgeRadius, 4))
-                        border.width: DesignSystem.borderWidth
-                        border.color: menuEntryDelegate.rowHovered && PopoutMetrics.isTahoe ? menuEntryDelegate.rowInk : DesignSystem.borderStrong
-                        color: "transparent"
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width - Theme.spacingXS - Theme.spacingXXS
-                            height: parent.height - Theme.spacingXS - Theme.spacingXXS
-                            radius: menuEntry?.buttonType === 2 ? Theme.cornerRadiusFull : (DesignSystem.material ? Theme.cornerRadiusXXS : Math.min(DesignSystem.badgeRadius, 3))
-                            color: (PopoutMetrics.isTahoe && menuEntryDelegate.rowHovered) ? menuEntryDelegate.rowInk : DesignSystem.accentColor
-                            visible: menuEntry?.checkState === 2
-                        }
-
-                        DIcon {
-                            anchors.centerIn: parent
-                            name: "check"
-                            size: Theme.iconSizeSmall - Theme.spacingXS - Theme.spacingXXS
-                            color: (PopoutMetrics.isTahoe && menuEntryDelegate.rowHovered) ? DesignSystem.accentColor : DesignSystem.onAccentColor
-                            visible: menuEntry?.buttonType === 1 && menuEntry?.checkState === 2
-                        }
-                    }
-
-                    Item {
-                        Layout.preferredWidth: Theme.iconSizeSmall
-                        Layout.preferredHeight: Theme.iconSizeSmall
-                        Layout.alignment: Qt.AlignVCenter
-                        visible: (menuEntry?.icon ?? "") !== ""
-
-                        Image {
-                            anchors.fill: parent
-                            source: menuEntry?.icon || ""
-                            sourceSize.width: Theme.iconSizeSmall
-                            sourceSize.height: Theme.iconSizeSmall
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                        }
-                    }
-
-                    StyledText {
-                        text: menuEntry?.text || ""
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: PopoutMetrics.menuFontWeight
-                        color: menuEntryDelegate.rowInk
-                        elide: Text.ElideRight
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        wrapMode: Text.NoWrap
-                    }
-
-                    Item {
-                        Layout.preferredWidth: Theme.iconSizeSmall
-                        Layout.preferredHeight: Theme.iconSizeSmall
-                        Layout.alignment: Qt.AlignVCenter
-                        visible: menuEntry?.hasChildren ?? false
-
-                        DIcon {
-                            anchors.centerIn: parent
-                            name: "chevron_right"
-                            size: Theme.iconSizeSmall - 2
-                            color: menuEntryDelegate.rowInk
-                        }
                     }
                 }
             }
