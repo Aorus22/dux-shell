@@ -633,11 +633,10 @@ Singleton {
                 },
                 {
                     "id": "network_status",
-                    "advanced": true,
-                    "text": I18n.tr("Status"),
+                    "text": I18n.tr("Routing and status"),
                     "icon": "lan",
                     "tabIndex": 7,
-                    "hint": I18n.tr("Backend and connection preference")
+                    "hint": I18n.tr("Internet priority, file transfers and active network routes")
                 }
             ]
         },

@@ -145,7 +145,10 @@ SettingsCard {
         loadRoutes();
     }
 
-    onDraftObjectChanged: resync()
+    onDraftObjectChanged: {
+        lanHost.value = "";
+        resync();
+    }
     Component.onCompleted: loadRoutes()
 
     component TextRow: SettingsTextFieldRow {
@@ -181,6 +184,40 @@ SettingsCard {
                 }))
         stored: root.method
         onPicked: value => root.setMethod(value)
+    }
+
+    SettingsRow {
+        visible: lanHost.visible
+        title: I18n.tr("Local Ethernet")
+        subtitle: I18n.tr("Use another connection for internet and DNS.")
+    }
+
+    SettingsTextFieldRow {
+        id: lanHost
+
+        visible: root.family === 4 && root.isAuto && root.editor.draft?.connection?.type === "802-3-ethernet"
+        text: I18n.tr("Device IPv4 address")
+        placeholderText: I18n.tr("e.g. 192.168.1.200", "example device IPv4 address")
+        readonly property var preset: visible ? CE.lanHostPreset(root.section, value) : null
+        isError: value.trim() !== "" && !preset
+        description: isError ? I18n.tr("Enter a valid device IP with no conflicting gateway route.") : ""
+
+        actions: DButton {
+            text: I18n.tr("Set route")
+            buttonHeight: Theme.buttonHeightXS
+            enabled: lanHost.preset !== null && root.routesOk && metricRow.ok
+            onClicked: {
+                root.editor.setSection("ipv4", lanHost.preset);
+                const ipv6 = root.editor.draft.ipv6;
+                if (ipv6 && !["disabled", "ignore"].includes(ipv6.method)) {
+                    root.editor.setValue("ipv6", "never-default", true);
+                    root.editor.setValue("ipv6", "ignore-auto-dns", true);
+                }
+                root.loadRoutes();
+                metricRow.sync();
+                lanHost.value = "";
+            }
+        }
     }
 
     TextRow {

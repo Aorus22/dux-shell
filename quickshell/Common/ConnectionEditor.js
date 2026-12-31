@@ -711,3 +711,120 @@ function lastUsed(timestamp, nowSec) {
         return "yesterday";
     return "date";
 }
+
+function lanHostPreset(ipv4, input) {
+    const dest = input.trim();
+    const first = Number(dest.split(".")[0]);
+    if (!_isIpv4(dest) || first === 0 || first === 127 || first >= 224 || (ipv4.method ?? "auto") !== "auto")
+        return null;
+    const routes = (ipv4["route-data"] ?? []).slice();
+    const existing = routes.filter(r => r.dest === dest && r.prefix === 32);
+    if (existing.some(r => r["next-hop"] || (r.type && r.type !== "unicast")))
+        return null;
+    if (!existing.length)
+        routes.push({dest, prefix: 32});
+    return Object.assign({}, ipv4, {
+        "route-data": routes,
+        "route-metric": 900,
+        "never-default": true,
+        "ignore-auto-dns": true,
+        "ignore-auto-routes": true,
+        "may-fail": false
+    });
+}
+
+function routingRole(ip) {
+    if (ip["never-default"])
+        return "local";
+    const metric = ip["route-metric"] ?? -1;
+    if (ip["ignore-auto-routes"] || ip["ignore-auto-dns"])
+        return "custom";
+    return ({"-1": "auto", "50": "primary", "950": "backup"})[metric] ?? "custom";
+}
+
+function routingDraft(settings, role, host, remove) {
+    const out = copy(settings);
+    const ip = out.ipv4;
+    if (!ip || (ip.method ?? "auto") !== "auto")
+        return null;
+    if (role !== "keep") {
+        const metric = {auto: -1, primary: 50, backup: 950, local: 900}[role];
+        if (metric === undefined)
+            return null;
+        for (const section of [ip, out.ipv6]) {
+            if (!section || ["disabled", "ignore", "link-local"].includes(section.method))
+                continue;
+            section["never-default"] = role === "local";
+            section["ignore-auto-dns"] = role === "local";
+            section["ignore-auto-routes"] = role === "local";
+            section["route-metric"] = metric;
+        }
+    }
+    const dest = host.trim();
+    if (dest) {
+        const preset = lanHostPreset(ip, dest);
+        if (!preset)
+            return null;
+        const routes = ip["route-data"] ?? [];
+        if (remove) {
+            const matches = routes.filter(r => r.dest === dest && r.prefix === 32);
+            if (matches.length !== 1 || Object.keys(matches[0]).some(k => !["dest", "prefix"].includes(k)))
+                return null;
+            ip["route-data"] = routes.filter(r => r !== matches[0]);
+        } else {
+            ip["route-data"] = preset["route-data"];
+        }
+    }
+    return out;
+}
+
+function routeSummary(output) {
+    try {
+        const route = JSON.parse(output)[0];
+        return route.dev && route.prefsrc ? route.dev + " · " + route.prefsrc : "";
+    } catch (error) {
+        return "";
+    }
+}
+
+function smbEndpoints(output) {
+    return [...new Set(output.trim().split("\n").map(line => {
+        const fields = line.trim().split(/\s+/);
+        if (fields.length < 4 || !fields[3].endsWith(":445"))
+            return "";
+        return fields[2].replace(/:\d+$/, "") + " → " + fields[3].slice(0, -4);
+    }).filter(Boolean))];
+}
+
+// Each edit is scoped to one choice. Internet changes leave host routes alone.
+function pathChange(settings, internet, selected, host) {
+    if (!internet) {
+        const routes = settings.ipv4?.["route-data"] ?? [];
+        if (!selected && !routes.some(r => r.dest === host && r.prefix === 32))
+            return {};
+        const next = routingDraft(settings, "keep", host, !selected);
+        return next ? settingsDiff(settings, next) ?? {} : null;
+    }
+    const next = copy(settings);
+    if (next.ipv4?.method !== "auto")
+        return null;
+    for (const family of ["ipv4", "ipv6"]) {
+        const ip = next[family];
+        if (!ip || !["auto", "dhcp"].includes(ip.method))
+            continue;
+        if (selected) {
+            ip["never-default"] = false;
+            ip["ignore-auto-routes"] = false;
+            if (settings[family]["never-default"])
+                ip["ignore-auto-dns"] = false;
+            ip["route-metric"] = 50;
+        } else if (!ip["never-default"] && (ip["route-metric"] ?? -1) >= 0 && ip["route-metric"] <= 50) {
+            ip["route-metric"] = 950;
+        }
+    }
+    return settingsDiff(settings, next) ?? {};
+}
+
+function directHosts(settings) {
+    return (settings?.ipv4?.["route-data"] ?? []).filter(r => r.prefix === 32 && !r["next-hop"] && (!r.type || r.type === "unicast")).map(r => r.dest);
+}

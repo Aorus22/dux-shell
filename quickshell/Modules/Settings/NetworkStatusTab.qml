@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
+import "../../Common/ConnectionEditor.js" as CE
 import qs.Modules.Settings.Widgets
 import qs.Services
 import qs.DCommon.Widgets
@@ -24,9 +25,112 @@ Item {
         id: mainColumn
 
         SettingsDeferred {
+            when: NetworkService.connectionEditorSupported
+
+            SettingsCard {
+                id: paths
+
+                width: parent.width
+                settingKey: "networkPaths"
+                tags: ["internet", "file transfer", "ethernet", "wifi", "lan", "smb"]
+                property bool editTarget: false
+                readonly property var adapters: NetworkPaths.links.slice().sort((a, b) => b.type.localeCompare(a.type))
+                readonly property int profileRevision: NetworkService.connectionProfilesRevision
+                onProfileRevisionChanged: NetworkPaths.refresh()
+                Component.onCompleted: NetworkPaths.refresh()
+
+                component PathButtons: DButtonGroup {
+                    required property bool forInternet
+                    readonly property string activeDevice: forInternet ? NetworkPaths.internetDevice : NetworkPaths.fileDevice
+                    model: paths.adapters.map(link => {
+                        const label = link.type === "802-11-wireless" ? I18n.tr("Wi-Fi") : I18n.tr("LAN");
+                        return paths.adapters.filter(p => p.type === link.type).length > 1 ? link.device : label;
+                    })
+                    currentIndex: paths.adapters.findIndex(p => p.device === activeDevice)
+                    enabled: !NetworkPaths.busy && (forInternet || !!NetworkPaths.host)
+                    arrowKeysSelect: false
+                    onSelectionChanged: (index, selected) => {
+                        if (selected && paths.adapters[index])
+                            NetworkPaths.choose(paths.adapters[index].device, forInternet);
+                    }
+                }
+
+                SettingsRow {
+                    title: I18n.tr("Internet")
+                    iconName: "public"
+                    subtitle: NetworkPaths.busy && NetworkPaths.internet && NetworkPaths.expected ? I18n.tr("Connecting…") : NetworkPaths.internetDevice
+                    PathButtons { forInternet: true }
+                }
+
+                SettingsRow {
+                    title: I18n.tr("File transfer")
+                    iconName: "folder_shared"
+                    subtitle: NetworkPaths.busy && !NetworkPaths.internet && NetworkPaths.expected ? I18n.tr("Connecting…") : NetworkPaths.host || I18n.tr("Choose a server")
+                    DActionButton {
+                        iconName: paths.editTarget ? "close" : "edit"
+                        tooltipText: I18n.tr("Change server")
+                        enabled: !NetworkPaths.busy
+                        onClicked: {
+                            paths.editTarget = !paths.editTarget;
+                            server.value = NetworkPaths.host;
+                            if (paths.editTarget)
+                                server.focusField();
+                        }
+                    }
+                    PathButtons { forInternet: false }
+                }
+
+                SettingsTextFieldRow {
+                    id: server
+                    visible: paths.editTarget || !NetworkPaths.host
+                    text: I18n.tr("Server IPv4 address")
+                    enabled: !NetworkPaths.busy
+                    isError: !!value && !CE.isValidIp(value, 4)
+                    function useServer() {
+                        if (!CE.isValidIp(value, 4))
+                            return;
+                        NetworkPaths.host = value.trim();
+                        paths.editTarget = false;
+                        NetworkPaths.refresh();
+                    }
+                    onAccepted: useServer()
+                    actions: DActionButton {
+                        iconName: "check"
+                        tooltipText: I18n.tr("Apply")
+                        enabled: CE.isValidIp(server.value, 4)
+                        onClicked: server.useServer()
+                    }
+                }
+
+                SettingsRow {
+                    visible: !!NetworkPaths.message || (!NetworkPaths.busy && !paths.adapters.length)
+                    title: NetworkPaths.message || I18n.tr("No active Wi-Fi or Ethernet connection")
+                    DActionButton {
+                        iconName: "refresh"
+                        tooltipText: I18n.tr("Refresh")
+                        onClicked: NetworkPaths.refresh()
+                    }
+                }
+            }
+        }
+
+        SettingsDeferred {
+            when: NetworkService.connectionEditorSupported
+            NetworkRoutingCard {
+                title: I18n.tr("Advanced")
+                collapsible: true
+                expanded: false
+                width: parent.width
+            }
+        }
+
+        SettingsDeferred {
+            when: !NetworkService.connectionEditorSupported
+
             SettingsCard {
                 id: root
 
+                title: I18n.tr("Network status")
                 settingKey: "networkStatus"
                 tags: ["status", "network", "connectivity", "internet"]
 
@@ -226,14 +330,6 @@ Item {
                     }
                 }
 
-                SettingsToggleRow {
-                    settingKey: "networkConnectivityCheck"
-                    tags: ["connectivity", "captive portal", "portal", "internet", "login"]
-                    text: I18n.tr("Connectivity checking", "NetworkManager periodically checks internet access and captive portals")
-                    visible: NetworkService.connectivitySupported && NetworkService.connectivityCheckAvailable
-                    checked: NetworkService.connectivityCheckEnabled
-                    onToggled: checked => NetworkService.setConnectivityCheckEnabled(checked)
-                }
             }
         }
     }
